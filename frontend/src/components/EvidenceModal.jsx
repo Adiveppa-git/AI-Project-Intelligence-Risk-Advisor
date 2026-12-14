@@ -2,12 +2,9 @@ import React from 'react';
 import { X, FileText, FileQuestion } from 'lucide-react';
 import Badge from './Badge';
 import {
-  isValidFilename,
   getFileFormatBadge,
   resolveSourceFilename,
 } from '../utils/evidenceProvenance';
-
-export { isValidFilename, getFileFormatBadge, resolveSourceFilename };
 
 export default function EvidenceModal({
   isOpen,
@@ -66,12 +63,12 @@ export default function EvidenceModal({
               const activityId = !isString ? (ev?.activity_id || ev?.id) : null;
               const reason = !isString ? ev?.reason : null;
 
-              // Preserve verbatim snippet text exactly as supplied
+              // Preserve verbatim snippet text exactly as supplied, or report doc-ref-only status cleanly
               let snippetText = '';
               if (isString) {
-                snippetText = ev;
+                snippetText = ev.trim();
               } else if (ev && typeof ev === 'object') {
-                if (typeof ev.snippet === 'string' && ev.snippet.trim()) {
+                if (typeof ev.snippet === 'string' && ev.snippet.trim() && ev.snippet.trim().toLowerCase() !== 'not specified') {
                   snippetText = ev.snippet;
                 } else if (typeof ev.text === 'string' && ev.text.trim()) {
                   snippetText = ev.text;
@@ -80,8 +77,11 @@ export default function EvidenceModal({
                 } else if (typeof ev.reason === 'string' && ev.reason.trim()) {
                   snippetText = `Reason: ${ev.reason}`;
                 } else {
-                  snippetText = JSON.stringify(ev, null, 2);
+                  snippetText = 'Document reference only — no verbatim supporting excerpt extracted.';
                 }
+              }
+              if (!snippetText) {
+                snippetText = 'Document reference only — no verbatim supporting excerpt extracted.';
               }
 
               return (

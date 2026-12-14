@@ -559,4 +559,38 @@ def test_blocker_agent_evidence_provenance_multi_format() -> None:
     assert res_inferred.blockers[0].supporting_evidence[0].filename == "sprint_14_retrospective.txt"
 
 
+def test_blocker_severity_classification_consistent_evidence() -> None:
+    """Verify FIX 3 evidence-based Critical/High/Medium/Low blocker severity without forcing all blockers Critical."""
+    agent = BlockerAgent()
+    doc = """
+    ## Current Blockers
+    - Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Bob Martinez).
+    - Blocker 2: Database migration scripts failing on staging cluster due to schema mismatch with legacy tables.
+    - Blocker 3: Staging cluster environment is experiencing frequent memory out-of-bounds crashes, halting integration tests.
+    - Blocker 4: Report export pagination blocked by minor legacy layout issue (workaround available).
+    - Blocker 5: Footer spacing glitch blocked by CSS alignment check (Severity: Low).
+    - Blocker 6: Cloud storage bucket permissions pending admin confirmation (Priority: Medium).
+    """
+    res = agent.analyze(text=doc, filename="sprint_sync.txt")
+    by_title = {b.title.lower(): b for b in res.blockers}
+
+    b1 = next(b for k, b in by_title.items() if "secops" in k)
+    assert b1.severity == "Critical"
+
+    b2 = next(b for k, b in by_title.items() if "migration" in k)
+    assert b2.severity == "High"
+
+    b3 = next(b for k, b in by_title.items() if "halting" in k or "memory" in k)
+    assert b3.severity == "Critical"
+
+    b4 = next(b for k, b in by_title.items() if "pagination" in k)
+    assert b4.severity == "Medium"
+
+    b5 = next(b for k, b in by_title.items() if "footer" in k)
+    assert b5.severity == "Low"
+
+    b6 = next(b for k, b in by_title.items() if "storage bucket" in k)
+    assert b6.severity == "Medium"
+
+
 

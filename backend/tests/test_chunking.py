@@ -66,3 +66,18 @@ def test_invalid_chunk_configuration_is_rejected(
 ) -> None:
     with pytest.raises(ValueError):
         DocumentChunkingService(chunk_size, overlap)
+
+
+def test_multiline_chunking_prefers_line_boundaries_over_midline_spaces() -> None:
+    lines = [
+        f"- Deliverable {i}: Service Module {i} (Owner: Alice Chen, Deadline: 2026-09-{10 + i:02d}, Status: Pending)"
+        for i in range(1, 7)
+    ]
+    text = "\n".join(lines)
+    chunks = DocumentChunkingService(chunk_size=260, chunk_overlap=90).chunk_document(
+        {"document_id": "multi-line-doc", "text": text}
+    )
+    assert len(chunks) >= 2
+    for ch in chunks:
+        for chunk_line in ch.text.splitlines():
+            assert chunk_line.startswith("- Deliverable "), f"Split mid-line: {chunk_line!r}"

@@ -7,6 +7,8 @@ import {
   AlertTriangle,
   ShieldAlert,
   Cpu,
+  Activity,
+  FileText,
   Layers,
   Sparkles,
 } from 'lucide-react';
@@ -16,6 +18,8 @@ export default function Sidebar({
   setActiveTab,
   onSelectTab,
   onNavigate,
+  mobileOpen = false,
+  onClose,
 }) {
   const handleTabClick = (id) => {
     if (typeof onSelectTab === 'function') {
@@ -25,6 +29,7 @@ export default function Sidebar({
     } else if (typeof onNavigate === 'function') {
       onNavigate(id);
     }
+    onClose?.();
   };
 
   const navSections = [
@@ -32,18 +37,18 @@ export default function Sidebar({
       title: 'Executive Intelligence',
       items: [
         { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
-        { id: 'orchestrator', label: 'Multi-Agent Analysis', icon: Cpu, badge: 'Unified' },
+        { id: 'orchestrator', label: 'Multi-Agent Analysis', icon: Cpu },
       ],
     },
     {
-      title: 'Milestone 1 — Data & RAG',
+      title: 'Project Data',
       items: [
         { id: 'upload', label: 'Document Ingestion', icon: UploadCloud },
         { id: 'rag', label: 'RAG Knowledge Base', icon: Database },
       ],
     },
     {
-      title: 'Milestone 2 — Autonomous Agents',
+      title: 'Specialized Agents',
       items: [
         { id: 'scope', label: 'Scope & Deliverables', icon: Target },
         { id: 'risks', label: 'Risk & Forecasting', icon: AlertTriangle },
@@ -51,7 +56,14 @@ export default function Sidebar({
       ],
     },
     {
-      title: 'Internship Governance',
+      title: 'Project Intelligence',
+      items: [
+        { id: 'health_intelligence', label: 'Project Health Intelligence', icon: Activity },
+        { id: 'documentation', label: 'Documentation Workspace', icon: FileText },
+      ],
+    },
+    {
+      title: 'System Design',
       items: [
         { id: 'architecture', label: 'Architecture & Design', icon: Layers },
       ],
@@ -59,7 +71,20 @@ export default function Sidebar({
   ];
 
   return (
-    <aside className="w-68 bg-white border-r border-slate-200/80 flex flex-col shrink-0 h-screen sticky top-0">
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={onClose}
+          className="fixed inset-0 z-40 bg-slate-900/30 md:hidden"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-68 shrink-0 flex-col border-r border-slate-200/80 bg-white transition-transform duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+      >
       {/* Brand Logo & Name */}
       <div 
         onClick={() => handleTabClick('overview')}
@@ -127,16 +152,7 @@ export default function Sidebar({
         ))}
       </nav>
 
-      {/* Footer Info Box */}
-      <div className="p-3 m-3 bg-slate-50 border border-slate-200/80 rounded-xl">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-1">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>Infosys Springboard</span>
-        </div>
-        <p className="text-[11px] text-slate-500 leading-snug">
-          Milestone 1 & Milestone 2 Complete. 102/102 automated tests verified.
-        </p>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

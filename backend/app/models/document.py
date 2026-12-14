@@ -12,6 +12,8 @@ class IngestedDocument(BaseModel):
     file_size_bytes: int = Field(ge=0)
     text: str
     uploaded_at: datetime
+    content_hash: str | None = None
+    version: int = Field(default=1, ge=1)
 
 
 class UploadedDocumentItem(BaseModel):
@@ -24,6 +26,8 @@ class UploadedDocumentItem(BaseModel):
     uploaded_at: str | None = None
     chunk_count: int = Field(default=0, ge=0)
     status: str = "Indexed"
+    content_hash: str | None = None
+    version: int = Field(default=1, ge=1)
 
 
 class UploadedDocumentsResponse(BaseModel):

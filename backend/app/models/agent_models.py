@@ -222,8 +222,47 @@ class BlockerAnalysisResult(BaseModel):
 
 
 # ==========================================
-# 4. Multi-Agent Consolidated Report
+# 4. Explainable Project Health Scoring Models
 # ==========================================
+
+class HealthDimensionScore(BaseModel):
+    """Explainable health score for an individual project intelligence dimension."""
+
+    name: str
+    score: int = Field(default=0, ge=0, le=100)
+    weight: float = Field(ge=0.0, le=1.0)
+    weighted_contribution: float = Field(default=0.0, ge=0.0, le=100.0)
+    status: Literal["Healthy", "Needs Attention", "At Risk", "Critical"] = "Needs Attention"
+    positive_factors: list[str] = Field(default_factory=list)
+    negative_factors: list[str] = Field(default_factory=list)
+    explanation: str = ""
+
+
+class HealthBreakdown(BaseModel):
+    """Multi-dimensional explainable project health scoring breakdown."""
+
+    scope_clarity: HealthDimensionScore
+    timeline_risk: HealthDimensionScore
+    blocker_impact: HealthDimensionScore
+    overall_score: int = Field(default=50, ge=10, le=99)
+    classification: Literal["Healthy", "Needs Attention", "At Risk", "Critical"] = "Needs Attention"
+    scoring_rationale: str = ""
+
+
+# ==========================================
+# 5. Multi-Agent Consolidated Report
+# ==========================================
+
+class CompletedTaskRecord(BaseModel):
+    """Task explicitly marked completed in source CSV/table records, preserved for documentation reports."""
+
+    item_id: str
+    title: str
+    source_type: Literal["deliverable", "milestone", "action_item", "task"] = "task"
+    owner: str = "Unknown"
+    completed_or_target_date: str = "Not specified"
+    evidence: list[SourceEvidence] = Field(default_factory=list)
+
 
 class ProjectIntelligenceReport(BaseModel):
     report_id: str = Field(default_factory=lambda: str(uuid4()))
@@ -237,6 +276,8 @@ class ProjectIntelligenceReport(BaseModel):
     blockers_and_actions: BlockerAnalysisResult
     key_recommendations: list[str] = Field(default_factory=list)
     partial_failures: list[str] = Field(default_factory=list)
+    health_breakdown: HealthBreakdown | None = None
+    completed_tasks: list[CompletedTaskRecord] = Field(default_factory=list)
 
     # MultiAgent dashboard compatibility & computed metrics
     overall_health_score: int = 85
@@ -250,12 +291,13 @@ class ProjectIntelligenceReport(BaseModel):
 
 
 # ==========================================
-# 5. Agent API Request & Status Schemas
+# 6. Agent API Request & Status Schemas
 # ==========================================
 
 class AgentAnalysisRequest(BaseModel):
     query: str | None = None
     document_id: str | None = None
+    document_ids: list[str] = Field(default_factory=list)
     text: str | None = None
     top_k: int = Field(default=10, ge=1, le=50)
     filename: str | None = None

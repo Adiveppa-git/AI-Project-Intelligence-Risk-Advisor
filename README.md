@@ -72,12 +72,14 @@ Supports:
 - Persistent vector indexing using ChromaDB.
 - Semantic similarity search across indexed documents.
 
-### Specialized Multi-Agent Intelligence
+### Specialized Multi-Agent & Documentation Intelligence
 
 - Scope and deliverable extraction.
 - Risk detection and delivery forecasting.
 - Blocker and action item identification.
-- Multi-agent orchestration and report consolidation.
+- Multi-agent orchestration and explainable multi-dimensional health scoring (`Scope Clarity 20%`, `Timeline Risk 40%`, `Blocker Impact 40%`).
+- Automated project documentation generation for the Milestone 3 outputs (`User Stories`, `Risk Register`, and a structured `Action Item List`) with Markdown & CSV export.
+- Conversational Project Intelligence Assistant grounded in ChromaDB RAG search and multi-agent context.
 
 ### Evidence-Based Findings
 
@@ -263,6 +265,7 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   ├── agents/
 │   │   │   ├── agent_utils.py
 │   │   │   ├── blocker_agent.py
+│   │   │   ├── documentation_agent.py
 │   │   │   ├── risk_agent.py
 │   │   │   └── scope_agent.py
 │   │   │
@@ -273,12 +276,15 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   │
 │   │   ├── models/
 │   │   │   ├── agent_models.py
+│   │   │   ├── chat_models.py
 │   │   │   ├── document.py
+│   │   │   ├── documentation_models.py
 │   │   │   └── rag.py
 │   │   │
 │   │   └── services/
 │   │       ├── agent_orchestrator.py
 │   │       ├── chunking.py
+│   │       ├── conversational_assistant.py
 │   │       ├── document_ingestion.py
 │   │       ├── embeddings.py
 │   │       ├── rag_pipeline.py
@@ -294,7 +300,11 @@ AI-Project-Intelligence-Risk-Advisor/
 │       ├── test_agent_orchestrator.py
 │       ├── test_blocker_agent.py
 │       ├── test_chunking.py
+│       ├── test_conversational_assistant.py
+│       ├── test_documentation_agent.py
+│       ├── test_documentation_api.py
 │       ├── test_document_ingestion.py
+│       ├── test_health_scoring.py
 │       ├── test_rag_integration.py
 │       ├── test_risk_agent.py
 │       └── test_scope_agent.py
@@ -310,26 +320,25 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   └── icons.svg
 │   │
 │   ├── src/
-│   │   ├── api.js
 │   │   ├── App.jsx
-│   │   ├── App.css
 │   │   ├── index.css
 │   │   ├── main.jsx
-│   │   │
-│   │   ├── assets/
 │   │   │
 │   │   ├── components/
 │   │   │   ├── Badge.jsx
 │   │   │   ├── EvidenceModal.jsx
 │   │   │   ├── Header.jsx
+│   │   │   ├── HealthBreakdownSection.jsx
 │   │   │   ├── Sidebar.jsx
-│   │   │   └── StatCard.jsx
+│   │   │   ├── StatCard.jsx
+│   │   │   └── documentation/
 │   │   │
 │   │   ├── pages/
 │   │   │   ├── ArchitectureOverview.jsx
+│   │   │   ├── AssistantChatPage.jsx
 │   │   │   ├── BlockerAgentPage.jsx
+│   │   │   ├── DocumentationWorkspace.jsx
 │   │   │   ├── DocumentUpload.jsx
-│   │   │   ├── MilestoneTracker.jsx
 │   │   │   ├── MultiAgentPage.jsx
 │   │   │   ├── OverviewDashboard.jsx
 │   │   │   ├── RAGPipeline.jsx
@@ -341,11 +350,17 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   │   └── sampleData.js
 │   │   │
 │   │   └── utils/
+│   │       ├── documentationUtils.js
+│   │       ├── documentUtils.js
 │   │       ├── evidenceProvenance.js
+│   │       ├── healthBreakdownUtils.js
 │   │       └── safeRender.js
 │   │
 │   └── test/
-│       └── blocker_render.test.js
+│       ├── blocker_render.test.js
+│       ├── documentation_workspace.test.js
+│       ├── health_breakdown.test.js
+│       └── uploaded_docs.test.js
 │
 └── docs/
     └── Project design, milestone, and validation documentation
@@ -500,8 +515,12 @@ The backend exposes endpoints for health checks, document ingestion, semantic re
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | `/api/documents/upload` | Uploads and parses a document |
+| GET | `/api/documents` | Lists all uploaded/indexed documents and chunk counts |
+| DELETE | `/api/documents/{document_id}` | Deletes an indexed document and its chunks |
 | POST | `/api/rag/index` | Processes and indexes document content |
 | POST | `/api/rag/search` | Performs semantic document retrieval |
+| GET | `/api/rag/documents` | Lists indexed RAG documents |
+| DELETE | `/api/rag/documents/{document_id}` | Deletes an indexed RAG document |
 
 Example semantic search request:
 
@@ -512,14 +531,16 @@ Example semantic search request:
 }
 ```
 
-### 9.3 Multi-Agent Endpoints
+### 9.3 Multi-Agent & Milestone 3 Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | `/api/agents/analyze-scope` | Extracts project scope and deliverables |
 | POST | `/api/agents/detect-risks` | Identifies project risks |
 | POST | `/api/agents/identify-blockers` | Identifies blockers and action items |
-| POST | `/api/agents/analyze-project` | Runs consolidated multi-agent analysis |
+| POST | `/api/agents/analyze-project` | Runs consolidated multi-agent analysis & health breakdown |
+| POST | `/api/agents/generate-documentation` | Generates selected project documentation, including the Milestone 3 User Stories, Risk Register, and Action Item List |
+| POST | `/api/agents/chat` | Conversational RAG Q&A Assistant over uploaded documents |
 
 Example consolidated analysis request:
 
@@ -576,15 +597,16 @@ The React frontend provides dedicated pages for project monitoring and AI analys
 
 | Module | Purpose |
 |---|---|
-| Overview Dashboard | Displays consolidated project intelligence and key statistics |
-| Architecture Overview | Presents the system architecture and its components |
-| Document Upload | Provides document upload and ingestion functionality |
-| RAG Pipeline | Presents document indexing and retrieval information |
-| Scope Agent | Displays extracted scope, goals, deliverables, and milestones |
-| Risk Agent | Displays identified risks and severity information |
-| Blocker Agent | Displays blockers, action items, and pending decisions |
-| Milestone Tracker | Displays milestone and delivery information |
-| Multi-Agent Analysis | Presents consolidated results from the specialized agents |
+| Overview Dashboard | Displays live project intelligence, milestone completion, and backend stats |
+| Architecture Overview | Presents system architecture, chunking specs, and REST API schemas |
+| Document Ingestion | Uploads PDF/DOCX/CSV/TXT files, extracts metadata, indexes and deletes docs |
+| RAG Knowledge Base | Live document filter, top-k similarity search, and vector store status |
+| Scope & Deliverables | Displays extracted scope, goals, deliverables, and milestones |
+| Risk & Forecasting | Displays identified risks, forecast timelines, and severity classification |
+| Blockers & Action Items | Displays blockers, action items, unresolved issues, and pending decisions |
+| Multi-Agent / Project Health Intelligence | Runs consolidated analysis on text or indexed docs with explainable health scoring |
+| Documentation Workspace | Generates User Stories, Risk Register, and Action Item List + MD/CSV exports |
+| Project Q&A Assistant | Conversational RAG assistant for natural-language project questions & follow-ups |
 
 Reusable frontend components include the application header, sidebar, status badges, statistic cards, and evidence modal.
 
@@ -678,12 +700,22 @@ npm run build
 
 The latest development verification reported:
 
-- Backend: 118 tests passed.
-- Frontend: 12 tests passed.
-- Frontend production build: successful.
-- Lint: zero errors, with 56 style warnings reported.
+- Backend: 192 tests passed (`pytest backend/tests -v --tb=short`), including the isolated Milestone 4 end-to-end suite (`test_end_to_end_workflow.py`).
+- Frontend: 63 tests passed across 14 suites (`npm --prefix frontend test`).
+- Frontend production build: successful (`npm --prefix frontend run build`).
+- Lint: 0 warnings and 0 errors across 42 files (`npm --prefix frontend run lint`).
 
-These are the latest recorded development results; rerun the commands above to verify the current local checkout.
+---
+
+## 14. Documentation & Demonstration Resources (Milestone 4)
+
+- [System Architecture & Diagrams](docs/SYSTEM_ARCHITECTURE.md)
+- [Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md)
+- [User Guide](docs/USER_GUIDE.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Testing Report](docs/TESTING_REPORT.md)
+- [Final Internship Project Report (Markdown)](docs/FINAL_PROJECT_REPORT.md) | [DOCX](docs/FINAL_PROJECT_REPORT.docx)
+- [Live Demonstration Guide](DEMO_GUIDE.md)
 
 ---
 
@@ -704,9 +736,6 @@ Potential future improvements include:
 - OCR support for scanned PDF documents.
 - Multi-project and multi-tenant data isolation.
 - Role-based authentication and authorization.
-- Conversational project assistant for natural-language questions.
-- Automated project documentation and report generation.
-- Advanced project health and delivery forecasting.
 - Interactive risk heatmaps and dependency visualizations.
 - Notifications for critical blockers and overdue actions.
 - Cloud deployment and scalable vector storage.

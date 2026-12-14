@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import io
 import zipfile
 from datetime import datetime, timezone
@@ -55,6 +56,8 @@ class DocumentIngestionService:
             file_size_bytes=len(content),
             text=text,
             uploaded_at=datetime.now(timezone.utc),
+            content_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            version=1,
         )
 
     def _extract(self, extension: str, content: bytes) -> str:

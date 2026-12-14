@@ -1,4 +1,8 @@
+import logging
+
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+
+logger = logging.getLogger(__name__)
 
 from app.models.document import (
     IngestedDocument,
@@ -11,6 +15,7 @@ from app.services.document_ingestion import (
     DocumentIngestionService,
 )
 from app.services.rag_pipeline import RAGPipelineService
+from app.services.vector_store import VectorStoreError
 
 router = APIRouter()
 ingestion_service = DocumentIngestionService()
@@ -57,7 +62,69 @@ def list_documents() -> UploadedDocumentsResponse:
             total_chunks=total_chunks,
         )
     except Exception as exc:
+        logger.exception("list_documents failed")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Could not retrieve documents: {exc}",
+            detail="Could not retrieve documents due to an internal storage error.",
         ) from exc
+
+
+@router.delete(
+    "/documents/all",
+    summary="Delete all uploaded documents and their indexed chunks",
+)
+def delete_all_documents() -> dict[str, object]:
+    try:
+        result = rag_service.delete_all_documents()
+    except VectorStoreError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        logger.exception("delete_all_documents failed")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not delete all uploaded documents due to an internal storage error.",
+        ) from exc
+
+    failed_documents = result["failed_documents"]
+    return {
+        "deleted": not failed_documents,
+        "partial_failure": bool(failed_documents),
+        **result,
+    }
+
+
+@router.delete(
+    "/documents/{document_id}",
+    summary="Delete an indexed document and its chunks from ChromaDB",
+)
+def delete_document(document_id: str) -> dict[str, object]:
+    if not document_id.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="document_id cannot be empty",
+        )
+    try:
+        deleted_chunks = rag_service.delete_document(document_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except VectorStoreError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    if deleted_chunks == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' was not found in the vector store.",
+        )
+    return {
+        "document_id": document_id,
+        "deleted": True,
+        "deleted_chunks": deleted_chunks,
+    }

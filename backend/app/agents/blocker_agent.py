@@ -83,6 +83,32 @@ def normalize_content_key(text: str) -> str:
 
 
 
+def classify_blocker_severity(text: str, explicit_severity: str | None = None) -> str:
+    """Classify blocker severity consistently from explicit source labels and severity rules without forcing all blockers Critical."""
+    if explicit_severity:
+        cand = explicit_severity.strip().title()
+        if cand in {"Critical", "High", "Medium", "Low"}:
+            return cand
+
+    raw = text or ""
+    m_explicit = re.search(
+        r"\b(?:Severity|Priority|Impact)\s*[:=-]\s*(Critical|High|Medium|Low)\b",
+        raw,
+        re.IGNORECASE,
+    )
+    if m_explicit:
+        return m_explicit.group(1).strip().title()
+
+    low = raw.lower()
+    if any(k in low for k in ("critical", "halting", "secops", "blocks deployment", "production outage", "showstopper")):
+        return "Critical"
+    if any(k in low for k in ("low impact", "low severity", "cosmetic")):
+        return "Low"
+    if any(k in low for k in ("minor", "non-blocking", "workaround available", "moderate")):
+        return "Medium"
+    return "High"
+
+
 class BlockerAgent:
     """Agent specializing in Blocker, Issue, Decision, and Action Item Identification."""
 
@@ -96,6 +122,7 @@ class BlockerAgent:
         top_k: int = 10,
         filename: str = "Unknown",
         document_id: str | None = None,
+        document_ids: list[str] | None = None,
     ) -> BlockerAnalysisResult:
         """Run blocker and action item analysis on direct text or via RAG retrieval."""
         if (filename == "Unknown" or not filename) and text:
@@ -117,10 +144,21 @@ class BlockerAgent:
         # Case 2: Retrieve from RAG pipeline
         elif self.rag_service:
             search_query = query or "blockers unresolved issues pending decisions action items next steps delayed tasks meeting notes"
-            results = self.rag_service.search(search_query, top_k=top_k)
+            search_filename = (
+                filename.strip()
+                if filename and filename.strip() and filename.strip().lower() not in {"unknown", "unknown document"}
+                else None
+            )
+            results = self.rag_service.search(
+                search_query,
+                top_k=top_k,
+                document_id=document_id,
+                filename=search_filename,
+                document_ids=document_ids,
+            )
             if results:
                 for res in results:
-                    src_file = str(res.metadata.get("filename", "Unknown"))
+                    src_file = str(res.metadata.get("filename") or res.filename or "Unknown")
                     chunks.append(
                         DocumentChunkContext(
                             text=res.text,
@@ -230,7 +268,10 @@ class BlockerAgent:
                 in_blocker_sec = any(k in sec_name for k in ["blocker", "impediment", "obstacle"])
                 in_action_sec = any(k in sec_name for k in ["action", "todo", "next step", "follow-up"])
                 in_issue_sec = any(k in sec_name for k in ["issue", "defect", "problem"])
-                in_decision_sec = any(k in sec_name for k in ["decision", "approval"])
+                in_decision_sec = (
+                    any(k in sec_name for k in ["decision", "approval"])
+                    and "governance" not in sec_name
+                )
                 in_delay_sec = any(k in sec_name for k in ["delay"])
     
                 # ------------------------------------------
@@ -299,12 +340,17 @@ class BlockerAgent:
                                 title = title[:62] + "..."
                         desc = f"{task_name} is {notes.lower()}." if task_name else f"{notes}."
                         affected = [task_name] if task_name else []
+                        b_sev = classify_blocker_severity(
+                            f"{title} {notes}",
+                            explicit_severity=parsed_row.get("priority"),
+                        )
                         all_blocker_cands.append(
                             BlockerItem(
                                 blocker_id="BLK-TMP",
                                 title=title,
                                 description=desc,
                                 status="active",
+                                severity=b_sev,
                                 affected_activities=affected,
                                 assigned_owner=owner if owner != "Unknown" else "Unassigned",
                                 supporting_evidence=make_evidence(line),
@@ -323,13 +369,14 @@ class BlockerAgent:
                             b_desc = "Authentication testing incomplete, blocking the Cloud Telemetry Pipeline API."
                             b_title = "Authentication testing incomplete, blocking Cloud Telemetry Pipeline API"
                             affected_act = "Cloud Telemetry Pipeline API"
-    
+
                         all_blocker_cands.append(
                             BlockerItem(
                                 blocker_id="BLK-TMP",
                                 title=b_title,
                                 description=b_desc,
                                 status="active",
+                                severity=classify_blocker_severity(line),
                                 affected_activities=[affected_act],
                                 assigned_owner="Unassigned",
                                 supporting_evidence=make_evidence(line),
@@ -355,13 +402,14 @@ class BlockerAgent:
                             affected_act = "RBAC integration"
                             b_title = "RBAC integration blocked until telemetry API is available"
                             b_desc = "RBAC integration blocked until the telemetry API is available."
-    
+
                         all_blocker_cands.append(
                             BlockerItem(
                                 blocker_id="BLK-TMP",
                                 title=b_title,
                                 description=b_desc,
                                 status="active",
+                                severity=classify_blocker_severity(line),
                                 affected_activities=[affected_act],
                                 assigned_owner=b_person if b_person != "Unknown" else "Unassigned",
                                 supporting_evidence=make_evidence(line),
@@ -388,13 +436,14 @@ class BlockerAgent:
                             b_desc = "Data warehouse credentials pending from the infrastructure team."
                             owner = "Infrastructure Team"
                             affected_act = "Data warehouse integration"
-    
+
                         all_blocker_cands.append(
                             BlockerItem(
                                 blocker_id="BLK-TMP",
                                 title=b_title,
                                 description=b_desc,
                                 status="active",
+                                severity=classify_blocker_severity(line),
                                 affected_activities=[affected_act],
                                 assigned_owner=owner,
                                 supporting_evidence=make_evidence(line),
@@ -431,13 +480,14 @@ class BlockerAgent:
                         else:
                             b_title = clean_l_no_owner[:60].strip()
                             b_desc = clean_l_no_owner if clean_l_no_owner.endswith(".") else f"{clean_l_no_owner}."
-    
+
                         all_blocker_cands.append(
                             BlockerItem(
                                 blocker_id="BLK-TMP",
                                 title=b_title,
                                 description=b_desc,
                                 status="active",
+                                severity=classify_blocker_severity(line),
                                 affected_activities=[affected_act] if affected_act else [],
                                 assigned_owner=owner,
                                 supporting_evidence=make_evidence(line),
@@ -681,6 +731,9 @@ class BlockerAgent:
                         existing.supporting_evidence.append(ev)
                 if existing.assigned_owner == "Unassigned" and b.assigned_owner != "Unassigned":
                     existing.assigned_owner = b.assigned_owner
+                sev_rank = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
+                if sev_rank.get(b.severity or "High", 0) > sev_rank.get(existing.severity or "High", 0):
+                    existing.severity = b.severity
                 for aff in b.affected_activities:
                     if aff not in existing.affected_activities:
                         existing.affected_activities.append(aff)
@@ -716,13 +769,25 @@ class BlockerAgent:
         pending_decisions: list[PendingDecision] = []
         seen_dec: dict[str, PendingDecision] = {}
         for dec in all_decision_cands:
+            if re.match(r"^(?:Project|Security|Frontend|DevOps|Backend|QA|Technical|Engineering|Product|Architecture)?\s*(?:Lead|Sponsor)\s*:", dec.description, re.IGNORECASE):
+                continue
             key = normalize_content_key(dec.description)
-            if key in seen_dec:
-                existing = seen_dec[key]
+            matched_dec_key = key if key in seen_dec else None
+            if matched_dec_key is None and len(key) >= 14:
+                for ek in list(seen_dec.keys()):
+                    if len(ek) >= 14 and (ek.startswith(key + " ") or key.startswith(ek + " ")):
+                        matched_dec_key = ek
+                        break
+            if matched_dec_key is not None:
+                existing = seen_dec[matched_dec_key]
                 for ev in dec.evidence:
                     if not any(e.snippet == ev.snippet and e.filename == ev.filename for e in existing.evidence):
                         existing.evidence.append(ev)
+                if len(dec.description) > len(existing.description):
+                    existing.description = dec.description
                 if existing.decision_maker in ["Unknown", "Not specified"] and dec.decision_maker not in ["Unknown", "Not specified"]:
+                    existing.decision_maker = dec.decision_maker
+                elif dec.decision_maker not in ["Unknown", "Not specified"] and len(dec.decision_maker) > len(existing.decision_maker) and dec.decision_maker.startswith(existing.decision_maker):
                     existing.decision_maker = dec.decision_maker
                 if existing.deadline == "Not specified" and dec.deadline != "Not specified":
                     existing.deadline = dec.deadline
@@ -760,11 +825,23 @@ class BlockerAgent:
         seen_act: dict[str, ActionItem] = {}
         for act in all_action_cands:
             key = normalize_content_key(act.description)
-            if key in seen_act:
-                existing = seen_act[key]
+            matched_act_key = key if key in seen_act else None
+            if matched_act_key is None and len(key) >= 12:
+                for ek, cur_a in seen_act.items():
+                    if len(ek) >= 12 and (ek.startswith(key + " ") or key.startswith(ek + " ")):
+                        if (
+                            cur_a.assigned_person == act.assigned_person
+                            or "Unassigned" in (cur_a.assigned_person, act.assigned_person)
+                        ):
+                            matched_act_key = ek
+                            break
+            if matched_act_key is not None:
+                existing = seen_act[matched_act_key]
                 for ev in act.supporting_evidence:
                     if not any(e.snippet == ev.snippet and e.filename == ev.filename for e in existing.supporting_evidence):
                         existing.supporting_evidence.append(ev)
+                if len(act.description) > len(existing.description):
+                    existing.description = act.description
                 if existing.assigned_person == "Unassigned" and act.assigned_person != "Unassigned":
                     existing.assigned_person = act.assigned_person
                 if existing.deadline == "Not specified" and act.deadline != "Not specified":

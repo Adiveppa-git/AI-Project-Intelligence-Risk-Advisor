@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Database, 
   Search, 
   Sparkles, 
-  Layers, 
   FileText, 
   Upload, 
   RefreshCw, 
@@ -12,11 +11,11 @@ import {
   Sliders, 
   Maximize2,
   Filter,
-  Check
 } from 'lucide-react';
 import Badge from '../components/Badge';
 import EvidenceModal from '../components/EvidenceModal';
 import { api } from '../services/api';
+import { computeDocumentStats } from '../utils/documentUtils';
 
 const QUICK_QUERIES = [
   "What are the main objectives and deliverables of this project?",
@@ -27,20 +26,11 @@ const QUICK_QUERIES = [
   "data warehouse integration sync owner"
 ];
 
-const KNOWN_DOCUMENTS = [
-  { id: 'ALL', label: 'All Indexed Documents' },
-  { id: 'project_charter.pdf', label: 'project_charter.pdf' },
-  { id: 'project_proposal.txt', label: 'project_proposal.txt' },
-  { id: 'sample_project_report.txt', label: 'sample_project_report.txt' },
-  { id: 'progress_report.docx', label: 'progress_report.docx' },
-  { id: 'task_list.csv', label: 'task_list.csv' },
-  { id: 'meeting_notes.txt', label: 'meeting_notes.txt' },
-];
-
-export default function RAGPipeline({ onIndexSuccess }) {
+export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
   const [query, setQuery] = useState('');
   const [topK, setTopK] = useState(3);
   const [selectedFilter, setSelectedFilter] = useState('ALL');
+  const [indexedDocs, setIndexedDocs] = useState([]);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState(null);
   const [status, setStatus] = useState(null);
@@ -53,21 +43,49 @@ export default function RAGPipeline({ onIndexSuccess }) {
   const [indexing, setIndexing] = useState(false);
   const [indexSuccess, setIndexSuccess] = useState(null);
 
-  const fetchStatus = async () => {
+  const fetchStatus = useCallback(async () => {
     try {
       setLoadingStatus(true);
-      const res = await api.getRAGStatus();
-      setStatus(res);
+      const [statusRes, docsRes] = await Promise.allSettled([
+        api.getRAGStatus(),
+        api.getDocuments(),
+      ]);
+      if (statusRes.status === 'fulfilled') {
+        setStatus(statusRes.value);
+      }
+      if (docsRes.status === 'fulfilled') {
+        const stats = computeDocumentStats(docsRes.value);
+        setIndexedDocs(stats.documents);
+      }
     } catch (err) {
       console.error(err);
     } finally {
       setLoadingStatus(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchStatus();
+    let active = true;
+    Promise.allSettled([api.getRAGStatus(), api.getDocuments()]).then(([statusRes, docsRes]) => {
+      if (!active) return;
+      if (statusRes.status === 'fulfilled') setStatus(statusRes.value);
+      if (docsRes.status === 'fulfilled') {
+        const stats = computeDocumentStats(docsRes.value);
+        setIndexedDocs(stats.documents);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (knowledgeVersion <= 0) return;
+    const timer = setTimeout(() => {
+      fetchStatus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [knowledgeVersion, fetchStatus]);
 
   const handleSearch = async (searchQuery = query, filter = selectedFilter) => {
     const q = searchQuery.trim();
@@ -97,8 +115,12 @@ export default function RAGPipeline({ onIndexSuccess }) {
       setIndexSuccess(null);
       const res = await api.indexDocument(indexFile);
       const docName = res.document?.filename || res.filename || indexFile?.name || 'document';
-      const totalCount = res.total_chunks || (status?.indexed_chunks ? status.indexed_chunks + res.chunks_created : res.chunks_created);
-      setIndexSuccess(`Successfully indexed ${res.chunks_created} chunks from "${docName}"! Total knowledge base chunks: ${totalCount}.`);
+      const totalCount = res.total_chunks ?? (status?.indexed_chunks ? status.indexed_chunks + res.chunks_created : res.chunks_created);
+      setIndexSuccess(
+        res.message
+          ? `${res.message} Total knowledge base chunks: ${totalCount}.`
+          : `Successfully indexed ${res.chunks_created} chunks from "${docName}"! Total knowledge base chunks: ${totalCount}.`
+      );
       setIndexFile(null);
       fetchStatus();
       if (typeof onIndexSuccess === 'function') {
@@ -247,14 +269,18 @@ export default function RAGPipeline({ onIndexSuccess }) {
               <select
                 value={selectedFilter}
                 onChange={(e) => {
-                  setSelectedFilter(e.target.value);
-                  if (query.trim()) handleSearch(query, e.target.value);
+                  const nextFilter = e.target.value;
+                  setSelectedFilter(nextFilter);
+                  setResults(null);
+                  setError(null);
+                  if (query.trim()) handleSearch(query, nextFilter);
                 }}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-700 font-medium focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
-                {KNOWN_DOCUMENTS.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {doc.label}
+                <option value="ALL">All Indexed Documents ({indexedDocs.length})</option>
+                {Array.from(new Set(indexedDocs.map((d) => d.filename).filter(Boolean))).map((fname) => (
+                  <option key={fname} value={fname}>
+                    {fname}
                   </option>
                 ))}
               </select>

@@ -16,6 +16,7 @@ backend/.venv/
 
 # ChromaDB generated files
 backend/data/chroma/
+backend/data/latest_analysis_report.json
 
 # Testing
 .pytest_cache/

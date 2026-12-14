@@ -1,323 +1,671 @@
 import React from 'react';
-import { 
-  Activity, 
-  Database, 
-  ShieldAlert, 
-  FileCheck2, 
-  AlertOctagon, 
-  CheckCircle2, 
-  Layers, 
-  ArrowRight, 
-  Sparkles, 
-  RefreshCw, 
-  Server, 
+import {
+  Activity,
+  AlertTriangle,
   Bot,
-  ExternalLink,
-  ChevronRight
+  CheckCircle2,
+  ChevronRight,
+  CircleAlert,
+  Clock3,
+  Database,
+  FileCheck2,
+  ListChecks,
+  RefreshCw,
+  ShieldAlert,
+  Target,
+  UploadCloud,
 } from 'lucide-react';
-import StatCard from '../components/StatCard';
 import Badge from '../components/Badge';
-import { SAMPLE_DATASETS } from '../services/sampleData';
+import OverviewAnalytics from '../components/OverviewAnalytics';
+import StatCard from '../components/StatCard';
+import { getClassificationStyle } from '../utils/healthBreakdownUtils';
+import {
+  checkAnalysisOutdated,
+  getDashboardReportData,
+  sortRisksBySeverity,
+} from '../utils/dashboardUtils';
+import { formatUploadDate } from '../utils/documentUtils';
 
-export default function OverviewDashboard({ 
-  onNavigate, 
-  onRunSampleAnalysis,
-  health,
+function NavigationLink({ onClick, children, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1 font-semibold text-indigo-700 transition hover:text-indigo-900 ${className}`}
+    >
+      {children}
+      <ChevronRight className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
+function EmptyState({ children }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-sm text-slate-500">
+      {children}
+    </div>
+  );
+}
+
+function formatMetric(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '—';
+}
+
+export default function OverviewDashboard({
+  onNavigate,
+  onOpenAssistant,
+  latestReport,
   connectionStatus = 'connecting',
   ragStatus,
   ragError,
-  agentStatus,
+  sessionKnowledgeDirty = false,
+  onRefresh,
   isRefreshing = false,
-  onRefresh
 }) {
-  const isOnline = connectionStatus === 'online';
-  const isConnecting = connectionStatus === 'connecting';
-  const isOffline = connectionStatus === 'offline';
+  const reportData = getDashboardReportData(latestReport);
+  const outdatedInfo = checkAnalysisOutdated(latestReport, ragStatus, sessionKnowledgeDirty);
+  const healthStyle = getClassificationStyle(reportData.healthClassification);
+  const riskCount = reportData.risks?.length ?? null;
+  const blockerCount = reportData.activeBlockers?.length ?? null;
+  const documentChunks =
+    typeof ragStatus?.indexed_chunks === 'number' && Number.isFinite(ragStatus.indexed_chunks)
+      ? ragStatus.indexed_chunks
+      : null;
+  const documentCount =
+    typeof ragStatus?.indexed_documents === 'number' && Number.isFinite(ragStatus.indexed_documents)
+      ? ragStatus.indexed_documents
+      : null;
+  const sortedRisks = reportData.risks ? sortRisksBySeverity(reportData.risks) : [];
+  const formattedAnalysisDate = formatUploadDate(reportData.generatedAt);
+  const backendStatusLabel =
+    connectionStatus === 'online'
+      ? 'Online'
+      : connectionStatus === 'offline'
+      ? 'Offline'
+      : 'Connecting';
+  const chromaStatusLabel = ragError
+    ? 'Unavailable'
+    : ragStatus?.status === 'ready'
+    ? 'Ready'
+    : 'Checking';
+
+  const riskSubtext = reportData.risks
+    ? reportData.riskSeverityCounts
+      ? `${reportData.riskSeverityCounts.counts.Critical} critical · ${reportData.riskSeverityCounts.counts.High} high`
+      : 'Severity breakdown unavailable'
+    : reportData.hasReport
+    ? 'Risk data not included in this report'
+    : 'Run an analysis to view active risks';
+  const blockerSubtext = reportData.activeBlockers
+    ? 'From the latest project analysis'
+    : reportData.hasReport
+    ? 'Blocker data not included in this report'
+    : 'Run an analysis to view active blockers';
+  const actionSubtext =
+    reportData.pendingActionCount !== null
+      ? 'Based on reported action item statuses'
+      : reportData.hasReport
+      ? 'Action item status unavailable'
+      : 'Run an analysis to view pending actions';
+  const healthValue =
+    reportData.healthScore !== null ? `${Math.round(reportData.healthScore)}/100` : '—';
+  const projectName = reportData.projectName;
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner / Welcome */}
-      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-slate-800 rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 opacity-10 pointer-events-none flex items-center pr-8">
-          <Bot className="w-80 h-80 text-white" />
-        </div>
-        <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-xs font-semibold uppercase tracking-wider mb-3">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-            Enterprise Project Intelligence
+    <div className="space-y-5" data-testid="overview-dashboard">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 max-w-3xl">
+            <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-700">
+              <span className="h-2 w-2 rounded-full bg-indigo-600" />
+              Project intelligence
+            </p>
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              AI-Driven Project Risk &amp; Delivery Advisor
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+              {reportData.projectDescription ||
+                'Analyze project documents to understand scope, delivery risks, blockers, and project health.'}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {projectName && (
+                <p className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700">
+                  <Target className="h-4 w-4 shrink-0 text-indigo-600" />
+                  <span className="truncate">{projectName}</span>
+                </p>
+              )}
+              <Badge variant={connectionStatus === 'online' ? 'Completed' : connectionStatus === 'offline' ? 'Critical' : 'Pending'} size="sm">
+                Backend: {backendStatusLabel}
+              </Badge>
+              <Badge variant={ragError ? 'Critical' : ragStatus?.status === 'ready' ? 'Completed' : 'Pending'} size="sm">
+                ChromaDB: {chromaStatusLabel}
+              </Badge>
+              <Badge variant="primary" size="sm">
+                Knowledge Base: {documentCount !== null ? `${documentCount} Docs` : '—'} · {documentChunks !== null ? `${documentChunks} Chunks` : '—'}
+              </Badge>
+              <Badge variant={reportData.hasReport ? 'info' : 'secondary'} size="sm">
+                {formattedAnalysisDate
+                  ? `Latest Analysis: ${formattedAnalysisDate}`
+                  : reportData.hasReport
+                  ? 'Latest Analysis Available'
+                  : 'No Analysis Run Yet'}
+              </Badge>
+            </div>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            AI-Driven Project Risk & Delivery Advisor
-          </h1>
-          <p className="mt-2 text-blue-100 text-sm sm:text-base leading-relaxed">
-            Autonomous multi-agent orchestration for enterprise projects. Ingest project charters, sprint retrospectives, risk logs and task matrices to automatically extract deliverables, detect schedule/budget risks, and identify blockers.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+
+          <div className="flex shrink-0 flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => onNavigate('orchestrator')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-blue-700 hover:bg-blue-50 font-semibold rounded-xl text-sm transition-all shadow-md hover:shadow-lg active:scale-95 cursor-pointer"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
             >
-              <Sparkles className="w-4 h-4 text-blue-600" />
+              <Bot className="h-4 w-4" />
               Run Complete AI Analysis
-              <ArrowRight className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => onNavigate('upload')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-700/60 hover:bg-blue-700 text-white font-medium rounded-xl text-sm transition-all border border-blue-400/30 cursor-pointer"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
             >
-              <Database className="w-4 h-4" />
+              <UploadCloud className="h-4 w-4" />
               Upload Document
             </button>
             <button
-              onClick={() => onNavigate('milestones')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900/50 hover:bg-slate-900/80 text-white font-medium rounded-xl text-sm transition-all border border-white/20 cursor-pointer"
+              type="button"
+              onClick={onOpenAssistant}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              Milestone 1 & 2 Audit
+              <Activity className="h-4 w-4" />
+              Open Project Q&amp;A
             </button>
-          </div>
-        </div>
-      </div>
-
-      {/* KPI Cards Row - Uses centralized connectionStatus and decoupled RAG status */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Backend Service Status"
-          value={isOnline ? 'Online' : isConnecting ? 'Connecting...' : 'Offline'}
-          subtext={
-            isOnline
-              ? (health?.version ? `API v${health.version} (FastAPI)` : 'FastAPI (Port 8000)')
-              : isConnecting
-              ? 'Checking connection to :8000...'
-              : 'FastAPI server unreachable'
-          }
-          icon={Server}
-          color={isOnline ? 'emerald' : isConnecting ? 'amber' : 'rose'}
-          trend={
-            <span className={`inline-flex items-center gap-1 font-semibold text-xs ${
-              isOnline ? 'text-emerald-600' : isConnecting ? 'text-amber-600' : 'text-rose-600'
-            }`}>
-              {isOnline ? '● HEALTHY' : isConnecting ? '○ CHECKING' : '✕ OFFLINE'}
-            </span>
-          }
-        />
-
-        <StatCard
-          title="Indexed Knowledge Chunks"
-          value={ragStatus?.indexed_chunks ?? 0}
-          subtext={ragError ? 'ChromaDB initializing (503)' : 'Vector store: ChromaDB (all-MiniLM-L6-v2)'}
-          icon={Database}
-          color={ragError ? 'amber' : 'indigo'}
-          trend={
-            <span className="text-xs text-slate-500">
-              {ragError ? 'Temporary initialization' : 'HNSW Dense Index'}
-            </span>
-          }
-        />
-
-        <StatCard
-          title="Active Autonomous Agents"
-          value="3 + 1 Orchestrator"
-          subtext="Scope, Risk, Blocker & Multi-Agent"
-          icon={Bot}
-          color="purple"
-          trend={<span className="text-xs text-emerald-600 font-semibold">● READY</span>}
-        />
-
-        <StatCard
-          title="Milestone Verification"
-          value="100% Passed"
-          subtext="8 / 8 Official Internship Activities"
-          icon={CheckCircle2}
-          color="emerald"
-          trend={<span className="text-xs text-emerald-600 font-semibold">● 102 TESTS AUDITED</span>}
-        />
-      </div>
-
-      {/* Quick Launch Cards & Agents Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Agent Capability Cards */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Layers className="w-5 h-5 text-indigo-600" />
-              Specialized Agent Capabilities
-            </h2>
-            {onRefresh && (
+            {typeof onRefresh === 'function' && (
               <button
+                type="button"
                 onClick={onRefresh}
                 disabled={isRefreshing}
-                className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 font-medium px-2.5 py-1 rounded-md hover:bg-slate-100 transition cursor-pointer"
-                title="Refresh backend status"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                title="Refresh live service status and latest analysis"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-                <span>{isRefreshing ? 'Checking...' : 'Refresh Status'}</span>
+                <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                Refresh
               </button>
             )}
           </div>
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Scope Agent Card */}
-            <div 
-              onClick={() => onNavigate('scope')}
-              className="bg-white rounded-xl border border-slate-200 p-5 hover:border-blue-400 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
-            >
-              <div>
-                <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <FileCheck2 className="w-5 h-5" />
-                </div>
-                <h3 className="font-semibold text-slate-900 text-sm group-hover:text-blue-600 flex items-center justify-between">
-                  Scope & Deliverables
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
-                </h3>
-                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                  Extracts project title, goals, in/out scope boundaries, milestone deadlines, and individual owners.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">Owner Correlation</span>
-                <Badge variant="low" size="xs">Authoritative</Badge>
-              </div>
-            </div>
-
-            {/* Risk Agent Card */}
-            <div 
-              onClick={() => onNavigate('risks')}
-              className="bg-white rounded-xl border border-slate-200 p-5 hover:border-amber-400 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
-            >
-              <div>
-                <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-                <h3 className="font-semibold text-slate-900 text-sm group-hover:text-amber-600 flex items-center justify-between">
-                  Risk & Forecasting
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
-                </h3>
-                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                  5 risk categories: schedule slippage, budget overruns, dependency gaps, resource bottlenecks & delivery concerns.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">Categories</span>
-                <Badge variant="medium" size="xs">5 Classifiers</Badge>
-              </div>
-            </div>
-
-            {/* Blocker Agent Card */}
-            <div 
-              onClick={() => onNavigate('blockers')}
-              className="bg-white rounded-xl border border-slate-200 p-5 hover:border-rose-400 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
-            >
-              <div>
-                <div className="w-10 h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <AlertOctagon className="w-5 h-5" />
-                </div>
-                <h3 className="font-semibold text-slate-900 text-sm group-hover:text-rose-600 flex items-center justify-between">
-                  Blocker & Actions
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600 group-hover:translate-x-0.5 transition-all" />
-                </h3>
-                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                  Identifies active blockers, pending decisions with decision-makers, unresolved questions, and unassigned items.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">Action Items</span>
-                <Badge variant="high" size="xs">Owner Tracking</Badge>
-              </div>
+      {outdatedInfo.isOutdated && (
+        <section
+          data-testid="analysis-outdated-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm text-amber-900"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-semibold">Latest analysis may be outdated</p>
+              <p className="text-xs text-amber-800">{outdatedInfo.reason}</p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('orchestrator')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+          >
+            <Bot className="h-3.5 w-3.5" />
+            Re-run Analysis
+          </button>
+        </section>
+      )}
 
-          {/* Quick Presets Section */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-            <h3 className="text-sm font-semibold text-slate-800 mb-2 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              Quick-Test Preloaded Enterprise Datasets
-            </h3>
-            <p className="text-xs text-slate-500 mb-3">
-              Click any sample dataset below to inspect its contents and run live agent analysis:
+      <section aria-label="Key project performance indicators">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Key performance indicators</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Values come from the latest analysis and live service status.
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {SAMPLE_DATASETS.map((sample) => (
-                <div
-                  key={sample.id}
-                  onClick={() => onRunSampleAnalysis(sample)}
-                  className="p-3 rounded-lg border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 transition cursor-pointer text-left flex items-start gap-3 group"
-                >
-                  <div className="p-2 rounded bg-slate-100 text-slate-600 group-hover:bg-indigo-100 group-hover:text-indigo-600 transition">
-                    <span className="text-xs font-bold uppercase">{sample.type}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-slate-900 group-hover:text-indigo-700 truncate">
-                      {sample.title}
-                    </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {sample.description}
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition self-center" />
-                </div>
+          </div>
+          {latestReport && (
+            <span className="hidden items-center gap-1.5 text-xs text-slate-500 sm:inline-flex">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              Latest analysis available
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <StatCard
+            title="Overall Project Health"
+            value={healthValue}
+            subtext={reportData.healthClassification || (latestReport ? 'Classification unavailable' : 'No analysis yet')}
+            icon={Activity}
+            color={healthStyle.accentText === 'text-emerald-600' ? 'emerald' : healthStyle.accentText === 'text-amber-600' ? 'amber' : healthStyle.accentText === 'text-orange-600' || healthStyle.accentText === 'text-rose-600' ? 'rose' : 'indigo'}
+            trend={
+              <NavigationLink onClick={() => onNavigate('health_intelligence')}>
+                Health details
+              </NavigationLink>
+            }
+          />
+          <StatCard
+            title="Active Risks"
+            value={formatMetric(riskCount)}
+            subtext={riskSubtext}
+            icon={ShieldAlert}
+            color="amber"
+            trend={
+              <NavigationLink onClick={() => onNavigate('risks')}>
+                Risk register
+              </NavigationLink>
+            }
+          />
+          <StatCard
+            title="Active Blockers"
+            value={formatMetric(blockerCount)}
+            subtext={blockerSubtext}
+            icon={CircleAlert}
+            color="rose"
+            trend={
+              <NavigationLink onClick={() => onNavigate('blockers')}>
+                View blockers
+              </NavigationLink>
+            }
+          />
+          <StatCard
+            title="Pending Action Items"
+            value={formatMetric(reportData.pendingActionCount)}
+            subtext={actionSubtext}
+            icon={Clock3}
+            color="blue"
+            trend={
+              <NavigationLink onClick={() => onNavigate('blockers')}>
+                View actions
+              </NavigationLink>
+            }
+          />
+          <StatCard
+            title="Indexed Knowledge Chunks"
+            value={formatMetric(documentChunks)}
+            subtext={
+              ragError
+                ? 'Index status is temporarily unavailable'
+                : documentChunks === null
+                ? 'ChromaDB index status unavailable'
+                : `${documentCount !== null ? `${documentCount} documents · ` : ''}${documentChunks} chunks in ChromaDB`
+            }
+            icon={Database}
+            color={ragError ? 'amber' : 'indigo'}
+            trend={
+              <NavigationLink onClick={() => onNavigate('rag')}>
+                Knowledge base
+              </NavigationLink>
+            }
+          />
+        </div>
+      </section>
+
+      <OverviewAnalytics reportData={reportData} />
+
+      <section
+        className="rounded-2xl border border-slate-200 bg-white shadow-sm"
+        aria-label="Top risks"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Top risks</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Highest-severity findings from the latest analysis.
+            </p>
+            {reportData.riskSeverityCounts && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Badge variant="default" size="xs">Total: {reportData.risks.length}</Badge>
+                <Badge variant="Critical" size="xs">Critical: {reportData.riskSeverityCounts.counts.Critical}</Badge>
+                <Badge variant="High" size="xs">High: {reportData.riskSeverityCounts.counts.High}</Badge>
+                <Badge variant="Medium" size="xs">Medium: {reportData.riskSeverityCounts.counts.Medium}</Badge>
+                <Badge variant="Low" size="xs">Low: {reportData.riskSeverityCounts.counts.Low}</Badge>
+              </div>
+            )}
+          </div>
+          <NavigationLink onClick={() => onNavigate('risks')} className="text-xs">
+            View all risks
+          </NavigationLink>
+        </div>
+        {reportData.risks?.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Risk ID</th>
+                  <th className="px-5 py-3 font-semibold">Risk</th>
+                  <th className="px-5 py-3 font-semibold">Category</th>
+                  <th className="px-5 py-3 font-semibold">Severity</th>
+                  <th className="px-5 py-3 font-semibold">Owner</th>
+                  <th className="px-5 py-3 font-semibold">Description</th>
+                  <th className="px-5 py-3 font-semibold">Source Evidence</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {sortedRisks.slice(0, 5).map((risk, index) => {
+                  const sourceFiles = Array.isArray(risk.merged_sources) && risk.merged_sources.length > 0
+                    ? risk.merged_sources
+                    : Array.isArray(risk.supporting_evidence)
+                    ? [...new Set(risk.supporting_evidence.map((e) => e?.filename).filter(Boolean))]
+                    : [];
+                  return (
+                    <tr key={risk.risk_id || risk.id || `${risk.title || 'risk'}-${index}`}>
+                      <td className="whitespace-nowrap px-5 py-3 text-xs font-semibold text-slate-700">
+                        {risk.risk_id || risk.id || '—'}
+                      </td>
+                      <td className="px-5 py-3 font-medium text-slate-800">
+                        {risk.title || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-600">
+                        {risk.category || '—'}
+                      </td>
+                      <td className="px-5 py-3">
+                        {risk.severity ? (
+                          <Badge variant={risk.severity} size="xs">{risk.severity}</Badge>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-600">
+                        {risk.owner || risk.assigned_owner || 'Not specified'}
+                      </td>
+                      <td className="max-w-md px-5 py-3 text-xs leading-5 text-slate-600">
+                        {risk.description || '—'}
+                      </td>
+                      <td className="px-5 py-3 text-xs font-mono text-slate-500">
+                        {sourceFiles.length > 0 ? sourceFiles.join(', ') : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-5">
+            <EmptyState>
+              {reportData.risks
+                ? 'No risks were reported in the latest analysis.'
+                : latestReport
+                ? 'Risk data is not included in the latest report.'
+                : 'Run an analysis to view project risks.'}
+            </EmptyState>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Blockers and action items">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Blockers &amp; action items</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Active blockers, unassigned ownership, pending decisions, and action item statuses.
+            </p>
+            {(reportData.activeBlockers || reportData.actionStatusCounts) && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {reportData.activeBlockers && (
+                  <Badge variant="Critical" size="xs">
+                    Unassigned Blockers: {reportData.unassignedBlockersCount ?? 0}
+                  </Badge>
+                )}
+                {reportData.pendingDecisions && (
+                  <Badge variant="Pending" size="xs">
+                    Pending Decisions: {reportData.pendingDecisions.length}
+                  </Badge>
+                )}
+                {reportData.actionStatusCounts && (
+                  <>
+                    <Badge variant="Pending" size="xs">Pending Actions: {reportData.actionStatusCounts.pending}</Badge>
+                    <Badge variant="in_progress" size="xs">In Progress: {reportData.actionStatusCounts.inProgress}</Badge>
+                    <Badge variant="Completed" size="xs">Completed: {reportData.actionStatusCounts.completed}</Badge>
+                    <Badge variant="unresolved" size="xs">Unresolved: {reportData.actionStatusCounts.unresolved}</Badge>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <NavigationLink onClick={() => onNavigate('blockers')} className="text-xs">
+            View all
+          </NavigationLink>
+        </div>
+        {reportData.activeBlockers?.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-sm">
+              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Blocker ID</th>
+                  <th className="px-5 py-3 font-semibold">Description</th>
+                  <th className="px-5 py-3 font-semibold">Owner</th>
+                  <th className="px-5 py-3 font-semibold">Severity</th>
+                  <th className="px-5 py-3 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {reportData.activeBlockers.slice(0, 5).map((blocker, index) => (
+                  <tr key={blocker.blocker_id || blocker.id || index} className="align-top">
+                    <td className="whitespace-nowrap px-5 py-3 text-xs font-semibold text-slate-700">
+                      {blocker.blocker_id || blocker.id || '—'}
+                    </td>
+                    <td className="max-w-md px-5 py-3">
+                      <p className="font-medium text-slate-800">
+                        {blocker.title || blocker.description || '—'}
+                      </p>
+                      {blocker.title && blocker.description && (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                          {blocker.description}
+                        </p>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-600">
+                      {blocker.owner || blocker.assigned_owner || '—'}
+                    </td>
+                    <td className="px-5 py-3">
+                      {blocker.severity ? (
+                        <Badge variant={blocker.severity} size="xs">{blocker.severity}</Badge>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3">
+                      {blocker.status ? (
+                        <Badge variant={blocker.status} size="xs">{blocker.status}</Badge>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-5">
+            <EmptyState>
+              {reportData.activeBlockers
+                ? 'No active blockers were reported.'
+                : latestReport
+                ? 'Blocker data is not included in the latest report.'
+                : 'Run an analysis to view blockers and their owners.'}
+            </EmptyState>
+          </div>
+        )}
+        {reportData.pendingDecisions?.length > 0 && (
+          <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+              Pending Decisions ({reportData.pendingDecisions.length})
+            </h3>
+            <ul className="space-y-1.5 text-xs text-slate-700">
+              {reportData.pendingDecisions.slice(0, 4).map((dec, idx) => (
+                <li key={dec.decision_id || idx} className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span>
+                    <strong className="font-mono text-slate-800">{dec.decision_id || `DEC-${idx + 1}`}:</strong>{' '}
+                    {dec.description || dec.decision}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Decision Maker: {dec.decision_maker || 'Not specified'} · Deadline: {dec.deadline || 'Not specified'}
+                  </span>
+                </li>
               ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Scope and milestone summary">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <FileCheck2 className="h-4 w-4 text-indigo-600" />
+                Scope &amp; Deliverables
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Objectives, scope boundaries, deliverables, and team responsibilities.
+              </p>
             </div>
+            <NavigationLink onClick={() => onNavigate('scope')} className="text-xs">
+              Scope details
+            </NavigationLink>
+          </div>
+          <div className="p-5 space-y-4">
+            {reportData.scopeSummary ? (
+              <>
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Objectives ({reportData.scopeSummary.objectives.length})
+                  </h3>
+                  {reportData.scopeSummary.objectives.length > 0 ? (
+                    <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                      {reportData.scopeSummary.objectives.slice(0, 4).map((obj, idx) => (
+                        <li key={idx}>{obj}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-slate-400">No objectives extracted.</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+                    <div className="font-bold text-emerald-900 mb-1">
+                      In-Scope ({reportData.scopeSummary.inScope.length})
+                    </div>
+                    {reportData.scopeSummary.inScope.length > 0 ? (
+                      <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
+                        {reportData.scopeSummary.inScope.slice(0, 3).map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-slate-400">Not specified</p>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="font-bold text-slate-800 mb-1">
+                      Out-of-Scope ({reportData.scopeSummary.outOfScope.length})
+                    </div>
+                    {reportData.scopeSummary.outOfScope.length > 0 ? (
+                      <ul className="list-disc pl-4 space-y-0.5 text-slate-600">
+                        {reportData.scopeSummary.outOfScope.slice(0, 3).map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-slate-400">Not specified</p>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Deliverables ({reportData.scopeSummary.deliverables.length})
+                  </h3>
+                  {reportData.scopeSummary.deliverables.length > 0 ? (
+                    <ul className="space-y-1.5 text-xs">
+                      {reportData.scopeSummary.deliverables.slice(0, 5).map((d, idx) => (
+                        <li key={d.deliverable_id || idx} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-1.5">
+                          <span className="font-medium text-slate-800">
+                            {d.deliverable_id ? `${d.deliverable_id}: ` : ''}{d.name}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {d.owner || 'Unassigned'} · {d.deadline || d.target_date || 'Not specified'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-slate-400">No deliverables reported.</p>
+                  )}
+                </div>
+
+                {reportData.scopeSummary.teamResponsibilities.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Assigned Responsibilities ({reportData.scopeSummary.teamResponsibilities.length})
+                    </h3>
+                    <ul className="space-y-1 text-xs text-slate-600">
+                      {reportData.scopeSummary.teamResponsibilities.slice(0, 4).map((resp, idx) => (
+                        <li key={idx}>• {typeof resp === 'string' ? resp : `${resp.owner || resp.role}: ${resp.responsibility || resp.task}`}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : (
+              <EmptyState>Run an analysis to view extracted scope, deliverables, and responsibilities.</EmptyState>
+            )}
           </div>
         </div>
 
-        {/* Right Col: System Highlights & RAG Architecture */}
-        <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
-              <Activity className="w-4 h-4 text-emerald-600" />
-              System Architecture Flow
-            </h3>
-            <div className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/70 flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
-                <div>
-                  <span className="font-semibold text-slate-800">Multi-Format Ingestion</span>
-                  <p className="text-slate-500 text-[11px] mt-0.5">PDF, DOCX, CSV, TXT parsed with character, word, and line count extraction.</p>
-                </div>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/70 flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
-                <div>
-                  <span className="font-semibold text-slate-800">Dense Vector Retrieval</span>
-                  <p className="text-slate-500 text-[11px] mt-0.5">MiniLM-L6-v2 embeddings indexed in ChromaDB with cosine similarity search.</p>
-                </div>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/70 flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
-                <div>
-                  <span className="font-semibold text-slate-800">Multi-Agent Orchestration</span>
-                  <p className="text-slate-500 text-[11px] mt-0.5">Scope, Risk, and Blocker agents execute in parallel, synthesizing overall health and recommendations.</p>
-                </div>
-              </div>
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <ListChecks className="h-4 w-4 text-indigo-600" />
+                Milestones &amp; Target Dates
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Milestones, explicit target dates, owners, and documented statuses.
+              </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-slate-100">
-              <button
-                onClick={() => onNavigate('architecture')}
-                className="w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-lg transition border border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                View Full Technical Architecture
-                <ExternalLink className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <NavigationLink onClick={() => onNavigate('scope')} className="text-xs">
+              View milestones
+            </NavigationLink>
           </div>
-
-          {/* Internship Meta Card */}
-          <div className="bg-slate-900 text-slate-200 rounded-xl p-5 shadow-xs text-xs space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-white uppercase tracking-wider text-[11px]">Infosys Springboard</span>
-              <span className="px-2 py-0.5 bg-emerald-900/60 text-emerald-400 font-bold rounded text-[10px] border border-emerald-700/50">COMPLETED</span>
-            </div>
-            <p className="text-slate-400 leading-relaxed text-[11px]">
-              AI Project Intelligence & Risk Advisor demonstrates full compliance with Milestone 1 (Docs & RAG) and Milestone 2 (Agents & Orchestrator).
-            </p>
-            <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">Total Regression Tests</span>
-              <span className="font-mono text-emerald-400 font-bold">102 / 102 Passed</span>
-            </div>
+          <div className="p-5">
+            {reportData.milestones?.length > 0 ? (
+              <div className="space-y-2">
+                {reportData.milestones.map((m, idx) => (
+                  <div
+                    key={m.milestone_id || idx}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-800">
+                        {m.milestone_id ? `${m.milestone_id}: ` : ''}{m.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Target: <span className="font-mono">{m.target_date || 'Not specified'}</span> · Owner: {m.owner || 'Unassigned'}
+                      </p>
+                    </div>
+                    <Badge variant={m.status || 'Pending'} size="xs">
+                      {m.status || 'Not specified'}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState>
+                {reportData.milestones
+                  ? 'No milestones were reported in the latest analysis.'
+                  : 'Run an analysis to view milestones, target dates, and statuses.'}
+              </EmptyState>
+            )}
           </div>
         </div>
-      </div>
+      </section>
+
     </div>
   );
 }

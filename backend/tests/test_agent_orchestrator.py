@@ -237,17 +237,21 @@ def test_orchestrator_health_score_and_dashboard_compatibility(enterprise_projec
     assert report.overall_health_status == report.project_health
     assert report.timestamp is not None
 
-    # 2. Dual-Schema Compatibility Fields
+    # 2. Dual-Schema Compatibility Fields & Explainable Health Breakdown
     assert report.scope_analysis == report.scope_and_deliverables
     assert report.risk_analysis == report.risk_and_forecasting
     assert report.blocker_analysis == report.blockers_and_actions
     assert report.has_partial_failures is False
     assert report.partial_failure_details == []
+    assert report.health_breakdown is not None
+    assert report.health_breakdown.overall_score == report.overall_health_score
+    assert report.health_breakdown.classification == report.project_health
 
     # 3. Serializability
     dumped = report.model_dump()
     assert "overall_health_score" in dumped
     assert "overall_health_status" in dumped
+    assert "health_breakdown" in dumped
     assert "scope_analysis" in dumped
     assert "risk_analysis" in dumped
     assert "blocker_analysis" in dumped

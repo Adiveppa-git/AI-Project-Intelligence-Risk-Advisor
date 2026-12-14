@@ -6,7 +6,6 @@ import {
   Calendar, 
   CheckCircle2, 
   XCircle, 
-  ArrowRight, 
   AlertCircle, 
   RefreshCw, 
   Maximize2,
@@ -67,6 +66,8 @@ export default function ScopeAgentPage({ preloadedText }) {
                 onClick={() => {
                   setInputText(s.text);
                   setSelectedFilename(s.filename);
+                  setData(null);
+                  setError(null);
                 }}
                 className="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-1 rounded transition"
               >
@@ -216,9 +217,27 @@ export default function ScopeAgentPage({ preloadedText }) {
                         {del.deadline && del.deadline !== 'Not specified' ? del.deadline : (del.target_date && del.target_date !== 'Not specified' ? del.target_date : 'TBD')}
                       </td>
                       <td className="py-3 px-3">
-                        <Badge variant={del.status?.toLowerCase().includes('complete') ? 'low' : 'medium'} size="xs">
-                          {del.status || 'Active'}
-                        </Badge>
+                        {(() => {
+                          const raw = typeof del.status === 'string' ? del.status.trim() : '';
+                          const isUnknown = !raw || raw.toLowerCase() === 'unknown';
+                          const low = raw.toLowerCase();
+                          const variant = isUnknown
+                            ? 'default'
+                            : low.includes('complete')
+                            ? 'low'
+                            : low.includes('delay') || low.includes('at risk')
+                            ? 'delayed'
+                            : low.includes('progress')
+                            ? 'in_progress'
+                            : low === 'pending'
+                            ? 'pending'
+                            : 'medium';
+                          return (
+                            <Badge variant={variant} size="xs">
+                              {isUnknown ? 'Not specified' : raw}
+                            </Badge>
+                          );
+                        })()}
                       </td>
                       <td className="py-3 px-3 text-right">
                         {del.evidence && (

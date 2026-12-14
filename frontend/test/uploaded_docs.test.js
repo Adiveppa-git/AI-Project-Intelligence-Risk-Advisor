@@ -1,9 +1,32 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { formatUploadDate, formatFileSize, computeDocumentStats } from '../src/utils/documentUtils.js';
 import { getFileFormatBadge } from '../src/utils/evidenceProvenance.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
+  it('adds Delete All confirmation, disabled states, and immediate refresh wiring', () => {
+    const pageSrc = fs.readFileSync(
+      path.join(__dirname, '../src/pages/DocumentUpload.jsx'),
+      'utf-8'
+    );
+    const apiSrc = fs.readFileSync(
+      path.join(__dirname, '../src/services/api.js'),
+      'utf-8'
+    );
+
+    assert.ok(pageSrc.includes('Delete All'));
+    assert.ok(pageSrc.includes('Are you sure you want to delete all uploaded documents and their indexed chunks? This action cannot be undone.'));
+    assert.ok(pageSrc.includes('disabled={uploadedDocs.length === 0 || deletingAll || loadingDocs}'));
+    assert.ok(pageSrc.includes('await fetchUploadedDocuments();'));
+    assert.ok(pageSrc.includes('setDocsNotice('));
+    assert.ok(apiSrc.includes("request('/api/documents/all'"));
+  });
+
   describe('formatUploadDate', () => {
     it('formats valid ISO date strings cleanly without inventing dates', () => {
       const formatted = formatUploadDate('2026-11-26T14:30:00Z');
@@ -267,6 +290,15 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       const chunkCountPlural = 17;
       const chunkBadgePlural = `${chunkCountPlural} ${chunkCountPlural === 1 ? 'Indexed Chunk' : 'Indexed Chunks'}`;
       assert.equal(chunkBadgePlural, '17 Indexed Chunks');
+    });
+
+    it('maps backend IngestedDocument text and uploaded_at fields cleanly in DocumentUpload', () => {
+      const uploadSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+        'utf8'
+      );
+      assert.ok(uploadSrc.includes('uploadResult?.extracted_text ?? uploadResult?.text'));
+      assert.ok(uploadSrc.includes('uploadResult.created_at || uploadResult.uploaded_at'));
     });
   });
 });

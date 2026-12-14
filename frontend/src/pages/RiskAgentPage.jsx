@@ -35,7 +35,7 @@ export default function RiskAgentPage({ preloadedText }) {
       acc[cat] = (acc[cat] || 0) + 1;
       return acc;
     }, {});
-  }, [data?.risks]);
+  }, [data]);
 
   const handleAnalyze = async () => {
     if (!inputText.trim()) return;
@@ -85,6 +85,8 @@ export default function RiskAgentPage({ preloadedText }) {
               onClick={() => {
                 setInputText(SAMPLE_DATASETS[2].text);
                 setSelectedFilename(SAMPLE_DATASETS[2].filename);
+                setData(null);
+                setError(null);
               }}
               className="text-xs bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600 px-2 py-1 rounded transition"
             >
@@ -94,6 +96,8 @@ export default function RiskAgentPage({ preloadedText }) {
               onClick={() => {
                 setInputText(SAMPLE_DATASETS[0].text);
                 setSelectedFilename(SAMPLE_DATASETS[0].filename);
+                setData(null);
+                setError(null);
               }}
               className="text-xs bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600 px-2 py-1 rounded transition"
             >

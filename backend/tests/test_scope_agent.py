@@ -529,3 +529,44 @@ Approved Initial Budget Allocation: $250,000.
     assert resp_map["David Kim"].role == "DevOps Lead"
     assert resp_map["David Kim"].responsibility == "DevOps Lead"
     assert resp_map["David Kim"].member == "David Kim"
+
+
+def test_scope_agent_section_boundaries_and_pending_decisions_isolation() -> None:
+    """Ensure Out-of-Scope does not leak into Meeting Notes/Blockers and Pending Decisions stay out of pending deliverables."""
+    multi_section_doc = """Project Title: Enterprise Cloud Analytics Platform (ECAP)
+
+2. Project Objectives
+- Modernize cloud telemetry pipelines.
+- Implement zero-trust RBAC gateway.
+
+3. Key Expected Deliverables and Milestones
+- Deliverable 1: Cloud Telemetry Pipeline (Owner: Alice Chen, Deadline: 2026-08-15)
+- Deliverable 2: Unified RBAC Gateway (Owner: Bob Martinez, Deadline: 2026-09-30, Status: Pending)
+- Milestone 1: Architectural Foundation (Target Date: 2026-08-30, Owner: Alice Chen)
+
+4. Scope Boundaries
+In-Scope: Kubernetes clusters, Kafka streaming, OAuth2 RBAC gateway, Snowflake synchronization.
+Out-of-Scope: Legacy mainframe hardware, native mobile applications, public third-party endpoints.
+
+# Meeting Notes: Sprint 14 Technical Sync and Risk Review
+## Current Blockers
+- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Bob Martinez).
+
+## Pending Decisions
+- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: David Kim, Deadline: 2026-09-25).
+- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Alice Chen, Deadline: 2026-09-28).
+
+Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
+TSK-101,Deploy Kafka Ingestion Brokers,Cloud Telemetry Pipeline,Alice Chen,High,Completed,2026-08-10,None,Deployed successfully
+"""
+    agent = ScopeAgent()
+    result = agent.analyze(text=multi_section_doc, filename="unified_corpus.txt")
+
+    assert result.out_of_scope == [
+        "Legacy mainframe hardware",
+        "Native mobile applications",
+        "Public third-party endpoints",
+    ]
+    assert not any("Meeting Notes" in o or "Blocker" in o or "Decision" in o or "TSK-" in o for o in result.out_of_scope)
+    assert result.pending_deliverables == ["Unified RBAC Gateway"]
+    assert not any("ClickHouse" in p or "Kafka partition" in p or "Decision" in p for p in result.pending_deliverables)

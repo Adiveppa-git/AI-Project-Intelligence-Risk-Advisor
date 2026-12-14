@@ -433,19 +433,19 @@ def test_risk_agent_category_counts_consistency_and_breakdown() -> None:
     agent = RiskAgent()
     result = agent.analyze(text=progress_text, filename="progress_report.docx")
 
-    # Verify total risks count is exactly 8
-    assert len(result.risks) == 8
+    # Verify total deduplicated risks count is 7 (two Milestone 2 bullets consolidated into 1 schedule risk)
+    assert len(result.risks) == 7
 
     # Category counts calculated from findings
     cat_counts = {r.category: sum(1 for x in result.risks if x.category == r.category) for r in result.risks}
-    assert cat_counts.get("Schedule", 0) == 3
+    assert cat_counts.get("Schedule", 0) == 2
     assert cat_counts.get("Budget", 0) == 1
     assert cat_counts.get("Dependency", 0) == 1
     assert cat_counts.get("Resource", 0) == 2
     assert cat_counts.get("Bottleneck", 0) == 1
 
     # Verify model fields agree with category counts
-    assert result.schedule_risks_count == 3
+    assert result.schedule_risks_count == 2
     assert result.budget_risks_count == 1
     assert result.dependency_risks_count == 1
     assert result.resource_risks_count == 2
@@ -459,7 +459,7 @@ def test_risk_agent_category_counts_consistency_and_breakdown() -> None:
     ]) == len(result.risks)
 
     # Verify summary paragraph matches
-    assert "8 risk findings: 3 schedule, 1 budget, 1 dependency, 2 resource, 1 bottleneck" in result.delivery_concerns_summary
+    assert "7 risk findings: 2 schedule, 1 budget, 1 dependency, 2 resource, 1 bottleneck" in result.delivery_concerns_summary
 
 
 def test_risk_agent_delivery_forecast_accuracy_and_deduplication() -> None:
@@ -615,6 +615,100 @@ def test_risk_agent_compound_bottleneck_splitting() -> None:
     assert any("memory" in r.description.lower() for r in res.risks)
     assert any("latency" in r.description.lower() for r in res.risks)
     assert res.category_counts.get("Bottleneck", 0) >= 1
+
+
+def test_dynamic_past_today_and_future_date_forecast_classification() -> None:
+    """Verify past/today/future dates classify dynamically without hardcoding dates or false future labels."""
+    from datetime import date, timedelta
+    from app.agents.risk_agent import interpret_schedule_risk
+
+    today = date.today()
+    past_dl = (today - timedelta(days=30)).isoformat()
+    today_dl = today.isoformat()
+    future_dl = (today + timedelta(days=45)).isoformat()
+    future_window = (today + timedelta(days=90)).isoformat()
+    past_window = "2020-02-28"
+
+    # 1. Past target + past slip window (dynamic system date, no explicit current_date passed)
+    lbl_past, sev_past, reason_past = interpret_schedule_risk(
+        f"Milestone 2 target date of {past_dl} is at risk of slipping into {past_window}.",
+        deadline=past_dl,
+        forecasted_date=past_window,
+    )
+    assert lbl_past == "Overdue milestone"
+    assert sev_past == "Critical"
+    assert "Future predicted delay" not in reason_past
+    assert "Upcoming deadline" not in reason_past
+    assert past_dl in reason_past
+    assert past_window in reason_past
+
+    # 2. Target due TODAY
+    lbl_today, sev_today, reason_today = interpret_schedule_risk(
+        f"Milestone 3 target date {today_dl} is delayed.",
+        deadline=today_dl,
+    )
+    assert lbl_today == "Due today (at risk)"
+    assert sev_today == "High"
+    assert today_dl in reason_today
+
+    # 3. Truly future target date + future slip window
+    lbl_fut, sev_fut, reason_fut = interpret_schedule_risk(
+        f"Milestone 4 target date of {future_dl} is at risk of slipping into {future_window}.",
+        deadline=future_dl,
+        forecasted_date=future_window,
+    )
+    assert lbl_fut == "Future predicted delay"
+    assert sev_fut == "High"
+    assert future_dl in reason_fut
+    assert future_window in reason_fut
+
+    # 4. End-to-end RiskAgent preserves original dates on past target without calling it future delay
+    past_doc = (
+        f"2. Schedule and Delivery Risks\n"
+        f"- Milestone 2 (Security Sign-off) is delayed; target completion date of {past_dl} is at risk of slipping into {past_window}.\n"
+    )
+    res = RiskAgent().analyze(text=past_doc, filename="progress_report.docx")
+    fc = next(f for f in res.delayed_milestones_forecast if "Milestone 2" in f.milestone_name)
+    assert fc.actual_deadline == past_dl
+    assert fc.forecasted_date == past_window
+    assert fc.delay_severity == "Critical"
+    assert "Future predicted delay" not in fc.predicted_delay_reason
+
+
+def test_milestone2_duplicate_schedule_risks_consolidated_and_date_aware_descriptions() -> None:
+    """Verify FIX 1 (Milestone 2 risk dedup) and FIX 2 (injectable past/today/future risk descriptions)."""
+    text = """
+    2. Schedule and Delivery Risks
+    - Milestone 2 (Security Sign-off & Warehouse Integration) is delayed by 3 weeks due to pending SecOps compliance approvals and external API rate limits.
+    - The target completion date of 2026-10-15 is at risk of slipping into November 2026.
+    - Dependency gap: The data warehouse sync pipeline depends on Kafka schema validation.
+    """
+    agent = RiskAgent()
+
+    # Past reference date (2026-12-05): both 2026-10-15 and November 2026 have passed
+    res_past = agent.analyze(text=text, filename="progress_report.docx", reference_date="2026-12-05")
+    m2_risks = [r for r in res_past.risks if r.category == "Schedule" and "milestone 2" in r.title.lower()]
+    assert len(m2_risks) == 1
+    m2 = m2_risks[0]
+    assert len(m2.supporting_evidence) == 2
+    assert m2.severity == "High"
+    assert "2026-10-15" in m2.description
+    assert "have both passed without confirmed completion" in m2.description
+    assert "has passed as of 2026-12-05" in m2.potential_impact
+    # Distinct Dependency risk preserved separately
+    assert any(r.category == "Dependency" for r in res_past.risks)
+
+    # Current reference date matching 2026-10-15
+    res_today = agent.analyze(text=text, filename="progress_report.docx", reference_date="2026-10-15")
+    m2_today = next(r for r in res_today.risks if "milestone 2" in r.title.lower())
+    assert "due today" in m2_today.description
+
+    # Future reference date before 2026-10-15
+    res_future = agent.analyze(text=text, filename="progress_report.docx", reference_date="2026-09-01")
+    m2_future = next(r for r in res_future.risks if "milestone 2" in r.title.lower())
+    assert "have both passed" not in m2_future.description
+    assert "has passed" not in m2_future.description
+    assert "due today" not in m2_future.description
 
 
 

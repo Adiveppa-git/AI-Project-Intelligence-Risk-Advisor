@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { 
   AlertOctagon, 
   Sparkles, 
-  AlertTriangle, 
   CheckSquare, 
   HelpCircle, 
   Clock, 
@@ -10,7 +9,6 @@ import {
   Maximize2, 
   RefreshCw, 
   AlertCircle,
-  CheckCircle2,
   Code,
   UserX
 } from 'lucide-react';
@@ -78,6 +76,8 @@ export default function BlockerAgentPage({ preloadedText }) {
               onClick={() => {
                 setInputText(SAMPLE_DATASETS[1].text);
                 setSelectedFilename(SAMPLE_DATASETS[1].filename);
+                setData(null);
+                setError(null);
               }}
               className="text-xs bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 px-2 py-1 rounded transition cursor-pointer"
             >
@@ -87,6 +87,8 @@ export default function BlockerAgentPage({ preloadedText }) {
               onClick={() => {
                 setInputText(SAMPLE_DATASETS[3].text);
                 setSelectedFilename(SAMPLE_DATASETS[3].filename);
+                setData(null);
+                setError(null);
               }}
               className="text-xs bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 px-2 py-1 rounded transition cursor-pointer"
             >

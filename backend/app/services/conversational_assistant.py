@@ -1,0 +1,977 @@
+"""Conversational Project Intelligence Assistant grounded in RAG + Multi-Agent Analysis."""
+
+import re
+from typing import Literal
+
+from app.agents.agent_utils import DocumentChunkContext
+from app.agents.scope_agent import ScopeAgent
+from app.models.agent_models import (
+    MultiAgentAnalysisRequest,
+    ProjectIntelligenceReport,
+    SourceEvidence,
+)
+from app.models.chat_models import (
+    ChatCitation,
+    ChatMessage,
+    ProjectChatRequest,
+    ProjectChatResponse,
+)
+from app.models.rag import SearchResult
+from app.services.rag_pipeline import RAGPipelineService
+
+IntentType = Literal[
+    "status",
+    "risks",
+    "blockers",
+    "milestones",
+    "deliverables",
+    "action_items",
+    "general",
+]
+
+STOPWORDS = {
+    "what", "which", "when", "where", "who", "whom", "whose", "why", "how",
+    "is", "are", "was", "were", "be", "been", "being", "the", "a", "an",
+    "and", "or", "but", "if", "of", "in", "on", "at", "to", "for", "with",
+    "by", "from", "about", "as", "into", "through", "do", "does", "did",
+    "can", "could", "should", "would", "will", "this", "that", "these",
+    "those", "it", "its", "they", "them", "their", "there", "please",
+    "tell", "explain", "show", "list", "give", "find", "me", "us", "any",
+    "all", "current", "project", "documents", "document", "uploaded",
+}
+
+FOLLOWUP_MARKERS = (
+    "what about",
+    "how about",
+    "tell me more",
+    "more details",
+    "more info",
+    "who owns",
+    "their owners",
+    "its owner",
+    "whose",
+    "when is that",
+    "what deadline",
+    "deadlines",
+    "for them",
+    "about that",
+    "about those",
+    "about it",
+    "which ones",
+    "why is it",
+    "mitigate it",
+)
+
+GENERIC_PROJECT_WORDS = {
+    "project", "system", "platform", "application", "management",
+    "service", "enterprise", "portal", "solution", "advisor",
+}
+
+
+class ConversationalAssistantService:
+    """Answers project questions strictly from indexed RAG chunks and verified agent outputs."""
+
+    def __init__(self, rag_service: RAGPipelineService | None, orchestrator) -> None:
+        self.rag_service = rag_service
+        self.orchestrator = orchestrator
+
+    @staticmethod
+    def _canonical_project_key(title: str) -> str:
+        """Normalize explicit project title variants (e.g. parenthetical acronyms) into one identity key."""
+        cleaned = re.sub(r"\s*\([A-Z0-9-]{2,12}\)\s*$", "", (title or "").strip())
+        cleaned = re.sub(r"[^a-z0-9]+", " ", cleaned.lower()).strip()
+        return cleaned
+
+    @classmethod
+    def _match_project_in_text(cls, title: str, text: str) -> bool:
+        """Check if a user query explicitly targets a specific detected project title or acronym."""
+        if not title or title == "Unknown" or not text:
+            return False
+        low = text.lower()
+        canon = cls._canonical_project_key(title)
+        if canon and canon in low:
+            return True
+        m_acr = re.search(r"\(([A-Z0-9-]{2,12})\)", title)
+        if m_acr and re.search(rf"\b{re.escape(m_acr.group(1).lower())}\b", low):
+            return True
+        words = [w for w in canon.split() if len(w) >= 4 and w not in GENERIC_PROJECT_WORDS]
+        if words:
+            hits = sum(1 for w in words if re.search(rf"\b{re.escape(w)}\b", low))
+            if hits >= min(2, len(words)):
+                return True
+        return False
+
+    @classmethod
+    def _detect_project_clusters(
+        cls,
+        chunks: list[DocumentChunkContext],
+    ) -> tuple[dict[str, dict], list[dict]]:
+        """Group document chunks by explicit declared project identity without mixing unrelated projects."""
+        docs: dict[str, dict] = {}
+        for c in chunks:
+            doc_key = c.document_id or c.filename
+            entry = docs.setdefault(
+                doc_key,
+                {
+                    "doc_key": doc_key,
+                    "document_id": c.document_id,
+                    "filename": c.filename,
+                    "texts": [],
+                    "first_chunk": c,
+                },
+            )
+            entry["texts"].append(c.text)
+
+        clusters: dict[str, dict] = {}
+        untitled_docs: list[dict] = []
+
+        for entry in docs.values():
+            full_text = "\n\n".join(entry["texts"])
+            entry["tokens"] = set(re.findall(r"[a-z0-9]{4,}", full_text.lower())) - GENERIC_PROJECT_WORDS
+            raw_title = ScopeAgent.extract_explicit_project_title(full_text)
+            key = cls._canonical_project_key(raw_title) if raw_title != "Unknown" else ""
+            if key:
+                cluster = clusters.setdefault(
+                    key,
+                    {
+                        "key": key,
+                        "display_title": raw_title,
+                        "doc_keys": set(),
+                        "doc_ids": set(),
+                        "filenames": [],
+                        "tokens": set(),
+                        "first_chunk": entry["first_chunk"],
+                    },
+                )
+                if len(raw_title) > len(cluster["display_title"]):
+                    cluster["display_title"] = raw_title
+                cluster["doc_keys"].add(entry["doc_key"])
+                if entry["document_id"]:
+                    cluster["doc_ids"].add(entry["document_id"])
+                if entry["filename"] not in cluster["filenames"]:
+                    cluster["filenames"].append(entry["filename"])
+                cluster["tokens"].update(entry["tokens"])
+            else:
+                untitled_docs.append(entry)
+
+        return clusters, untitled_docs
+
+    @staticmethod
+    def _history_conflicts_with_corpus(
+        history: list[ChatMessage],
+        combined_corpus_lower: str,
+        clusters: dict[str, dict],
+    ) -> bool:
+        """Detect whether conversation history refers to a different project not present in current chunks."""
+        if not history:
+            return False
+        active_titles = [c["display_title"] for c in clusters.values()]
+        for msg in history[-6:]:
+            # Explicit parenthetical acronyms like (ECAP) in history absent from current corpus
+            for m_acr in re.finditer(r"\(([A-Z0-9-]{2,12})\)", msg.content):
+                tok = m_acr.group(1)
+                if not re.search(rf"\b{re.escape(tok.lower())}\b", combined_corpus_lower):
+                    return True
+            # Explicit capitalized project phrases (e.g., "Smart Campus Management System" or "Enterprise Cloud Analytics Platform")
+            for m_phrase in re.finditer(
+                r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,4}\s+(?:Platform|System|Portal|Advisor|Engine|Application))\b",
+                msg.content,
+            ):
+                phrase = m_phrase.group(1).strip()
+                key = ConversationalAssistantService._canonical_project_key(phrase)
+                if not key:
+                    continue
+                if any(key == ck or key in ck or ck in key for ck in clusters):
+                    continue
+                words = [w for w in key.split() if len(w) >= 4 and w not in GENERIC_PROJECT_WORDS]
+                if len(words) >= 2 and sum(1 for w in words if w in combined_corpus_lower) == 0:
+                    if not active_titles or all(key not in t.lower() for t in active_titles):
+                        return True
+        return False
+
+    @staticmethod
+    def _extract_keywords(text: str) -> set[str]:
+        tokens = re.findall(r"[a-z0-9]{3,}", (text or "").lower())
+        return {tok for tok in tokens if tok not in STOPWORDS}
+
+    @staticmethod
+    def _prioritize_by_keywords(items: list, keywords: set[str], text_fn) -> list:
+        """Sort extracted items so items matching question keywords appear first while preserving original order."""
+        if not keywords:
+            return list(items)
+        return sorted(
+            items,
+            key=lambda item: (
+                -sum(1 for kw in keywords if kw in text_fn(item).lower()),
+            ),
+        )
+
+    @staticmethod
+    def _classify_intent(text: str) -> IntentType:
+        low = (text or "").lower()
+        if any(k in low for k in ("blocker", "blocked", "impediment", "halting", "pending decision", "unresolved")):
+            return "blockers"
+        if any(k in low for k in ("action item", "next step", "unassigned", "task", "todo", "follow-up", "follow up")):
+            return "action_items"
+        if any(k in low for k in ("risk", "bottleneck", "budget", "overrun", "slip", "delay", "forecast", "resource constraint")):
+            return "risks"
+        if any(k in low for k in ("milestone", "deadline", "target date", "due date", "timeline", "completion date")):
+            return "milestones"
+        if any(k in low for k in ("deliverable", "scope", "objective", "goal", "out of scope", "in scope")):
+            return "deliverables"
+        if any(k in low for k in ("status", "health", "summary", "overview", "how is", "score", "progress")):
+            return "status"
+        return "general"
+
+    def _resolve_followup(
+        self,
+        question: str,
+        history: list[ChatMessage],
+    ) -> tuple[str, IntentType, bool]:
+        direct_intent = self._classify_intent(question)
+        low = question.lower().strip()
+        q_tokens = self._extract_keywords(question)
+        looks_like_followup = bool(history) and (
+            any(marker in low for marker in FOLLOWUP_MARKERS)
+            or (len(low.split()) <= 6 and direct_intent == "general")
+            or bool(re.search(r"\b(it|its|them|they|their|that|those|these)\b", low))
+        )
+
+        if not looks_like_followup:
+            return question, direct_intent, False
+
+        prev_user_turns = [m.content for m in history if m.role == "user"]
+        last_user = prev_user_turns[-1] if prev_user_turns else ""
+        prior_intent = self._classify_intent(last_user)
+        effective_intent = direct_intent if direct_intent != "general" else prior_intent
+
+        if last_user and not (q_tokens and q_tokens == self._extract_keywords(last_user)):
+            resolved_query = f"{question} (context: {last_user})"
+        else:
+            resolved_query = question
+        return resolved_query, effective_intent, True
+
+    def answer_question(self, request: ProjectChatRequest) -> ProjectChatResponse:
+        resolved_query, intent, is_followup = self._resolve_followup(
+            request.question, request.conversation_history
+        )
+        # Keep raw question terms separate from history context for strict grounding verification
+        raw_keywords = self._extract_keywords(request.question)
+        resolved_keywords = self._extract_keywords(resolved_query)
+
+        doc_ids_filter = (
+            list(request.document_ids)
+            if request.document_ids
+            else ([request.document_id] if request.document_id else [])
+        )
+
+        search_hits: list[SearchResult] = []
+        analysis_chunks: list[DocumentChunkContext] = []
+        sources_analyzed: list[str] = []
+
+        if request.text and request.text.strip():
+            fn = (request.filename or "").strip() or "Submitted Text"
+            analysis_chunks = [
+                DocumentChunkContext(
+                    document_id=None,
+                    filename=fn,
+                    chunk_id="inline-0",
+                    text=request.text.strip(),
+                )
+            ]
+            sources_analyzed = [fn]
+        else:
+            if not self.rag_service or self.rag_service.vector_store.count() == 0:
+                return ProjectChatResponse(
+                    answer=(
+                        "The uploaded project knowledge base is currently empty, so there is insufficient "
+                        "evidence to answer your question. Please upload and index project documents first."
+                    ),
+                    intent=intent,
+                    has_sufficient_evidence=False,
+                    confidence="insufficient_evidence",
+                    resolved_query=resolved_query,
+                    citations=[],
+                    sources_analyzed=[],
+                    follow_up_suggestions=[
+                        "Upload and index project documents (PDF, DOCX, CSV, TXT)",
+                        "What is the overall project status?",
+                    ],
+                )
+
+            if not doc_ids_filter:
+                doc_ids_filter = [
+                    str(document["document_id"])
+                    for document in self.rag_service.list_documents()
+                    if document.get("document_id")
+                ]
+
+            search_hits = self.rag_service.search(
+                resolved_query,
+                top_k=request.top_k,
+                document_id=request.document_id if not request.document_ids else None,
+                document_ids=doc_ids_filter or None,
+            )
+            stored_chunks = self.rag_service.get_chunks(
+                document_id=request.document_id if not request.document_ids else None,
+                document_ids=doc_ids_filter or None,
+            )
+            source_pool = stored_chunks if stored_chunks else search_hits
+            for chunk in source_pool:
+                fn = chunk.filename or "Unknown"
+                if fn not in sources_analyzed:
+                    sources_analyzed.append(fn)
+                analysis_chunks.append(
+                    DocumentChunkContext(
+                        document_id=chunk.document_id,
+                        filename=fn,
+                        chunk_id=chunk.chunk_id,
+                        text=chunk.text,
+                    )
+                )
+
+            if not analysis_chunks:
+                return ProjectChatResponse(
+                    answer=(
+                        "No indexed chunks matched the selected document scope, so there is insufficient "
+                        "evidence to answer your question."
+                    ),
+                    intent=intent,
+                    has_sufficient_evidence=False,
+                    confidence="insufficient_evidence",
+                    resolved_query=resolved_query,
+                    citations=[],
+                    sources_analyzed=[],
+                    follow_up_suggestions=["Select 'All Indexed Documents' or index relevant files."],
+                )
+
+        combined_corpus = "\n".join(c.text for c in analysis_chunks)
+        combined_corpus_lower = combined_corpus.lower()
+        clusters, untitled_docs = self._detect_project_clusters(analysis_chunks)
+
+        # Isolate or disambiguate when multiple distinct named projects exist in the active scope
+        if len(clusters) > 1:
+            matching_keys = [
+                k for k, c in clusters.items()
+                if self._match_project_in_text(c["display_title"], request.question)
+            ]
+            # Preserve an unambiguous single active project from recent conversation history on follow-ups
+            if not matching_keys and request.conversation_history and not request.question.lower().startswith("what is the overall"):
+                recent_hist_text = "\n".join(m.content for m in request.conversation_history[-4:])
+                hist_matches = [
+                    k for k, c in clusters.items()
+                    if self._match_project_in_text(c["display_title"], recent_hist_text)
+                ]
+                if len(hist_matches) == 1:
+                    matching_keys = hist_matches
+            if len(matching_keys) == 1:
+                target_key = matching_keys[0]
+                target_cluster = clusters[target_key]
+                allowed_doc_keys = set(target_cluster["doc_keys"])
+                other_tokens: set[str] = set()
+                for ck, cl in clusters.items():
+                    if ck != target_key:
+                        other_tokens.update(cl["tokens"])
+
+                for udoc in untitled_docs:
+                    target_overlap = len(udoc["tokens"] & target_cluster["tokens"])
+                    other_overlap = len(udoc["tokens"] & other_tokens)
+                    if target_overlap >= 2 and target_overlap > other_overlap:
+                        allowed_doc_keys.add(udoc["doc_key"])
+
+                analysis_chunks = [
+                    c for c in analysis_chunks
+                    if (c.document_id or c.filename) in allowed_doc_keys
+                ]
+                sources_analyzed = list(dict.fromkeys(c.filename for c in analysis_chunks))
+                doc_ids_filter = list(
+                    dict.fromkeys(c.document_id for c in analysis_chunks if c.document_id)
+                )
+                search_hits = [
+                    h for h in search_hits
+                    if (h.document_id or h.filename) in allowed_doc_keys
+                ]
+                combined_corpus = "\n".join(c.text for c in analysis_chunks)
+                combined_corpus_lower = combined_corpus.lower()
+                clusters = {target_key: target_cluster}
+            else:
+                detected_titles = [c["display_title"] for c in clusters.values()]
+                project_bullets = [
+                    f"- **{c['display_title']}** ({', '.join(c['filenames'])})"
+                    for c in clusters.values()
+                ]
+                title_citations = [
+                    ChatCitation(
+                        document_id=c["first_chunk"].document_id,
+                        filename=c["first_chunk"].filename,
+                        chunk_id=c["first_chunk"].chunk_id,
+                        snippet=c["first_chunk"].text[:260].strip(),
+                        similarity=None,
+                    )
+                    for c in clusters.values()
+                ]
+                return ProjectChatResponse(
+                    answer=(
+                        "Multiple distinct projects were detected in the selected document scope, "
+                        "so their metrics and findings cannot be combined into a single report:\n\n"
+                        + "\n".join(project_bullets)
+                        + "\n\nSelect only one project's documents in **Knowledge Scope**, or name the "
+                        "project explicitly in your question."
+                    ),
+                    intent=intent,
+                    has_sufficient_evidence=False,
+                    confidence="insufficient_evidence",
+                    resolved_query=request.question,
+                    citations=title_citations,
+                    sources_analyzed=sources_analyzed,
+                    follow_up_suggestions=[
+                        f"What is the overall status of {t}?" for t in detected_titles[:3]
+                    ],
+                    project_title=None,
+                    detected_projects=detected_titles,
+                )
+
+        # Prevent previous project conversation context from leaking into a switched project scope
+        if is_followup and self._history_conflicts_with_corpus(
+            request.conversation_history, combined_corpus_lower, clusters
+        ):
+            resolved_query = request.question
+            intent = self._classify_intent(request.question)
+            is_followup = False
+            resolved_keywords = raw_keywords
+
+        corpus_tokens = set(re.findall(r"[a-z0-9]{3,}", combined_corpus_lower))
+        max_sim = max((hit.similarity for hit in search_hits), default=None)
+
+        # Check lexical support for non-meta domain terms in the user's question
+        check_tokens = raw_keywords if intent == "general" else resolved_keywords
+        matched_tokens = {tok for tok in check_tokens if tok in corpus_tokens}
+
+        if intent == "general":
+            # For open-ended questions, require either strong semantic similarity + partial lexical grounding
+            # or clear keyword presence in the analyzed chunks
+            if search_hits:
+                has_lexical = len(matched_tokens) >= 1
+                strong_sim = (max_sim or 0.0) >= 0.35
+                moderate_grounded = (max_sim or 0.0) >= 0.22 and has_lexical
+                if not (has_lexical and (strong_sim or moderate_grounded or (max_sim or 0.0) >= 0.15)):
+                    return self._insufficient_response(
+                        intent=intent,
+                        resolved_query=resolved_query,
+                        sources_analyzed=sources_analyzed,
+                        search_hits=search_hits,
+                    )
+            elif not matched_tokens:
+                return self._insufficient_response(
+                    intent=intent,
+                    resolved_query=resolved_query,
+                    sources_analyzed=sources_analyzed,
+                    search_hits=[],
+                )
+
+        # Run structured multi-agent synthesis using the exact same orchestrator & document scope
+        analysis_query = (
+            "scope objectives deliverables milestones risks blockers action items "
+            + resolved_query
+        ).strip()
+        report = self.orchestrator.analyze_project(
+            MultiAgentAnalysisRequest(
+                query=analysis_query,
+                document_ids=doc_ids_filter,
+                text=request.text,
+                top_k=max(request.top_k, 15),
+                filename=request.filename,
+            )
+        )
+
+        answer, answer_citations, grounded = self._build_answer(
+            intent=intent,
+            question=request.question,
+            is_followup=is_followup,
+            report=report,
+            search_hits=search_hits,
+            analysis_chunks=analysis_chunks,
+            matched_tokens=matched_tokens,
+            raw_keywords=raw_keywords,
+            sources_analyzed=sources_analyzed,
+        )
+
+        # Multi-intent fallback when question mentions multiple domains (e.g. "blockers and risks")
+        # and the primary category has zero extracted entities in the active project scope.
+        if not grounded and not request.text:
+            secondary_candidates: list[IntentType] = []
+            q_low_fb = request.question.lower()
+            if intent != "risks" and any(k in q_low_fb for k in ("risk", "delay", "schedule", "budget")):
+                secondary_candidates.append("risks")
+            if intent != "blockers" and any(k in q_low_fb for k in ("blocker", "blocked", "issue", "decision")):
+                secondary_candidates.append("blockers")
+            if intent != "milestones" and any(k in q_low_fb for k in ("milestone", "deadline", "timeline")):
+                secondary_candidates.append("milestones")
+            if intent != "deliverables" and any(k in q_low_fb for k in ("deliverable", "scope", "objective")):
+                secondary_candidates.append("deliverables")
+            if intent != "action_items" and any(k in q_low_fb for k in ("action item", "task", "next step")):
+                secondary_candidates.append("action_items")
+            for alt_intent in secondary_candidates:
+                alt_answer, alt_citations, alt_grounded = self._build_answer(
+                    intent=alt_intent,
+                    question=request.question,
+                    is_followup=is_followup,
+                    report=report,
+                    search_hits=search_hits,
+                    analysis_chunks=analysis_chunks,
+                    matched_tokens=matched_tokens,
+                    raw_keywords=raw_keywords,
+                    sources_analyzed=sources_analyzed,
+                )
+                if alt_grounded:
+                    answer = (
+                        f"No {intent.replace('_', ' ')} were documented in the selected sources. "
+                        f"Regarding {alt_intent.replace('_', ' ')}:\n\n{alt_answer}"
+                    )
+                    answer_citations = alt_citations
+                    grounded = True
+                    intent = alt_intent
+                    break
+
+        if not grounded:
+            return self._insufficient_response(
+                intent=intent,
+                resolved_query=resolved_query,
+                sources_analyzed=sources_analyzed,
+                search_hits=search_hits,
+            )
+
+        citations = self._merge_citations(
+            search_hits,
+            answer_citations,
+            analysis_chunks,
+            sources_analyzed=sources_analyzed,
+            raw_keywords=raw_keywords,
+        )
+        detected_projects = (
+            [c["display_title"] for c in clusters.values()]
+            if clusters
+            else ([report.project_title] if report.project_title and report.project_title != "Unknown" else [])
+        )
+        confidence: Literal["high", "medium", "insufficient_evidence"] = (
+            "high"
+            if (max_sim is None or max_sim >= 0.35 or len(citations) >= 1)
+            else "medium"
+        )
+        return ProjectChatResponse(
+            answer=answer,
+            intent=intent,
+            has_sufficient_evidence=True,
+            confidence=confidence,
+            resolved_query=resolved_query,
+            citations=citations[:6],
+            sources_analyzed=sources_analyzed,
+            follow_up_suggestions=self._followups_for(intent),
+            project_title=detected_projects[0] if len(detected_projects) == 1 else report.project_title,
+            detected_projects=detected_projects,
+        )
+
+    def _insufficient_response(
+        self,
+        *,
+        intent: IntentType,
+        resolved_query: str,
+        sources_analyzed: list[str],
+        search_hits: list[SearchResult],
+    ) -> ProjectChatResponse:
+        src_note = (
+            f" ({', '.join(sources_analyzed)})"
+            if sources_analyzed
+            else ""
+        )
+        return ProjectChatResponse(
+            answer=(
+                f"The selected project documents{src_note} do not contain sufficient evidence to answer "
+                f"this question accurately. Please ask about documented scope, deliverables, milestones, "
+                f"risks, blockers, or action items."
+            ),
+            intent=intent,
+            has_sufficient_evidence=False,
+            confidence="insufficient_evidence",
+            resolved_query=resolved_query,
+            citations=[],
+            sources_analyzed=sources_analyzed,
+            follow_up_suggestions=[
+                "What is the overall project status and health score?",
+                "What are the biggest risks right now?",
+                "What blockers are delaying delivery?",
+            ],
+        )
+
+    def _build_answer(
+        self,
+        *,
+        intent: IntentType,
+        question: str,
+        is_followup: bool,
+        report: ProjectIntelligenceReport,
+        search_hits: list[SearchResult],
+        analysis_chunks: list[DocumentChunkContext],
+        matched_tokens: set[str],
+        raw_keywords: set[str],
+        sources_analyzed: list[str],
+    ) -> tuple[str, list[SourceEvidence], bool]:
+        scope = report.scope_and_deliverables or report.scope_analysis
+        risk = report.risk_and_forecasting or report.risk_analysis
+        blocker = report.blockers_and_actions or report.blocker_analysis
+        ev_pool: list[SourceEvidence] = []
+        q_low = question.lower()
+
+        if intent == "status":
+            bd = report.health_breakdown
+            lines = [
+                f"**{report.project_title}** — Overall Health: **{report.overall_health_score}/100 ({report.project_health})**.",
+            ]
+            if bd:
+                lines.append(
+                    f"- Dimensions: Scope Clarity **{bd.scope_clarity.score}/100**, "
+                    f"Timeline Risk **{bd.timeline_risk.score}/100**, Blocker Impact **{bd.blocker_impact.score}/100**."
+                )
+            if report.executive_summary:
+                lines.append(f"- {report.executive_summary}")
+
+            # When asking status about a specific named topic/update, include matching RAG evidence lines too
+            status_meta = {"status", "health", "score", "overall", "summary", "overview", "progress"}
+            specific_terms = {
+                t for t in raw_keywords - status_meta
+                if not report.project_title or t not in report.project_title.lower()
+            }
+            if specific_terms:
+                topic_matches: list[tuple[int, str, str, SourceEvidence]] = []
+                seen_snip: set[str] = set()
+                for src_obj in (search_hits or []):
+                    fn = src_obj.filename or "Unknown"
+                    for line in (src_obj.text or "").splitlines():
+                        clean_l = line.strip()
+                        if len(clean_l) < 12:
+                            continue
+                        low_l = clean_l.lower()
+                        score = sum(1 for tok in specific_terms if tok in low_l)
+                        if score >= min(2, len(specific_terms)) and clean_l.lower() not in seen_snip:
+                            seen_snip.add(clean_l.lower())
+                            topic_matches.append((
+                                score,
+                                clean_l,
+                                fn,
+                                SourceEvidence(
+                                    document_id=src_obj.document_id,
+                                    filename=fn,
+                                    chunk_id=src_obj.chunk_id,
+                                    snippet=clean_l[:260],
+                                    confidence=max(0.0, min(1.0, float(src_obj.similarity))),
+                                ),
+                            ))
+                topic_matches.sort(key=lambda item: -item[0])
+                if topic_matches:
+                    lines.append("Matching topic details from indexed documents:")
+                    for _, clean_l, fn, ev_obj in topic_matches[:3]:
+                        lines.append(f"- {clean_l} *(Source: {fn})*")
+                        ev_pool.append(ev_obj)
+
+            for ev_s in (scope.evidence_snippets if scope else [])[:1]:
+                ev_pool.append(ev_s)
+            for d in (scope.expected_deliverables if scope else [])[:1]:
+                ev_pool.extend(d.evidence)
+            for m in (scope.milestones if scope else [])[:2]:
+                ev_pool.extend(m.evidence)
+            for r in (risk.risks if risk else [])[:2]:
+                ev_pool.extend(r.supporting_evidence or r.evidence)
+            for b in (blocker.blockers if blocker else [])[:2]:
+                ev_pool.extend(b.supporting_evidence or b.evidence)
+            return "\n".join(lines), ev_pool, True
+
+        if intent == "risks":
+            risks = risk.risks if risk else []
+            if not risks:
+                return "", [], False
+            prioritized_risks = self._prioritize_by_keywords(
+                risks,
+                raw_keywords,
+                lambda r: f"{r.title} {r.description} {r.category} {r.affected_milestone_or_deliverable}",
+            )
+            lines = [
+                f"Identified **{len(risks)}** risk finding(s) (Overall Risk Level: **{risk.overall_risk_level}**):"
+            ]
+            for r in prioritized_risks[:6]:
+                srcs = ", ".join(r.merged_sources) or ", ".join(
+                    dict.fromkeys(e.filename for e in (r.supporting_evidence or []) if e.filename)
+                ) or "Source document"
+                ev_pool.extend(r.supporting_evidence or r.evidence)
+                lines.append(
+                    f"- **{r.risk_id}** [{r.severity} | {r.category}]: {r.title} — {r.description} (Source: {srcs})"
+                )
+            if any(w in q_low for w in ("mitigat", "recommend", "fix")):
+                lines.append("Recommended mitigations:")
+                for r in prioritized_risks[:4]:
+                    lines.append(f"- **{r.risk_id}**: {r.suggested_mitigation}")
+            return "\n".join(lines), ev_pool, True
+
+        if intent == "blockers":
+            active = (blocker.blockers or blocker.active_blockers) if blocker else []
+            pending_decs = blocker.pending_decisions if blocker else []
+            issues = blocker.unresolved_issues if blocker else []
+            if not (active or pending_decs or issues):
+                return "", [], False
+            prioritized_blockers = self._prioritize_by_keywords(
+                active,
+                raw_keywords,
+                lambda b: f"{b.title} {b.description} {b.assigned_owner}",
+            )
+            owner_followup = (
+                is_followup
+                and any(k in q_low for k in ("who owns", "owner", "owners", "assigned", "unassigned"))
+                and not any(k in q_low for k in ("decision", "issue", "unresolved"))
+            )
+            lines = [
+                f"Found **{len(active)} active blocker(s)**, **{len(pending_decs)} pending decision(s)**, "
+                f"and **{len(issues)} unresolved issue(s)**:"
+            ]
+            for b in prioritized_blockers:
+                ev_list = b.supporting_evidence or b.evidence
+                ev_pool.extend(ev_list)
+                src = ", ".join(dict.fromkeys(e.filename for e in ev_list if e.filename)) or "Source document"
+                owner_label = b.assigned_owner if b.assigned_owner and b.assigned_owner != "Unknown" else "Unassigned"
+                lines.append(
+                    f"- **{b.blocker_id}** [{b.severity or 'High'}]: {b.title} — Owner: **{owner_label}** (Source: {src})"
+                )
+            if pending_decs and ("decision" in q_low or not owner_followup):
+                for d in pending_decs:
+                    ev_pool.extend(d.evidence)
+                    src = ", ".join(dict.fromkeys(e.filename for e in d.evidence if e.filename)) or "Source document"
+                    lines.append(
+                        f"- Decision **{d.decision_id}**: {d.description} (Decision Maker: **{d.decision_maker}**, Deadline: `{d.deadline}`, Source: {src})"
+                    )
+            if issues and ("issue" in q_low or "unresolved" in q_low or not owner_followup):
+                for iss in issues:
+                    ev_pool.extend(iss.evidence)
+                    src = ", ".join(dict.fromkeys(e.filename for e in iss.evidence if e.filename)) or "Source document"
+                    lines.append(
+                        f"- Issue **{iss.issue_id}** [{iss.status}]: {iss.title} (Source: {src})"
+                    )
+            return "\n".join(lines), ev_pool, True
+
+        if intent == "milestones":
+            milestones = scope.milestones if scope else []
+            forecasts = risk.delayed_milestones_forecast if risk else []
+            if not (milestones or forecasts):
+                return "", [], False
+            prioritized_milestones = self._prioritize_by_keywords(
+                milestones,
+                raw_keywords,
+                lambda m: f"{m.milestone_id} {m.name} {m.owner} {m.target_date}",
+            )
+            lines = [f"Extracted **{len(milestones)} milestone(s)** and **{len(forecasts)} delivery forecast(s)**:"]
+            for m in prioritized_milestones:
+                ev_pool.extend(m.evidence)
+                src = ", ".join(dict.fromkeys(e.filename for e in m.evidence if e.filename)) or "Source document"
+                lines.append(
+                    f"- **{m.milestone_id}: {m.name}** — Target Date: `{m.target_date}`, Owner: **{m.owner}**, Status: {m.status} (Source: {src})"
+                )
+            for fc in forecasts[:3]:
+                ev_pool.extend(fc.supporting_evidence)
+                fc_target = fc.forecasted_date or "Not specified"
+                lines.append(
+                    f"- Forecast for **{fc.milestone_name}** [{fc.delay_severity}]: Deadline `{fc.actual_deadline}`, "
+                    f"Forecast `{fc_target}` — {fc.predicted_delay_reason}"
+                )
+            return "\n".join(lines), ev_pool, True
+
+        if intent == "deliverables":
+            deliverables = scope.expected_deliverables if scope else []
+            objectives = scope.objectives if scope else []
+            if not (deliverables or objectives):
+                return "", [], False
+            prioritized_deliverables = self._prioritize_by_keywords(
+                deliverables,
+                raw_keywords,
+                lambda d: f"{d.deliverable_id} {d.name} {d.owner} {d.status}",
+            )
+            lines = [f"**{report.project_title}** — **{len(deliverables)} deliverable(s)** and **{len(objectives)} objective(s)**:"]
+            for d in prioritized_deliverables:
+                ev_pool.extend(d.evidence)
+                dl = d.deadline if d.deadline != "Not specified" else d.target_date
+                lines.append(
+                    f"- **{d.deliverable_id}: {d.name}** — Owner: **{d.owner}**, Deadline: `{dl}`, Status: {d.status}"
+                )
+            if objectives and ("objective" in q_low or "scope" in q_low or not deliverables):
+                lines.append("Core Objectives:")
+                for obj in objectives[:4]:
+                    lines.append(f"- {obj}")
+            return "\n".join(lines), ev_pool, True
+
+        if intent == "action_items":
+            actions = blocker.action_items if blocker else []
+            if not actions:
+                return "", [], False
+            prioritized_actions = self._prioritize_by_keywords(
+                actions,
+                raw_keywords,
+                lambda a: f"{a.action_id} {a.description} {a.assigned_person} {a.priority}",
+            )
+            lines = [
+                f"Extracted **{len(actions)} action item(s)** (**{blocker.unassigned_action_items_count} unassigned**):"
+            ]
+            for a in prioritized_actions[:8]:
+                ev_list = a.supporting_evidence or a.evidence
+                ev_pool.extend(ev_list)
+                dl = a.deadline if a.deadline != "Not specified" else (a.due_date or "Not specified")
+                lines.append(
+                    f"- **{a.action_id}** [{a.priority}]: {a.description} — Owner: **{a.assigned_person}**, "
+                    f"Deadline: `{dl}`, Status: {a.current_status}"
+                )
+            return "\n".join(lines), ev_pool, True
+
+        # General RAG-grounded extractive answer across matched lines in top chunks
+        matching_lines: list[tuple[str, str]] = []
+        target_terms = raw_keywords or matched_tokens
+        chunk_candidates = [
+            (h.filename or "Unknown", h.text, SourceEvidence(
+                document_id=h.document_id,
+                filename=h.filename or "Unknown",
+                chunk_id=h.chunk_id,
+                snippet=h.text[:260],
+                confidence=max(0.0, min(1.0, float(h.similarity))),
+            ))
+            for h in search_hits
+        ] if search_hits else [
+            (c.filename, c.text, SourceEvidence(
+                document_id=c.document_id,
+                filename=c.filename,
+                chunk_id=c.chunk_id,
+                snippet=c.text[:260],
+                confidence=0.85,
+            ))
+            for c in analysis_chunks
+        ]
+
+        for fn, text_block, ev in chunk_candidates:
+            for line in text_block.splitlines():
+                clean_line = line.strip()
+                if len(clean_line) < 12:
+                    continue
+                low_line = clean_line.lower()
+                if any(tok in low_line for tok in target_terms):
+                    matching_lines.append((clean_line, fn))
+                    ev_pool.append(ev)
+                    if len(matching_lines) >= 5:
+                        break
+            if len(matching_lines) >= 5:
+                break
+
+        if not matching_lines:
+            return "", [], False
+
+        lines = [f"Relevant evidence from uploaded project documents ({', '.join(sources_analyzed)}):"]
+        for snippet_line, fn in matching_lines:
+            lines.append(f"- {snippet_line} *(Source: {fn})*")
+        return "\n".join(lines), ev_pool, True
+
+    @staticmethod
+    def _merge_citations(
+        search_hits: list[SearchResult],
+        entity_evidences: list[SourceEvidence],
+        analysis_chunks: list[DocumentChunkContext],
+        *,
+        sources_analyzed: list[str] | None = None,
+        raw_keywords: set[str] | None = None,
+    ) -> list[ChatCitation]:
+        citations: list[ChatCitation] = []
+        seen: set[tuple[str, str]] = set()
+        allowed_files = set(sources_analyzed) if sources_analyzed else None
+        kw_set = raw_keywords or set()
+
+        for ev in entity_evidences:
+            fn = ev.filename or "Unknown"
+            if allowed_files is not None and fn not in allowed_files:
+                continue
+            snip = (ev.snippet or "").strip()
+            key = (fn, snip[:120].lower())
+            if snip and key not in seen:
+                seen.add(key)
+                citations.append(
+                    ChatCitation(
+                        document_id=ev.document_id,
+                        filename=fn,
+                        chunk_id=ev.chunk_id,
+                        snippet=snip[:300],
+                        similarity=round(float(ev.confidence), 4) if ev.confidence is not None else None,
+                    )
+                )
+
+        # Only supplement with vector hits that strictly stay within active sources and show genuine relevance
+        has_entity_citations = len(citations) > 0
+        for hit in search_hits:
+            fn = hit.filename or "Unknown"
+            if allowed_files is not None and fn not in allowed_files:
+                continue
+            sim = round(float(hit.similarity), 4)
+            if has_entity_citations:
+                low_text = (hit.text or "").lower()
+                kw_match = bool(kw_set and any(kw in low_text for kw in kw_set))
+                if sim < 0.32 or (kw_set and not kw_match):
+                    continue
+            snip = (hit.text or "").strip()
+            key = (fn, snip[:120].lower())
+            if snip and key not in seen:
+                seen.add(key)
+                citations.append(
+                    ChatCitation(
+                        document_id=hit.document_id,
+                        filename=fn,
+                        chunk_id=hit.chunk_id,
+                        snippet=snip[:300],
+                        similarity=sim,
+                    )
+                )
+
+        if not citations and analysis_chunks:
+            for c in analysis_chunks[:2]:
+                citations.append(
+                    ChatCitation(
+                        document_id=c.document_id,
+                        filename=c.filename,
+                        chunk_id=c.chunk_id,
+                        snippet=c.text[:300].strip(),
+                        similarity=None,
+                    )
+                )
+        return citations
+
+    @staticmethod
+    def _followups_for(intent: IntentType) -> list[str]:
+        mapping: dict[IntentType, list[str]] = {
+            "status": [
+                "What are the biggest risks driving the Timeline Risk score?",
+                "Explain the active blockers and who owns them.",
+            ],
+            "risks": [
+                "What mitigations are recommended for these risks?",
+                "Which blockers are linked to these schedule delays?",
+            ],
+            "blockers": [
+                "What action items address these blockers?",
+                "Which pending decisions need stakeholder sign-off?",
+            ],
+            "milestones": [
+                "Which milestones are overdue or forecasted to slip?",
+                "Who owns each deliverable and milestone?",
+            ],
+            "deliverables": [
+                "What are the target deadlines for each deliverable?",
+                "Are any deliverables impacted by active blockers?",
+            ],
+            "action_items": [
+                "Which action items are currently unassigned?",
+                "What are the active project blockers?",
+            ],
+            "general": [
+                "What is the overall project status?",
+                "What are the biggest risks and blockers?",
+            ],
+        }
+        return mapping.get(intent, mapping["general"])

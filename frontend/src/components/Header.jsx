@@ -1,17 +1,9 @@
 import React from 'react';
 import {
-  Activity,
-  Layers,
-  UploadCloud,
   Database,
-  Target,
-  AlertTriangle,
-  ShieldAlert,
   Cpu,
-  Milestone,
-  CheckCircle2,
-  XCircle,
-  ExternalLink,
+  Menu,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function Header({
@@ -21,12 +13,15 @@ export default function Header({
   ragStatus,
   ragError,
   onRunAnalysis,
+  onToggleSidebar,
+  onRefreshStatus,
+  isRefreshing = false,
   analyzing = false,
 }) {
   const titles = {
     overview: {
       title: 'Executive Project Overview',
-      subtitle: 'Real-time multi-agent intelligence and delivery risk advisor',
+      subtitle: 'Project intelligence, delivery performance and risk monitoring.',
     },
     upload: {
       title: 'Document Ingestion Pipeline',
@@ -52,9 +47,17 @@ export default function Header({
       title: 'Multi-Agent Autonomous Orchestrator',
       subtitle: 'Unified enterprise analysis combining all three agents into an executive briefing',
     },
-    milestones: {
-      title: 'Internship Milestone Tracker',
-      subtitle: 'Milestone 1 & Milestone 2 official activities, status, descriptions, and verification evidence',
+    health_intelligence: {
+      title: 'Project Health Intelligence',
+      subtitle: 'Explainable multi-dimensional health scoring across Scope Clarity, Timeline Risk, and Blocker Impact',
+    },
+    documentation: {
+      title: 'Documentation Workspace',
+      subtitle: 'Generate User Stories, a Risk Register, and a structured Action Item List.',
+    },
+    assistant: {
+      title: 'Conversational Project Intelligence Assistant',
+      subtitle: 'Ask multi-turn questions about uploaded documents, status, risks, blockers, and milestones',
     },
     architecture: {
       title: 'System Architecture & Technical Design',
@@ -80,15 +83,26 @@ export default function Header({
 
   const isOnline = effectiveStatus === 'online';
   const isConnecting = effectiveStatus === 'connecting';
-  const isOffline = effectiveStatus === 'offline';
 
   return (
     <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-          {current.title}
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5">{current.subtitle}</p>
+      <div className="flex min-w-0 items-start gap-3">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label="Open navigation menu"
+            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 md:hidden"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        )}
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-800">
+            {current.title}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">{current.subtitle}</p>
+        </div>
       </div>
 
       <div className="flex items-center gap-3">
@@ -147,6 +161,20 @@ export default function Header({
             <span>ChromaDB: Initializing</span>
           </div>
         ) : null}
+
+        {activeTab === 'overview' && onRefreshStatus && (
+          <button
+            type="button"
+            onClick={onRefreshStatus}
+            disabled={isRefreshing}
+            aria-label="Refresh dashboard status"
+            title="Refresh dashboard status"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{isRefreshing ? 'Refreshing' : 'Refresh'}</span>
+          </button>
+        )}
 
         {/* Action Button: Run Complete Analysis */}
         {onRunAnalysis && (

@@ -44,7 +44,7 @@ async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
         raise HTTPException(status_code=code, detail=message) from exc
 
     try:
-        indexed_document, stored = rag_service.index_document(document)
+        indexed_document, stored, meta = rag_service.index_document_with_result(document)
     except EmbeddingError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -61,6 +61,11 @@ async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
         vectors_stored=stored,
         embedding_model=rag_service.embedding_model,
         total_chunks=rag_service.vector_store.count(),
+        ingestion_status=meta["ingestion_status"],
+        duplicate_detected=meta["duplicate_detected"],
+        replaced_previous_version=meta["replaced_previous_version"],
+        previous_version=meta["previous_version"],
+        message=meta["message"],
     )
 
 
@@ -122,3 +127,37 @@ def list_rag_documents() -> UploadedDocumentsResponse:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Could not retrieve documents: {exc}",
         ) from exc
+
+
+@router.delete(
+    "/documents/{document_id}",
+    summary="Delete an indexed document and its chunks from RAG vector store",
+)
+def delete_rag_document(document_id: str) -> dict[str, object]:
+    if not document_id.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="document_id cannot be empty",
+        )
+    try:
+        deleted_chunks = rag_service.delete_document(document_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except VectorStoreError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    if deleted_chunks == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{document_id}' was not found in the vector store.",
+        )
+    return {
+        "document_id": document_id,
+        "deleted": True,
+        "deleted_chunks": deleted_chunks,
+    }

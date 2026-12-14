@@ -3,15 +3,8 @@ import {
   Layers, 
   Database, 
   Bot, 
-  FileText, 
-  ArrowRight, 
   Workflow, 
-  Cpu, 
-  Server, 
-  CheckCircle2, 
   Code,
-  ShieldCheck,
-  ExternalLink
 } from 'lucide-react';
 import Badge from '../components/Badge';
 
@@ -92,7 +85,7 @@ export default function ArchitectureOverview() {
                 <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs">1</span>
                 <h4 className="font-bold text-blue-900">Document Ingestion</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  PDF (pypdf), DOCX (python-docx), CSV (csv reader), TXT. Cleans text and counts words/chars/lines.
+                  PDF (PyMuPDF), DOCX (python-docx), CSV (csv reader), TXT. Cleans text and counts words/chars/lines.
                 </p>
               </div>
 
@@ -100,7 +93,7 @@ export default function ArchitectureOverview() {
                 <span className="w-6 h-6 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs">2</span>
                 <h4 className="font-bold text-indigo-900">Dense Embedding & RAG</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  Chunked at 500 chars (50 overlap). Encoded with <code>all-MiniLM-L6-v2</code> into ChromaDB vector index.
+                  Chunked at 1000 chars (150 overlap). Encoded with <code>all-MiniLM-L6-v2</code> into ChromaDB vector index.
                 </p>
               </div>
 
@@ -137,11 +130,11 @@ export default function ArchitectureOverview() {
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                 <h4 className="font-bold text-slate-800">Chunking & Token Strategy</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  Documents are split into sliding chunks of <strong>500 characters</strong> with a <strong>50 character overlap</strong>. This preserves boundary context across sentences and deliverables without diluting semantic meaning.
+                  Documents are split into boundary-aware chunks of <strong>1000 characters</strong> with a <strong>150 character overlap</strong>. This preserves complete logical records across lines, sentences, and deliverables without diluting semantic meaning.
                 </p>
                 <div className="font-mono text-[10px] bg-slate-200/70 p-2 rounded text-slate-700">
-                  Chunk[i] = text[start : start + 500]<br />
-                  start = i * (500 - 50)
+                  chunk_size = 1000 | chunk_overlap = 150<br />
+                  prefer boundaries: \n\n → \n → sentence → space
                 </div>
               </div>
 
@@ -280,7 +273,25 @@ export default function ArchitectureOverview() {
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/agents/analyze-project</td>
                     <td className="py-2 px-3 text-slate-700">MultiAgentAnalysisRequest</td>
-                    <td className="py-2 px-3 text-slate-700">MultiAgentAnalysisResponse</td>
+                    <td className="py-2 px-3 text-slate-700">ProjectIntelligenceReport</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
+                    <td className="py-2 px-3">/api/agents/generate-documentation</td>
+                    <td className="py-2 px-3 text-slate-700">DocumentationGenerationRequest</td>
+                    <td className="py-2 px-3 text-slate-700">DocumentationBundleResponse</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
+                    <td className="py-2 px-3">/api/agents/chat</td>
+                    <td className="py-2 px-3 text-slate-700">ProjectChatRequest</td>
+                    <td className="py-2 px-3 text-slate-700">ProjectChatResponse</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-rose-600 font-bold">DELETE</td>
+                    <td className="py-2 px-3">/api/documents/&#123;document_id&#125;</td>
+                    <td className="py-2 px-3 text-slate-400">Path Param</td>
+                    <td className="py-2 px-3 text-slate-700">DeleteDocumentResponse</td>
                   </tr>
                 </tbody>
               </table>

@@ -1,0 +1,164 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  checkAnalysisOutdated,
+  getDashboardReportData,
+  sortRisksBySeverity,
+} from '../src/utils/dashboardUtils.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+describe('overview dashboard data normalization', () => {
+  it('does not present project analysis metrics when there is no report', () => {
+    const data = getDashboardReportData(null);
+
+    assert.equal(data.hasReport, false);
+    assert.equal(data.projectName, null);
+    assert.equal(data.healthScore, null);
+    assert.equal(data.risks, null);
+    assert.equal(data.activeBlockers, null);
+    assert.equal(data.pendingActionCount, null);
+  });
+
+  it('derives project KPIs and severity counts from the latest report', () => {
+    const data = getDashboardReportData({
+      project_title: 'Delivery Platform',
+      overall_health_score: 72,
+      overall_health_status: 'Needs Attention',
+      health_breakdown: {
+        overall_score: 74,
+        classification: 'At Risk',
+      },
+      risk_and_forecasting: {
+        risks: [
+          { risk_id: 'R-1', severity: 'High' },
+          { risk_id: 'R-2', severity: 'Critical' },
+          { risk_id: 'R-3', severity: 'unavailable' },
+        ],
+      },
+      blockers_and_actions: {
+        active_blockers: [{ blocker_id: 'B-1' }],
+        action_items: [
+          { action_id: 'A-1', current_status: 'Pending' },
+          { action_id: 'A-2', current_status: 'Completed' },
+        ],
+      },
+    });
+
+    assert.equal(data.hasReport, true);
+    assert.equal(data.projectName, 'Delivery Platform');
+    assert.equal(data.healthScore, 74);
+    assert.equal(data.healthClassification, 'At Risk');
+    assert.equal(data.risks.length, 3);
+    assert.deepEqual(data.riskSeverityCounts.counts, {
+      Critical: 1,
+      High: 1,
+      Medium: 0,
+      Low: 0,
+    });
+    assert.equal(data.riskSeverityCounts.unspecified, 1);
+    assert.equal(data.activeBlockers.length, 1);
+    assert.equal(data.pendingActionCount, 1);
+  });
+
+  it('does not treat unknown project names or missing action statuses as known data', () => {
+    const data = getDashboardReportData({
+      project_title: 'Unknown',
+      blockers_and_actions: {
+        action_items: [{ action_id: 'A-1' }],
+      },
+    });
+
+    assert.equal(data.projectName, null);
+    assert.equal(data.pendingActionCount, null);
+  });
+
+  it('sorts risks by reported severity without changing the source list', () => {
+    const risks = [
+      { risk_id: 'R-1', severity: 'Low' },
+      { risk_id: 'R-2', severity: 'Critical' },
+      { risk_id: 'R-3', severity: 'High' },
+    ];
+
+    assert.deepEqual(
+      sortRisksBySeverity(risks).map((risk) => risk.risk_id),
+      ['R-2', 'R-3', 'R-1']
+    );
+    assert.deepEqual(risks.map((risk) => risk.risk_id), ['R-1', 'R-2', 'R-3']);
+  });
+
+  it('derives scope, action breakdown, unassigned blockers, pending decisions, and outdated analysis status', () => {
+    const report = {
+      project_title: 'ECAP',
+      executive_summary: 'Cloud analytics platform summary.',
+      generated_at: '2026-12-10T10:00:00Z',
+      scope_and_deliverables: {
+        objectives: ['Modernize streaming telemetry'],
+        in_scope: ['Kafka'],
+        out_of_scope: ['Mobile apps'],
+        expected_deliverables: [{ deliverable_id: 'DEL-1', name: 'Pipeline', owner: 'Alice', deadline: '2026-08-15' }],
+        milestones: [{ milestone_id: 'M1', name: 'Foundation', target_date: '2026-08-30', status: 'Pending', owner: 'Alice' }],
+        team_responsibilities: ['Alice: Streaming'],
+      },
+      blockers_and_actions: {
+        active_blockers: [
+          { blocker_id: 'BLK-1', assigned_owner: 'Bob' },
+          { blocker_id: 'BLK-2', assigned_owner: 'Unassigned' },
+        ],
+        pending_decisions: [{ decision_id: 'DEC-1', description: 'Storage tier' }],
+        action_items: [
+          { action_id: 'A-1', current_status: 'Pending' },
+          { action_id: 'A-2', current_status: 'In progress' },
+          { action_id: 'A-3', current_status: 'Completed' },
+          { action_id: 'A-4', current_status: 'Unresolved' },
+        ],
+      },
+    };
+
+    const data = getDashboardReportData(report);
+    assert.equal(data.projectDescription, 'Cloud analytics platform summary.');
+    assert.equal(data.unassignedBlockersCount, 1);
+    assert.equal(data.pendingDecisions.length, 1);
+    assert.deepEqual(data.actionStatusCounts, {
+      pending: 1,
+      inProgress: 1,
+      completed: 1,
+      unresolved: 1,
+      total: 4,
+    });
+    assert.equal(data.scopeSummary.objectives.length, 1);
+    assert.equal(data.scopeSummary.deliverables.length, 1);
+    assert.equal(data.milestones.length, 1);
+
+    assert.equal(checkAnalysisOutdated(null, { last_updated_at: '2026-12-11T00:00:00Z' }).isOutdated, false);
+    assert.equal(checkAnalysisOutdated(report, { last_updated_at: '2026-12-11T00:00:00Z' }).isOutdated, true);
+    assert.equal(checkAnalysisOutdated(report, { last_updated_at: '2026-12-09T00:00:00Z' }, false).isOutdated, false);
+    assert.equal(checkAnalysisOutdated(report, { last_updated_at: '2026-12-09T00:00:00Z' }, true).isOutdated, true);
+  });
+
+  it('wires Milestone 4 dashboard sections, incremental banners, and live knowledge synchronization', () => {
+    const overviewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/OverviewDashboard.jsx'),
+      'utf8'
+    );
+    const uploadSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+      'utf8'
+    );
+    const appSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/App.jsx'),
+      'utf8'
+    );
+
+    assert.ok(overviewSrc.includes('Scope &amp; Deliverables'));
+    assert.ok(overviewSrc.includes('Milestones &amp; Target Dates'));
+    assert.ok(overviewSrc.includes('analysis-outdated-banner'));
+    assert.ok(uploadSrc.includes('duplicate_unchanged'));
+    assert.ok(uploadSrc.includes('incremental-index-result'));
+    assert.ok(appSrc.includes('knowledgeVersion'));
+  });
+});

@@ -47,6 +47,7 @@ class ChromaVectorStore:
         collection = self._get_collection()
         document_id = chunks[0].document_id
         ids = [chunk.chunk_id for chunk in chunks]
+        old_ids: list[str] = []
         try:
             old_ids = collection.get(where={"document_id": document_id}, include=[])["ids"]
             collection.upsert(
@@ -62,6 +63,14 @@ class ChromaVectorStore:
             if stale_ids:
                 collection.delete(ids=stale_ids)
         except (ChromaError, OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            if not old_ids:
+                # Best-effort rollback for newly added chunks so partial records are not left behind
+                try:
+                    new_ids_present = collection.get(where={"document_id": document_id}, include=[])["ids"]
+                    if new_ids_present:
+                        collection.delete(ids=new_ids_present)
+                except (ChromaError, OSError, RuntimeError, ValueError, sqlite3.Error):
+                    pass
             raise VectorStoreError("Could not index document chunks in ChromaDB.") from exc
         return len(chunks)
 
@@ -116,6 +125,17 @@ class ChromaVectorStore:
                         else None
                     )
 
+                    raw_hash = metadata.get("content_hash")
+                    content_hash_str = (
+                        str(raw_hash)
+                        if raw_hash and str(raw_hash).strip() not in ("None", "null", "")
+                        else None
+                    )
+                    try:
+                        version_int = max(1, int(metadata.get("version") or 1))
+                    except (ValueError, TypeError):
+                        version_int = 1
+
                     doc_map[doc_id] = {
                         "document_id": doc_id,
                         "filename": filename_str,
@@ -124,9 +144,21 @@ class ChromaVectorStore:
                         "uploaded_at": uploaded_str,
                         "chunk_count": 0,
                         "status": "Indexed",
+                        "content_hash": content_hash_str,
+                        "version": version_int,
                     }
 
                 doc_map[doc_id]["chunk_count"] += 1
+                if not doc_map[doc_id]["content_hash"] and metadata.get("content_hash"):
+                    raw_h = metadata.get("content_hash")
+                    if raw_h and str(raw_h).strip() not in ("None", "null", ""):
+                        doc_map[doc_id]["content_hash"] = str(raw_h)
+                try:
+                    v_cand = int(metadata.get("version") or 1)
+                    if v_cand > doc_map[doc_id]["version"]:
+                        doc_map[doc_id]["version"] = v_cand
+                except (ValueError, TypeError):
+                    pass
                 if not doc_map[doc_id]["uploaded_at"] and metadata.get("uploaded_at"):
                     raw_up = metadata.get("uploaded_at")
                     if raw_up and str(raw_up).strip() not in ("None", "null", ""):
@@ -204,6 +236,45 @@ class ChromaVectorStore:
             )
         # Sort strictly by distance ascending (similarity descending)
         results.sort(key=lambda x: x.distance)
+        return results
+
+    def get_chunks(self, where: dict[str, Any] | None = None) -> list[SearchResult]:
+        """Retrieve indexed chunks matching an optional Chroma metadata filter ordered by document and chunk index."""
+        try:
+            collection = self._get_collection()
+            if collection.count() == 0:
+                return []
+            get_kwargs: dict[str, Any] = {"include": ["documents", "metadatas"]}
+            if where:
+                get_kwargs["where"] = where
+            data = collection.get(**get_kwargs)
+        except (ChromaError, OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            raise VectorStoreError("Could not read chunks from the ChromaDB collection.") from exc
+
+        ids = data.get("ids") or []
+        documents = data.get("documents") or []
+        metadatas = data.get("metadatas") or []
+        results: list[SearchResult] = []
+        for chunk_id, text, metadata in zip(ids, documents, metadatas):
+            meta = metadata or {}
+            fn = meta.get("filename")
+            results.append(
+                SearchResult(
+                    chunk_id=str(chunk_id),
+                    document_id=str(meta.get("document_id", "")),
+                    chunk_index=int(meta.get("chunk_index", 0)),
+                    filename=str(fn) if fn else None,
+                    text=str(text or ""),
+                    metadata={
+                        key: value
+                        for key, value in meta.items()
+                        if key not in {"document_id", "chunk_index"}
+                    },
+                    distance=0.0,
+                    similarity=1.0,
+                )
+            )
+        results.sort(key=lambda x: (str(x.filename or ""), x.document_id, x.chunk_index))
         return results
 
     def _get_collection(self):

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,11 @@ class IndexDocumentResponse(BaseModel):
     vectors_stored: int = Field(ge=0)
     embedding_model: str
     total_chunks: int | None = None
+    ingestion_status: Literal["indexed", "updated", "duplicate_unchanged"] = "indexed"
+    duplicate_detected: bool = False
+    replaced_previous_version: bool = False
+    previous_version: int | None = None
+    message: str | None = None
 
 
 class SearchRequest(BaseModel):
@@ -58,3 +63,5 @@ class RAGStatusResponse(BaseModel):
     persistent_storage: bool
     storage_path: str
     checked_at: datetime
+    indexed_documents: int = Field(default=0, ge=0)
+    last_updated_at: str | None = None

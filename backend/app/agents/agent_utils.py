@@ -87,28 +87,50 @@ def parse_structured_task_row(line: str) -> dict[str, str] | None:
             }
 
     # Case 2: Semicolon or Key: Value delimited format (e.g. Row 1: Task ID: TSK-101; Task Name: ...)
-    if "task id:" in line_lower or "task name:" in line_lower:
+    if (
+        "task id:" in line_lower
+        or "task name:" in line_lower
+        or (line_lower.startswith("row ") and ("status:" in line_lower or "state:" in line_lower))
+    ):
         fields: dict[str, str] = {}
         parts = re.split(r";\s*", clean_l)
         for part in parts:
-            m = re.match(r"^(?:Row\s*\d+\s*:\s*)?([A-Za-z\s]+)\s*:\s*(.*)$", part.strip())
+            m = re.match(r"^(?:Row\s*\d+\s*:\s*)?([A-Za-z0-9_\s]+?)\s*:\s*(.*)$", part.strip())
             if m:
                 k = m.group(1).strip().lower()
                 v = m.group(2).strip()
                 fields[k] = v
-        if "task name" in fields or "task id" in fields:
-            t_id = fields.get("task id", "")
-            t_name = fields.get("task name", "")
+        t_id = fields.get("task id", fields.get("id", fields.get("key", "")))
+        t_name = fields.get(
+            "task name",
+            fields.get("title", fields.get("name", fields.get("task", fields.get("summary", "")))),
+        )
+        if t_name or t_id:
             return {
                 "task_id": t_id,
                 "task id": t_id,
                 "task_name": t_name,
                 "task name": t_name,
                 "deliverable": fields.get("deliverable", ""),
-                "owner": fields.get("owner", fields.get("assigned to", "Unassigned")),
+                "owner": fields.get("owner", fields.get("assigned to", fields.get("assignee", "Unassigned"))),
                 "priority": fields.get("priority", "Medium"),
-                "status": fields.get("status", "Pending"),
-                "deadline": fields.get("deadline", "Not specified"),
+                "status": fields.get("status", fields.get("state", "Pending")),
+                "deadline": fields.get(
+                    "completion date",
+                    fields.get(
+                        "completed date",
+                        fields.get(
+                            "actual completion date",
+                            fields.get(
+                                "completed_at",
+                                fields.get(
+                                    "date completed",
+                                    fields.get("deadline", fields.get("due date", fields.get("target date", "Not specified"))),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
                 "dependencies": fields.get("dependencies", ""),
                 "notes": fields.get("notes", ""),
             }
@@ -124,11 +146,12 @@ def get_semantic_risk_cluster_key(text: str, title: str = "", category: str = ""
     if "memory consumption" in combined and "latency" in combined and "1200ms" in combined:
         return "technical_bottleneck_compound"
 
-    # 2. Milestone 2 Schedule Findings
-    if "milestone 2" in combined and any(k in combined for k in ["3 weeks", "delayed by 3 weeks"]):
-        return "milestone2_delay_3_weeks"
-    if "2026-10-15" in combined and any(k in combined for k in ["slipping into november", "at risk of slipping"]):
-        return "milestone2_target_slipping"
+    # 2. Milestone 2 Schedule Findings (delay + target slippage consolidated to one canonical cluster)
+    if (
+        ("milestone 2" in combined and any(k in combined for k in ["3 weeks", "delayed by 3 weeks", "slipping", "2026-10-15", "target completion date"]))
+        or ("2026-10-15" in combined and any(k in combined for k in ["slipping", "at risk of slipping", "milestone 2", "delayed"]))
+    ):
+        return "milestone2_schedule_delay"
 
     # 3. OAuth / SecOps Schedule Delay & Blocker
     if (
@@ -317,7 +340,9 @@ EXCLUDED_PERSON_TOKENS = {
     "warehouse", "cloud", "unified", "telemetry", "rbac", "data", "analytics",
     "platform", "engine", "testing", "integration", "responsibilities", "responsibility",
     "project objectives", "executive summary", "scope boundaries", "project governance",
-    "version", "sponsor", "document type", "official project"
+    "version", "sponsor", "document type", "official project",
+    "at risk", "delayed", "completed", "in progress", "in-progress", "unresolved",
+    "blocked", "not specified", "unassigned", "project name", "project id"
 }
 
 

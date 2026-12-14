@@ -55,7 +55,18 @@ class DocumentChunkingService:
 
             next_start = max(start + 1, end - self.chunk_overlap)
             if self.chunk_overlap:
-                next_start = self._next_word_boundary(text, next_start, end)
+                # Prefer starting overlap on a complete line boundary when multi-line text exists
+                nl_pos = text.find("\n", next_start, end)
+                if nl_pos != -1 and nl_pos + 1 < end:
+                    next_start = nl_pos + 1
+                    while next_start < end and text[next_start] in ("\r", "\n"):
+                        next_start += 1
+                else:
+                    prev_nl = text.rfind("\n", start + 1, next_start)
+                    if prev_nl != -1 and prev_nl + 1 < end:
+                        next_start = prev_nl + 1
+                    else:
+                        next_start = self._next_word_boundary(text, next_start, end)
             if next_start <= start or next_start >= end:
                 next_start = end
             start = next_start
@@ -64,18 +75,12 @@ class DocumentChunkingService:
     def _find_boundary(self, text: str, start: int, target_end: int) -> int:
         minimum_end = start + max(1, int(self.chunk_size * 0.6))
         window = text[minimum_end:target_end]
-        boundary = max(
-            window.rfind("\n\n"),
-            window.rfind("\n"),
-            window.rfind(". "),
-            window.rfind("? "),
-            window.rfind("! "),
-            window.rfind(" "),
-        )
-        if boundary < 0:
-            return target_end
-        boundary_text = window[boundary : boundary + 2]
-        return minimum_end + boundary + (2 if boundary_text in {". ", "? ", "! ", "\n\n"} else 1)
+        # Prefer paragraph, then line, then sentence, then space to avoid splitting structured lines mid-item
+        for sep in ("\n\n", "\n", ". ", "? ", "! ", " "):
+            boundary = window.rfind(sep)
+            if boundary >= 0:
+                return minimum_end + boundary + len(sep)
+        return target_end
 
     @staticmethod
     def _next_word_boundary(text: str, start: int, end: int) -> int:

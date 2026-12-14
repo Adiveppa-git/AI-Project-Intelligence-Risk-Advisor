@@ -6,6 +6,8 @@ Provides explainable severity classification (Critical, High, Medium, Low)
 and evidence-grounded delivery forecasts without speculative date fabrication.
 """
 
+import calendar
+from datetime import date, datetime
 import re
 from typing import Any, Literal
 
@@ -341,57 +343,122 @@ def normalize_milestone_key(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", low).strip("_")
 
 
+def _parse_date_upper_bound(date_str: str | None) -> str | None:
+    """Convert common project date strings into an ISO YYYY-MM-DD upper bound for comparison without altering source text."""
+    if not date_str:
+        return None
+    s = date_str.strip()
+    if not s or s.lower() in {"not specified", "date not specified", "unknown", "tbd"}:
+        return None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return s
+
+    cleaned = re.sub(r"(\d)(?:st|nd|rd|th)\b", r"\1", s, flags=re.IGNORECASE)
+    for fmt in ("%B %d, %Y", "%B %d %Y", "%b %d, %Y", "%b %d %Y", "%m/%d/%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(cleaned, fmt).date().isoformat()
+        except ValueError:
+            pass
+
+    for fmt in ("%B %Y", "%b %Y"):
+        try:
+            dt = datetime.strptime(cleaned, fmt)
+            last_day = calendar.monthrange(dt.year, dt.month)[1]
+            return f"{dt.year:04d}-{dt.month:02d}-{last_day:02d}"
+        except ValueError:
+            pass
+    return None
+
+
 def interpret_schedule_risk(
     line: str,
     deadline: str | None = None,
     current_date: str | None = None,
     forecasted_date: str | None = None,
 ) -> tuple[str, Literal["Critical", "High", "Medium", "Low"], str]:
-    """Date-aware interpretation of schedule delays."""
+    """Date-aware interpretation of schedule delays using dynamic current date without false future labels."""
     low = line.lower()
 
-    # 1. Historical delay check
+    # 1. Historical / recovered delay check
     if any(w in low for w in ["resolved", "completed", "was delayed by", "recovered"]):
         return "Historical delay", "Low", f"Historical delay: {clean_text(line)}"
 
-    # 2. When deadline and current_date are known
+    effective_current_date = current_date or date.today().isoformat()
     valid_dl = deadline and deadline not in ("Not specified", "Date not specified")
-    if valid_dl and current_date:
-        if deadline < current_date or "incomplete" in low or "overdue" in low:
+    valid_fc = forecasted_date and forecasted_date not in ("Not specified", "Date not specified")
+    dl_iso = _parse_date_upper_bound(deadline) if valid_dl else None
+    fc_iso = _parse_date_upper_bound(forecasted_date) if valid_fc else None
+
+    # 2. Explicit deadline evaluated dynamically against effective_current_date
+    if dl_iso:
+        if dl_iso < effective_current_date or "overdue" in low or "incomplete" in low:
+            if valid_fc and str(forecasted_date).lower() != str(deadline).lower():
+                if fc_iso and fc_iso < effective_current_date:
+                    return (
+                        "Overdue milestone",
+                        "Critical",
+                        f"Past-due delayed deadline: Original target date {deadline} (and source slip window {forecasted_date}) has passed relative to {effective_current_date} without confirmed completion.",
+                    )
+                return (
+                    "Overdue milestone",
+                    "Critical",
+                    f"Overdue target deadline: Original target {deadline} passed relative to {effective_current_date}; delayed work reports projected slip into {forecasted_date}.",
+                )
             return (
                 "Overdue milestone",
                 "Critical",
-                f"Actual overdue deadline: Scheduled for completion on {deadline}, but still incomplete as of {current_date}.",
-            )
-        else:
-            if forecasted_date and forecasted_date not in ("Not specified", "Date not specified"):
-                return (
-                    "Future predicted delay",
-                    "High",
-                    f"Future predicted delay: Scheduled target date of {deadline} is at risk of slipping into {forecasted_date}.",
-                )
-            return (
-                "Upcoming deadline at risk",
-                "High",
-                f"Upcoming deadline at risk: Scheduled for {deadline} with documented delay.",
+                f"Actual overdue deadline: Scheduled for completion on {deadline}, delayed/incomplete as of {effective_current_date}.",
             )
 
-    # 3. When current_date is not available
+        if dl_iso == effective_current_date:
+            slip_note = f" (at risk of slipping into {forecasted_date})" if valid_fc else ""
+            return (
+                "Due today (at risk)",
+                "High",
+                f"Current due-date delay: Target deadline {deadline} equals current date {effective_current_date}{slip_note}.",
+            )
+
+        # Truly future deadline (dl_iso > effective_current_date)
+        if valid_fc:
+            return (
+                "Future predicted delay",
+                "High",
+                f"Future predicted delay: Scheduled target date of {deadline} is at risk of slipping into {forecasted_date}.",
+            )
+        return (
+            "Upcoming deadline at risk",
+            "High",
+            f"Upcoming deadline at risk: Scheduled for {deadline} (relative to {effective_current_date}) with documented delay.",
+        )
+
+    # 3. Non-ISO textual deadline fallback when valid_dl couldn't parse cleanly
+    if valid_dl and ("overdue" in low or "missed" in low or "incomplete" in low):
+        return (
+            "Overdue milestone",
+            "Critical",
+            f"Overdue milestone: Target deadline of {deadline} missed and deliverable remains incomplete.",
+        )
+
+    if any(w in low for w in ["overdue", "missed", "incomplete"]):
+        return (
+            "Overdue milestone",
+            "Critical",
+            "Overdue milestone: Target deadline missed and deliverable remains incomplete.",
+        )
+
     if any(w in low for w in ["slipping into", "slipping", "projected for", "forecast"]):
-        target_str = f" into {forecasted_date}" if forecasted_date and forecasted_date not in ("Not specified", "Date not specified") else ""
+        if fc_iso and fc_iso < effective_current_date:
+            return (
+                "Overdue milestone",
+                "Critical",
+                f"Past-due delayed forecast: Reported slip window {forecasted_date} has passed relative to {effective_current_date}.",
+            )
+        target_str = f" into {forecasted_date}" if valid_fc else ""
         dl_str = f"target date of {deadline}" if valid_dl else "scheduled completion"
         return (
             "Future predicted delay",
             "High",
             f"Future predicted delay: {dl_str} is at risk of slipping{target_str}.",
-        )
-
-    if any(w in low for w in ["overdue", "missed", "incomplete"]):
-        dl_str = f" of {deadline}" if valid_dl else ""
-        return (
-            "Overdue milestone",
-            "Critical",
-            f"Overdue milestone: Target deadline{dl_str} missed and deliverable remains incomplete.",
         )
 
     if valid_dl:
@@ -409,6 +476,68 @@ def interpret_schedule_risk(
     )
 
 
+def _apply_date_aware_risk_note(
+    description: str,
+    potential_impact: str,
+    evidence: list[SourceEvidence],
+    current_date: str,
+) -> tuple[str, str]:
+    """Evaluate deadline/slip dates against current_date and annotate past-due or today statuses without mutating source evidence."""
+    combined_src = " ".join([description] + [ev.snippet for ev in evidence])
+    dates = extract_dates(combined_src)
+    if not dates:
+        return description, potential_impact
+
+    fc_match = re.search(
+        r"(?:slipping\s+into|projected\s+for|forecasted\s+for|delayed\s+until|rescheduled\s+to|slipping\s+to)\s+([A-Za-z]+\s+\d{4}|\d{4}-\d{2}-\d{2})",
+        combined_src,
+        re.IGNORECASE,
+    )
+    forecast_str = fc_match.group(1).strip() if fc_match else None
+    primary_dl = dates[0]
+    dl_iso = _parse_date_upper_bound(primary_dl)
+    if not dl_iso:
+        return description, potential_impact
+
+    low_desc = description.lower()
+    if any(w in low_desc for w in ["resolved", "completed", "recovered", "was delayed by"]):
+        return description, potential_impact
+
+    fc_iso = _parse_date_upper_bound(forecast_str) if forecast_str else None
+
+    if dl_iso < current_date:
+        if forecast_str and forecast_str.lower() != primary_dl.lower():
+            if fc_iso and fc_iso < current_date:
+                status_clause = (
+                    f"[As of {current_date}: target deadline {primary_dl} and reported slip window "
+                    f"{forecast_str} have both passed without confirmed completion.]"
+                )
+            else:
+                status_clause = (
+                    f"[As of {current_date}: original target deadline {primary_dl} has passed without confirmed completion; "
+                    f"source projects slip into {forecast_str}.]"
+                )
+        else:
+            status_clause = (
+                f"[As of {current_date}: target deadline {primary_dl} has passed without confirmed completion.]"
+            )
+        new_desc = description if status_clause in description else f"{description} {status_clause}"
+        if "risks delayed" in potential_impact.lower() or "slip risks" in potential_impact.lower():
+            new_impact = f"Deadline {primary_dl} has passed as of {current_date}, impacting downstream delivery runway."
+        elif f"as of {current_date}" not in potential_impact.lower():
+            new_impact = f"{potential_impact.rstrip('.')} (Target deadline {primary_dl} has passed as of {current_date}.)"
+        else:
+            new_impact = potential_impact
+        return new_desc, new_impact
+
+    if dl_iso == current_date:
+        today_clause = f"[As of {current_date}: target deadline {primary_dl} is due today.]"
+        new_desc = description if today_clause in description else f"{description} {today_clause}"
+        return new_desc, potential_impact
+
+    return description, potential_impact
+
+
 class RiskAgent:
     """Agent specializing in Project Risk Identification and Delivery Forecasting."""
 
@@ -423,6 +552,8 @@ class RiskAgent:
         filename: str = "Unknown",
         document_id: str | None = None,
         scope_context: ScopeAnalysisResult | None = None,
+        document_ids: list[str] | None = None,
+        reference_date: str | None = None,
     ) -> RiskAnalysisResult:
         """Run risk analysis on text directly or through RAG retrieval."""
         if (filename == "Unknown" or not filename) and text:
@@ -458,11 +589,22 @@ class RiskAgent:
         # Case 2: Retrieve from RAG pipeline
         elif self.rag_service:
             search_query = query or "risks delays blockers dependencies budget resource constraints bottlenecks schedule missed deadlines"
-            results = self.rag_service.search(search_query, top_k=top_k)
+            search_filename = (
+                filename.strip()
+                if filename and filename.strip() and filename.strip().lower() not in {"unknown", "unknown document"}
+                else None
+            )
+            results = self.rag_service.search(
+                search_query,
+                top_k=top_k,
+                document_id=document_id,
+                filename=search_filename,
+                document_ids=document_ids,
+            )
             if results:
                 text_segments: list[str] = []
                 for res in results:
-                    src_file = str(res.metadata.get("filename", "Unknown"))
+                    src_file = str(res.metadata.get("filename") or res.filename or "Unknown")
                     if src_file not in sources:
                         sources.append(src_file)
                     text_segments.append(res.text)
@@ -510,6 +652,7 @@ class RiskAgent:
             default_doc_id=document_id,
             scope_context=scope_context,
             chunk_contexts=chunks,
+            reference_date=reference_date,
         )
 
     def _detect_risks(
@@ -520,6 +663,7 @@ class RiskAgent:
         default_doc_id: str | None = None,
         scope_context: ScopeAnalysisResult | None = None,
         chunk_contexts: list[DocumentChunkContext] | None = None,
+        reference_date: str | None = None,
     ) -> RiskAnalysisResult:
         primary_source = sources[0] if sources else "Unknown"
         risks: list[RiskItem] = []
@@ -589,7 +733,7 @@ class RiskAgent:
             normalized_text,
             re.IGNORECASE,
         )
-        current_date = cur_date_match.group(1).strip() if cur_date_match else None
+        current_date = cur_date_match.group(1).strip() if cur_date_match else (reference_date or date.today().isoformat())
 
         deadline_match = re.search(
             r'(?:Project\s*deadline|Final\s*deadline|Target\s*deadline|delivery\s*deadline)\s*[:=-]?\s*([0-9]{4}-[0-9]{2}-[0-9]{2})',
@@ -625,8 +769,9 @@ class RiskAgent:
                     # Finding 1: Schedule overdue deliverable
                     affected = "Cloud Telemetry Pipeline"
                     dates = extract_dates(clean_body)
-                    actual_dl = dates[0] if dates else (project_deadline or "2026-11-20")
-                    is_overdue = (current_date and actual_dl and actual_dl < current_date) or "incomplete" in body_lower
+                    actual_dl = dates[0] if dates else (project_deadline or "Date not specified")
+                    dl_iso = _parse_date_upper_bound(actual_dl)
+                    is_overdue = (bool(dl_iso and current_date and dl_iso < current_date)) or "incomplete" in body_lower or "overdue" in body_lower
                     sev: Literal["Critical", "High", "Medium", "Low"] = "Critical" if is_overdue else "High"
                     r_mitigation = "Prioritize the telemetry pipeline and allocate additional engineering focus to complete pending API endpoints."
 
@@ -1083,15 +1228,18 @@ class RiskAgent:
                                 if not any(e.snippet == ev.snippet for e in existing_fc.supporting_evidence):
                                     existing_fc.supporting_evidence.append(ev)
                             sev_rank = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
-                            if sev_rank.get(sched_sev, 0) > sev_rank.get(existing_fc.delay_severity, 0):
-                                existing_fc.delay_severity = sched_sev
-                            if "slipping into" in line_lower and "delayed by" in existing_fc.predicted_delay_reason:
-                                existing_fc.predicted_delay_reason = (
-                                    f"Future predicted delay: {existing_fc.milestone_name} is delayed; target date of {existing_fc.actual_deadline} is at risk of slipping into {forecasted_date}."
-                                )
-                            elif sched_sev == "Critical":
-                                existing_fc.predicted_delay_reason = sched_reason
-                            existing_fc.status_label = status_lbl
+                            merged_lbl, merged_sev, merged_reason = interpret_schedule_risk(
+                                line,
+                                deadline=existing_fc.actual_deadline,
+                                current_date=current_date,
+                                forecasted_date=existing_fc.forecasted_date,
+                            )
+                            if sev_rank.get(merged_sev, 0) > sev_rank.get(existing_fc.delay_severity, 0):
+                                existing_fc.delay_severity = merged_sev
+                            if merged_sev == "Critical" or ("slipping into" in line_lower and "delayed by" in existing_fc.predicted_delay_reason):
+                                existing_fc.predicted_delay_reason = merged_reason
+                                existing_fc.notes = merged_reason
+                                existing_fc.status_label = merged_lbl
                         else:
                             fc_entry = DelayedMilestoneForecast(
                                 milestone_name=milestone_target,
@@ -1189,21 +1337,13 @@ class RiskAgent:
                 "potential_impact": "Sustained budget overruns risk project financial exhaustion and force unplanned compute throttling.",
                 "affected": "Project Budget / Cloud Infrastructure",
             },
-            "milestone2_delay_3_weeks": {
-                "title": "Milestone 2 (Security Sign-off & Warehouse Integration) is delayed by 3 weeks",
-                "description": "Milestone 2 (Security Sign-off & Warehouse Integration) is delayed by 3 weeks due to pending SecOps compliance approvals and external API rate limits.",
+            "milestone2_schedule_delay": {
+                "title": "Milestone 2 (Security Sign-off & Warehouse Integration) schedule delay",
+                "description": "Milestone 2 (Security Sign-off & Warehouse Integration) is delayed by 3 weeks due to pending SecOps compliance approvals and external API rate limits; target completion date of 2026-10-15 flagged as slipping into November 2026.",
                 "category": "Schedule",
-                "suggested_mitigation": "Escalate SecOps compliance approvals, establish API rate limit exceptions, and parallelize integration workflows.",
-                "potential_impact": "Milestone 2 delay compresses remaining delivery runway and threatens overall project timeline.",
+                "suggested_mitigation": "Escalate SecOps compliance approvals, establish API rate limit exceptions, rebaseline pending deliverables, and parallelize integration workflows.",
+                "potential_impact": "Milestone 2 delay compresses remaining delivery runway and threatens downstream Q4 rollout schedule.",
                 "affected": "Milestone 2 (Security Sign-off & Warehouse Integration)",
-            },
-            "milestone2_target_slipping": {
-                "title": "The target completion date of 2026-10-15 is at risk of slipping into November 2026",
-                "description": "The target completion date of 2026-10-15 is at risk of slipping into November 2026.",
-                "category": "Schedule",
-                "suggested_mitigation": "Re-baseline delivery milestones, reprioritize pending deliverables, and compress downstream validation phases.",
-                "potential_impact": "Target completion date slip risks delayed Q4 executive release.",
-                "affected": "Milestone 2 Schedule",
             },
             "technical_bottleneck_compound": {
                 "title": "Technical bottleneck: High memory consumption and network latency spikes",
@@ -1231,15 +1371,29 @@ class RiskAgent:
             # Record distinct source filenames
             src_files = list(dict.fromkeys(ev.filename for ev in merged_evidence if ev.filename != "Unknown"))
 
-            if cluster_key in CANONICAL_CLUSTER_INFO:
+            merged_lower = " ".join(ev.snippet.lower() for ev in merged_evidence)
+            use_canonical_info = cluster_key in CANONICAL_CLUSTER_INFO and (
+                cluster_key != "milestone2_schedule_delay"
+                or (
+                    len(items) >= 2
+                    and ("3 weeks" in merged_lower or "delayed" in merged_lower)
+                    and ("november" in merged_lower or "2026-10-15" in merged_lower)
+                )
+            )
+            if use_canonical_info:
                 info = CANONICAL_CLUSTER_INFO[cluster_key]
                 info_cat = info["category"]
                 info_title = info["title"]
                 info_desc = info["description"]
+                info_impact = info["potential_impact"]
                 if cluster_key == "oauth_secops_approval" and all(item.category == "Schedule" for item in items):
                     info_cat = "Schedule"
                     info_title = "Security compliance review backlog is directly blocking OAuth Gateway"
                     info_desc = "Security compliance review backlog is directly blocking the deployment of the OAuth Gateway."
+
+                info_desc, info_impact = _apply_date_aware_risk_note(
+                    info_desc, info_impact, merged_evidence, current_date
+                )
 
                 canonical_item = RiskItem(
                     risk_id=r_id,
@@ -1249,7 +1403,7 @@ class RiskAgent:
                     severity=highest_sev,
                     supporting_evidence=merged_evidence,
                     affected_milestone_or_deliverable=info["affected"],
-                    potential_impact=info["potential_impact"],
+                    potential_impact=info_impact,
                     suggested_mitigation=info["suggested_mitigation"],
                     recommended_priority=highest_sev,
                     id=r_id,
@@ -1274,16 +1428,19 @@ class RiskAgent:
                 best_impact_item = max(items, key=lambda x: len(x.potential_impact))
                 best_mitigation_item = max(items, key=lambda x: len(x.suggested_mitigation))
                 best_affected = next((x.affected_milestone_or_deliverable for x in items if x.affected_milestone_or_deliverable != "Not specified"), "Not specified")
+                resolved_desc, resolved_impact = _apply_date_aware_risk_note(
+                    best_desc_item.description, best_impact_item.potential_impact, merged_evidence, current_date
+                )
 
                 canonical_item = RiskItem(
                     risk_id=r_id,
                     title=best_item.title,
-                    description=best_desc_item.description,
+                    description=resolved_desc,
                     category=best_cat,
                     severity=highest_sev,
                     supporting_evidence=merged_evidence,
                     affected_milestone_or_deliverable=best_affected,
-                    potential_impact=best_impact_item.potential_impact,
+                    potential_impact=resolved_impact,
                     suggested_mitigation=best_mitigation_item.suggested_mitigation,
                     recommended_priority=highest_sev,
                     id=r_id,

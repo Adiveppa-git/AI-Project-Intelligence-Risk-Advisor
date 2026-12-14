@@ -11,7 +11,7 @@ from app.services.embeddings import (
     SentenceTransformerEmbeddingService,
 )
 from app.services.rag_pipeline import RAGPipelineService
-from app.services.vector_store import ChromaVectorStore
+from app.services.vector_store import ChromaVectorStore, VectorStoreError
 
 
 @pytest.fixture(scope="module")
@@ -299,3 +299,249 @@ def test_list_documents_api_endpoints(
     assert res_rag_docs.status_code == 200
     assert res_rag_docs.json() == data
 
+
+def test_rag_single_multi_unfiltered_and_unknown_filename_filtering(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+) -> None:
+    service = RAGPipelineService(
+        chunk_size=400,
+        chunk_overlap=30,
+        storage_path=tmp_path / "filter-chroma",
+    )
+    service.embedding_service = embedding_service
+
+    doc1, _ = service.index_document(
+        make_document(
+            "charter.txt",
+            "Milestone 1 delivery target is October 2026 for cloud telemetry platform.",
+        )
+    )
+    doc2, _ = service.index_document(
+        make_document(
+            "risk_notes.txt",
+            "Schedule delay risk: cloud telemetry platform requires firewall approval.",
+        )
+    )
+    doc3, _ = service.index_document(
+        make_document(
+            "unrelated_budget.txt",
+            "Annual office catering and facilities procurement schedule update.",
+        )
+    )
+
+    # Single-document filtering
+    single_res = service.search("cloud telemetry schedule", top_k=5, document_id=doc1.document_id)
+    assert len(single_res) >= 1
+    assert {r.document_id for r in single_res} == {doc1.document_id}
+    assert {r.filename for r in single_res} == {"charter.txt"}
+
+    # Multi-document filtering (must include doc1 & doc2 and exclude doc3)
+    multi_res = service.search(
+        "cloud telemetry approval schedule",
+        top_k=5,
+        document_ids=[doc1.document_id, doc2.document_id],
+    )
+    assert {r.document_id for r in multi_res} == {doc1.document_id, doc2.document_id}
+    assert doc3.document_id not in {r.document_id for r in multi_res}
+    assert {r.filename for r in multi_res} == {"charter.txt", "risk_notes.txt"}
+
+    # Sentinel filename="Unknown" must NOT filter out real indexed chunks
+    unknown_fn_res = service.search("cloud telemetry approval", top_k=5, filename="Unknown")
+    assert len(unknown_fn_res) >= 2
+    assert {"charter.txt", "risk_notes.txt"}.issubset({r.filename for r in unknown_fn_res})
+
+    # Unfiltered search accesses all indexed documents
+    unfiltered_res = service.search("schedule update telemetry facilities", top_k=10)
+    assert {r.document_id for r in unfiltered_res} == {
+        doc1.document_id,
+        doc2.document_id,
+        doc3.document_id,
+    }
+
+    # Explicit valid filename filter returns only that filename's chunks
+    filename_res = service.search("telemetry", top_k=5, filename="charter.txt")
+    assert len(filename_res) >= 1
+    assert {r.filename for r in filename_res} == {"charter.txt"}
+
+    # Invalid / non-existent document_id returns empty cleanly instead of crashing
+    assert service.search("telemetry", top_k=5, document_id="does-not-exist-xyz") == []
+
+    # Subset containing one matching doc + one non-existent doc never leaks doc3
+    subset_res = service.search(
+        "cloud telemetry approval",
+        top_k=5,
+        document_ids=[doc1.document_id, "does-not-exist-xyz"],
+    )
+    assert {r.document_id for r in subset_res} == {doc1.document_id}
+    assert doc3.document_id not in {r.document_id for r in subset_res}
+
+
+def test_multi_document_search_prevents_global_top_k_starvation(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+) -> None:
+    service = RAGPipelineService(
+        chunk_size=120,
+        chunk_overlap=20,
+        storage_path=tmp_path / "balanced-multidoc-chroma",
+    )
+    service.embedding_service = embedding_service
+
+    # Heavy document with 3 strongly matching telemetry chunks + 4 smaller distinct docs
+    heavy_text = (
+        "Telemetry pipeline schedule milestone 1 status update.\n"
+        "Telemetry pipeline schedule milestone 2 status update.\n"
+        "Telemetry pipeline schedule milestone 3 status update.\n"
+    )
+    heavy_doc, _ = service.index_document(make_document("heavy_proposal.txt", heavy_text))
+    d2, _ = service.index_document(make_document("charter.pdf", "Project charter governance Lead Alice Chen."))
+    d3, _ = service.index_document(make_document("notes.txt", "Sprint meeting notes: SecOps blocker active."))
+    d4, _ = service.index_document(make_document("tasks.csv", "Row 1: Task ID: TSK-101; Status: Completed."))
+
+    selected_ids = [heavy_doc.document_id, d2.document_id, d3.document_id, d4.document_id]
+    # Even with tight top_k=4 across 4 selected docs, every selected document must be represented
+    hits = service.search("Telemetry pipeline schedule milestone", top_k=4, document_ids=selected_ids)
+    assert len(hits) == 4
+    assert {h.document_id for h in hits} == set(selected_ids)
+
+
+def test_delete_document_api_endpoints(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    import app.api.routes as doc_routes
+    import app.api.rag_routes as rag_routes
+
+    service = RAGPipelineService(
+        chunk_size=120,
+        chunk_overlap=20,
+        storage_path=tmp_path / "api-delete-chroma",
+    )
+    service.embedding_service = embedding_service
+    monkeypatch.setattr(doc_routes, "rag_service", service)
+    monkeypatch.setattr(rag_routes, "rag_service", service)
+
+    client = TestClient(app)
+
+    idx_res = client.post(
+        "/api/rag/index",
+        files={"file": ("delete_me.txt", b"Telemetry delete verification document.", "text/plain")},
+    )
+    assert idx_res.status_code == 201
+    doc_id = idx_res.json()["document"]["document_id"]
+
+    assert client.get("/api/documents").json()["total_documents"] == 1
+
+    del_res = client.delete(f"/api/documents/{doc_id}")
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
+    assert del_res.json()["deleted_chunks"] >= 1
+    assert client.get("/api/documents").json()["total_documents"] == 0
+
+    # Deleting again via /api/rag/documents returns 404
+    missing_res = client.delete(f"/api/rag/documents/{doc_id}")
+    assert missing_res.status_code == 404
+
+    # Whitespace document_id rejected with 422
+    bad_res = client.delete("/api/documents/%20%20")
+    assert bad_res.status_code == 422
+
+
+def test_delete_all_documents_api_removes_all_chunks_and_allows_reindexing(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    import app.api.routes as doc_routes
+    import app.api.rag_routes as rag_routes
+
+    service = RAGPipelineService(
+        chunk_size=120,
+        chunk_overlap=20,
+        storage_path=tmp_path / "api-delete-all-chroma",
+    )
+    service.embedding_service = embedding_service
+    monkeypatch.setattr(doc_routes, "rag_service", service)
+    monkeypatch.setattr(rag_routes, "rag_service", service)
+    client = TestClient(app)
+
+    first = client.post(
+        "/api/rag/index",
+        files={"file": ("first.txt", b"First project document for bulk deletion.", "text/plain")},
+    )
+    second = client.post(
+        "/api/rag/index",
+        files={"file": ("second.txt", b"Second project document for bulk deletion.", "text/plain")},
+    )
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert service.vector_store.count() >= 2
+
+    delete_res = client.delete("/api/documents/all")
+    assert delete_res.status_code == 200
+    delete_data = delete_res.json()
+    assert delete_data["deleted"] is True
+    assert delete_data["partial_failure"] is False
+    assert delete_data["deleted_documents"] == 2
+    assert delete_data["deleted_chunks"] >= 2
+    assert delete_data["failed_documents"] == []
+    assert delete_data["remaining_chunks"] == 0
+    assert service.vector_store.count() == 0
+    assert client.get("/api/documents").json()["total_documents"] == 0
+
+    empty_res = client.delete("/api/documents/all")
+    assert empty_res.status_code == 200
+    assert empty_res.json()["deleted"] is True
+    assert empty_res.json()["deleted_documents"] == 0
+    assert empty_res.json()["deleted_chunks"] == 0
+    assert empty_res.json()["remaining_chunks"] == 0
+
+    reindexed = client.post(
+        "/api/rag/index",
+        files={"file": ("after-delete.txt", b"A new document indexes successfully after bulk deletion.", "text/plain")},
+    )
+    assert reindexed.status_code == 201
+    reindexed_id = reindexed.json()["document"]["document_id"]
+    assert service.vector_store.count() >= 1
+
+    individual_delete = client.delete(f"/api/documents/{reindexed_id}")
+    assert individual_delete.status_code == 200
+    assert individual_delete.json()["deleted_chunks"] >= 1
+    assert service.vector_store.count() == 0
+
+
+def test_delete_all_documents_reports_partial_failures(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+) -> None:
+    service = RAGPipelineService(
+        chunk_size=120,
+        chunk_overlap=20,
+        storage_path=tmp_path / "partial-delete-chroma",
+    )
+    service.embedding_service = embedding_service
+    first, _ = service.index_document(
+        make_document("first.txt", "First document remains available for deletion.")
+    )
+    second, _ = service.index_document(
+        make_document("second.txt", "Second document is configured to fail deletion.")
+    )
+    original_delete = service.vector_store.delete_document
+
+    def delete_with_one_failure(document_id: str) -> int:
+        if document_id == second.document_id:
+            raise VectorStoreError("forced delete failure")
+        return original_delete(document_id)
+
+    service.vector_store.delete_document = delete_with_one_failure
+    result = service.delete_all_documents()
+
+    assert result["deleted_documents"] == 1
+    assert result["deleted_chunks"] >= 1
+    assert result["failed_documents"] == [second.document_id]
+    assert result["remaining_chunks"] >= 1
+    assert service.vector_store.count() >= 1
+    assert service.vector_store.count() == len(service.get_chunks(document_id=second.document_id))
+    assert not service.get_chunks(document_id=first.document_id)
