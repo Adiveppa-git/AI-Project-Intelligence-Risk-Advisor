@@ -1,0 +1,7 @@
+Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
+ACT-001,Configure <120s Micro-Stop filter per DEC-001,DEL-2,Priyanka Rao,High,Completed,2026-08-10,DEC-001,Approved by line supervisors
+ACT-002,Validate 3.8% false-positive rate on CNC ML,DEL-3,Dr. Jonas Weber,High,Completed,2026-11-05,None,Signed off for Plants 1 & 2
+ACT-003,Install Plant 3 stamping press vibration kits,DEL-3,Kendra Brooks,Critical,Blocked,2026-11-20,BLK-001,Awaiting customs release
+ACT-004,Provision CMMS vendor REST API license key,DEL-3,Meera Krishnan,High,In progress,2026-11-18,BLK-002,Escalated with Purchasing
+ACT-005,Deploy USB-serial cradle failover at SPC Bench 4,DEL-4,Unassigned,High,Pending,2026-11-21,BLK-003,Needs plant technician
+ACT-006,Patch Plant 4 PLC midnight NTP timestamp clamp,DEL-1,Hector Ruiz,Medium,In progress,2026-11-19,None,In edge build v1.4

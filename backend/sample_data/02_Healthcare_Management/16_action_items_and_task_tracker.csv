@@ -1,0 +1,8 @@
+Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
+ACT-001,Enforce DEC-001 >=0.92 EMPI auto-merge threshold,DEL-1,Victor Alvarez,Critical,Completed,2026-08-22,DEC-001,Verified on 10k synthetic charts
+ACT-002,Configure Clinic 1-3 appointment slots,DEL-2,Grace Lin,High,Completed,2026-09-20,None,Signed off by clinic managers
+ACT-003,Complete clinician chart accessibility fixes,DEL-4,Lucas Reid,Medium,Completed,2026-10-29,None,WCAG contrast clean
+ACT-004,Verify LIS vendor patched HL7 OBX feed,DEL-3,Victor Alvarez,Critical,Blocked,2026-11-18,BLK-001,Waiting vendor staging drop
+ACT-005,Renew ADFS PACS SSO certificate,DEL-5,Aisha Grant,High,In progress,2026-11-19,BLK-002,Ticket escalated to AD team
+ACT-006,Optimize tablet offline IndexedDB batch size,DEL-4,Unassigned,High,Pending,2026-11-22,BLK-003,Owner required urgently
+ACT-007,Finalize clinic downtime binder training,DEL-2,Grace Lin,Medium,Pending,2026-11-24,None,Clinics 1-3 scheduled

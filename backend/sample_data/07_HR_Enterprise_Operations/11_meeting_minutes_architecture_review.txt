@@ -1,0 +1,15 @@
+# Meeting Minutes: Payroll Variance Triage & Year-End Boundary Review
+- Project Title: Enterprise Workforce and Human Capital Management Platform
+- Date: 2026-11-12
+- Note Taker: Patricia Holloway (Compensation & Payroll Finance Lead)
+- Attendees: Patricia Holloway, Miriam Gallagher, Nathaniel Brooks, Tariq Al-Mansoor, Gabe Torres
+
+## Agenda & Technical Discussions
+- Reviewed drop in tax variances from 312 to 48 records and root cause of unversioned vendor tax schema updates.
+- Discussed tightening Parallel Run #2 calendar so Jan-1 tax-year boundary remains achievable.
+
+## Decisions Agreed & Conflicting Views
+- Mandated pinning vendor tax table snapshot checksums prior to every payroll simulation run.
+
+## Action Items Assigned
+- Nathaniel Brooks & Patricia Holloway to close final 48 cases by Nov 23.

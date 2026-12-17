@@ -1,0 +1,6 @@
+Plant_Site,Line_Cell,OEE_Pct,Availability_Pct,Performance_Pct,Quality_Yield_Pct,Spindle_Vib_RMS_mm_s,Maintenance_Alert
+Plant_01_Detroit_Mock,CNC-Line-A,84.6,92.1,93.4,98.3,1.82,Normal
+Plant_01_Detroit_Mock,CNC-Line-B,76.2,84.0,92.5,98.1,4.95,Early_Bearing_Wear_72h
+Plant_02_Columbus_Mock,CNC-Line-C,87.1,94.2,94.0,98.4,1.64,Normal
+Plant_03_Toledo_Mock,Stamp-Press-D,71.8,81.5,90.1,97.8,Not_Connected,Sensor_Blocked_BLK001
+Plant_04_Austin_Mock,Assembly-Cell-E,82.4,90.8,92.1,98.5,2.10,Normal

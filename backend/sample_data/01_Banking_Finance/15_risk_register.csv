@@ -1,0 +1,7 @@
+Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
+RSK-001,Security,Critical,0.75,0.95,Kevin Wu,Open,BLK-001 / MS-3,HSM firmware patch delay halts mTLS signing and PCI-DSS QSA attestation,Pre-stage QSA test scripts and lock vendor delivery SLA for Nov 23
+RSK-002,Schedule,Critical,0.85,0.90,Hannah Lindqvist,Open,BLK-002 / MS-2,34-day slip on database dual-write parity threatens December Wave 1 cutover,Deploy EBCDIC sanitizer ACT-005 and compress non-critical Wave 2 lag
+RSK-003,Dependency,High,0.70,0.80,Rajesh Nair,Open,BLK-003 / DEL-3,"Partner clearing sandbox rate limit blocks full 4,500 TPS soak validation",Coordinate off-peak burst slot or synthetic mock clearing harness
+RSK-004,Budget,High,0.80,0.75,Arthur Pendelton,Open,DEC-003,"Extended shadow DB2 mainframe MIPS forecasted +$165,000 over base allocation",Approve contingency release DEC-003 and decommission staging replicas early
+RSK-005,Resource,Medium,0.55,0.70,Unassigned,Open,ACT-006,Overnight GL rollback verification runbook lacks assigned operational owner,Assign joint Finance Ops / Backend lead at next Steering Committee
+RSK-006,Technical,Medium,0.40,0.65,Daniel Okafor,Mitigated,DEC-001 / DEL-1,Decimal rounding mismatch between PostgreSQL and legacy DB2 interest math,Resolved via DEC-001 half-even export adapter verified in Sprint 2

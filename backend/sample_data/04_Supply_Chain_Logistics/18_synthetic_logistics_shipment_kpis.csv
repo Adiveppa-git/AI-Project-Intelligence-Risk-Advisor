@@ -1,0 +1,6 @@
+Lane_ID,Warehouse_Origin,Carrier_Tier,Shipments_Tracked,OTIF_Rate_Pct,Avg_Dock_Turn_Min,ColdChain_Excursions,Data_Class
+LN-MW-01,DC-Chicago-Mock,Tier-1,1840,95.4,54,0,Synthetic_Freight
+LN-NE-04,DC-Newark-Mock,Tier-1,1520,89.1,79,2,Synthetic_Freight
+LN-SO-02,DC-Dallas-Mock,Tier-2,980,92.8,61,0,Synthetic_Freight
+LN-WE-07,DC-Reno-Mock,Tier-1,1260,96.2,49,0,Synthetic_Freight
+LN-RF-09,DC-Atlanta-Mock,Cold-Carrier,410,86.5,68,4,Sensor_Dropout_Observed

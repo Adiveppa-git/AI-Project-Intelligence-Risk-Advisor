@@ -330,7 +330,10 @@ def extract_dates(text: str) -> list[str]:
 EXCLUDED_PERSON_TOKENS = {
     "project", "sprint", "task", "milestone", "status", "deadline",
     "date", "high", "low", "medium", "critical", "none", "unknown", "the",
-    "action", "action item", "current", "pending", "item", "deliverable",
+    "action", "action item", "action items", "current", "current blockers",
+    "pending", "pending decisions", "unresolved issues", "delayed activities",
+    "meeting notes", "technical sync", "risk review", "blocker", "decision",
+    "decision maker", "issue", "activity", "item", "deliverable",
     "deliverables", "due date", "target date", "in-scope", "out-of-scope",
     "in scope", "out of scope", "cloud telemetry", "unified rbac",
     "real-time dashboard", "data warehouse", "cloud infrastructure",
@@ -339,7 +342,8 @@ EXCLUDED_PERSON_TOKENS = {
     "real-time", "real time", "dashboard", "pipeline", "gateway", "sync",
     "warehouse", "cloud", "unified", "telemetry", "rbac", "data", "analytics",
     "platform", "engine", "testing", "integration", "responsibilities", "responsibility",
-    "project objectives", "executive summary", "scope boundaries", "project governance",
+    "team responsibilities", "project objectives", "executive summary",
+    "scope boundaries", "project governance", "governance",
     "version", "sponsor", "document type", "official project",
     "at risk", "delayed", "completed", "in progress", "in-progress", "unresolved",
     "blocked", "not specified", "unassigned", "project name", "project id"
@@ -453,3 +457,171 @@ def split_into_section_blocks(text: str) -> dict[str, list[str]]:
                 sections[current_section].append(cleaned)
 
     return sections
+
+
+MILESTONE_STATUS_RANK: dict[str, int] = {
+    "delayed": 5,
+    "completed": 4,
+    "in_progress": 3,
+    "pending": 2,
+    "unknown": 1,
+}
+
+
+def canonical_milestone_key(name: str) -> str:
+    """Normalize milestone labels so cross-document variants of the same milestone match cleanly."""
+    clean = (name or "").strip()
+    m_num = re.search(r"\b(?:Milestone\s*(\d+)|M(\d+))\b", clean, re.IGNORECASE)
+    if m_num:
+        return f"milestone_{m_num.group(1) or m_num.group(2)}"
+    clean = re.sub(r"\s*\([^)]*\)", "", clean).strip().lower()
+    return re.sub(r"[^a-z0-9]+", " ", clean).strip()
+
+
+def consolidate_milestones(milestones: list[Any]) -> list[Any]:
+    """Consolidate duplicate cross-document milestone records while preserving dates, owners, status updates, and evidence."""
+    consolidated: list[Any] = []
+    index_by_key: dict[str, list[int]] = {}
+
+    for item in milestones:
+        m_key = canonical_milestone_key(item.name) or f"__unique_m_{len(consolidated)}"
+        cand_date = (item.target_date or "Not specified").strip()
+        cand_owner = (item.owner or "Unknown").strip()
+        cand_status = (item.status or "pending").strip().lower()
+
+        matched_idx: int | None = None
+        for idx in index_by_key.get(m_key, []):
+            existing = consolidated[idx]
+            ex_date = (existing.target_date or "Not specified").strip()
+            ex_owner = (existing.owner or "Unknown").strip()
+            date_compatible = (
+                ex_date in ("", "Not specified")
+                or cand_date in ("", "Not specified")
+                or ex_date.lower() == cand_date.lower()
+            )
+            owner_compatible = (
+                ex_owner.lower() in {"", "unknown", "unassigned"}
+                or cand_owner.lower() in {"", "unknown", "unassigned"}
+                or ex_owner.lower() == cand_owner.lower()
+            )
+            if date_compatible and owner_compatible:
+                matched_idx = idx
+                break
+
+        if matched_idx is not None:
+            existing = consolidated[matched_idx]
+            if len((item.name or "").strip()) > len((existing.name or "").strip()):
+                existing.name = item.name.strip()
+            if (existing.target_date or "Not specified") in ("", "Not specified") and cand_date not in ("", "Not specified"):
+                existing.target_date = cand_date
+            if (existing.owner or "Unknown").lower() in {"", "unknown", "unassigned"} and cand_owner.lower() not in {"", "unknown", "unassigned"}:
+                existing.owner = cand_owner
+            if MILESTONE_STATUS_RANK.get(cand_status, 0) > MILESTONE_STATUS_RANK.get((existing.status or "pending").lower(), 0):
+                existing.status = item.status
+            for ev in item.evidence or []:
+                if not any(e.filename == ev.filename and e.snippet == ev.snippet for e in existing.evidence):
+                    existing.evidence.append(ev)
+            continue
+
+        copy_item = item.model_copy(deep=True)
+        copy_item.milestone_id = f"MLS-{len(consolidated) + 1:03d}"
+        index_by_key.setdefault(m_key, []).append(len(consolidated))
+        consolidated.append(copy_item)
+
+    return consolidated
+
+
+DELIVERABLE_STATUS_RANK: dict[str, int] = {
+    "delayed": 5,
+    "completed": 4,
+    "in_progress": 3,
+    "pending": 2,
+    "unknown": 1,
+}
+
+
+def canonical_deliverable_key(name: str) -> str:
+    """Normalize deliverable names so modifier variants of the same deliverable consolidate cleanly."""
+    clean = re.sub(
+        r"^(?:deliverable\s*\d*\s*[:=-]\s*)",
+        "",
+        (name or "").strip(),
+        flags=re.IGNORECASE,
+    )
+    clean = re.sub(r"\s*\([^)]*\)", "", clean).strip().lower()
+    clean = re.sub(
+        r"\b(?:cloud|automated|unified|real-time|realtime|ingestion|security|executive)\b",
+        " ",
+        clean,
+    )
+    clean = re.sub(r"[^a-z0-9]+", " ", clean).strip()
+    return clean
+
+
+def consolidate_deliverables(deliverables: list[Any]) -> list[Any]:
+    """Consolidate genuine cross-document duplicate deliverables while preserving owners, deadlines, statuses, and evidence."""
+    consolidated: list[Any] = []
+    index_by_key: dict[str, list[int]] = {}
+
+    for item in deliverables:
+        d_key = canonical_deliverable_key(item.name) or f"__unique_d_{len(consolidated)}"
+        cand_dl = (
+            item.deadline
+            if getattr(item, "deadline", None) and item.deadline != "Not specified"
+            else (getattr(item, "target_date", None) or "Not specified")
+        ).strip()
+        cand_owner = (getattr(item, "owner", None) or "Unknown").strip()
+        cand_status = (getattr(item, "status", None) or "unknown").strip().lower()
+
+        matched_idx: int | None = None
+        for idx in index_by_key.get(d_key, []):
+            existing = consolidated[idx]
+            ex_dl = (
+                existing.deadline
+                if getattr(existing, "deadline", None) and existing.deadline != "Not specified"
+                else (getattr(existing, "target_date", None) or "Not specified")
+            ).strip()
+            ex_owner = (getattr(existing, "owner", None) or "Unknown").strip()
+            owner_compatible = (
+                ex_owner.lower() in {"", "unknown", "unassigned"}
+                or cand_owner.lower() in {"", "unknown", "unassigned"}
+                or ex_owner.lower() == cand_owner.lower()
+            )
+            deadline_compatible = (
+                ex_dl in ("", "Not specified")
+                or cand_dl in ("", "Not specified")
+                or ex_dl.lower() == cand_dl.lower()
+            )
+            if owner_compatible and deadline_compatible:
+                matched_idx = idx
+                break
+
+        if matched_idx is not None:
+            existing = consolidated[matched_idx]
+            if len((item.name or "").strip()) > len((existing.name or "").strip()):
+                existing.name = item.name.strip()
+            if (getattr(existing, "owner", None) or "Unknown").lower() in {"", "unknown", "unassigned"} and cand_owner.lower() not in {"", "unknown", "unassigned"}:
+                existing.owner = cand_owner
+            ex_dl = (
+                existing.deadline
+                if getattr(existing, "deadline", None) and existing.deadline != "Not specified"
+                else (getattr(existing, "target_date", None) or "Not specified")
+            )
+            if ex_dl in ("", "Not specified") and cand_dl not in ("", "Not specified"):
+                existing.deadline = cand_dl
+                existing.target_date = cand_dl
+            if not getattr(existing, "description", None) and getattr(item, "description", None):
+                existing.description = item.description
+            if DELIVERABLE_STATUS_RANK.get(cand_status, 0) > DELIVERABLE_STATUS_RANK.get((existing.status or "unknown").lower(), 0):
+                existing.status = item.status
+            for ev in item.evidence or []:
+                if not any(e.filename == ev.filename and e.snippet == ev.snippet for e in existing.evidence):
+                    existing.evidence.append(ev)
+            continue
+
+        copy_item = item.model_copy(deep=True)
+        copy_item.deliverable_id = f"DEL-{len(consolidated) + 1:03d}"
+        index_by_key.setdefault(d_key, []).append(len(consolidated))
+        consolidated.append(copy_item)
+
+    return consolidated

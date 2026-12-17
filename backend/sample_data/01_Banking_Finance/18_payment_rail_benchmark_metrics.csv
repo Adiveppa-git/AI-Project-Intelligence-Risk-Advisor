@@ -1,0 +1,7 @@
+Timestamp_UTC,Rail_Type,TPS_Measured,P99_Latency_ms,Reconciliation_Status,Error_Rate_Pct,Environment
+2026-11-10T09:00:00Z,Internal_Ledger,4520,41,Parity_OK,0.00,Staging-K8s
+2026-11-10T10:00:00Z,ACH_Batch_Out,1850,162,Parity_OK,0.01,Staging-K8s
+2026-11-11T14:00:00Z,Instant_Wire_Sandbox,1190,310,RateLimited_Partner,1.42,Sandbox-Ext
+2026-11-12T02:00:00Z,DB2_Shadow_Sync,940,195,Mismatch_1840_Dormant,0.04,Staging-Mig
+2026-11-14T16:00:00Z,Card_Auth_Tokenized,2800,118,HSM_Mock_Only,0.02,Pre-Prod-Sec
+2026-11-16T11:00:00Z,Internal_Ledger,4610,39,Parity_OK,0.00,Staging-K8s

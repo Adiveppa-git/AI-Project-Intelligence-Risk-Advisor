@@ -1,0 +1,15 @@
+# Meeting Minutes: Privacy, Consent & Front-Desk Cutover Alignment
+- Project Title: Hospital Management and Patient Data Integration Platform
+- Date: 2026-11-08
+- Note Taker: Grace Lin (Hospital Operations Manager)
+- Attendees: Grace Lin, Aisha Grant, Lucas Reid, Nadia Petrova, Evelyn Hayes
+
+## Team Status & Handover Checkpoints
+- Discussed registrar turnaround time for 0.78–0.92 EMPI duplicate candidates.
+- Flagged slow offline cache loading on older Clinic 2 nursing tablets (BLK-003).
+
+## Current Blockers & Escalations Discussed
+- Approved simplified 2-click registrar confirm modal to save 20 seconds per uncertain match.
+
+## Action Items
+- Unassigned engineer to optimize IndexedDB clinic cache batch sizing (ACT-006).

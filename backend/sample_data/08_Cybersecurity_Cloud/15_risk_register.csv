@@ -1,0 +1,6 @@
+Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
+RSK-001,Security,Critical,0.75,0.90,Tariq Vance,Open,BLK-001 / MS-2,Legacy tax batch pods prevent strict east-west default-deny mTLS prior to SOC-2 audit,Isolate inside L4 Envoy mTLS wrapper via DEC-003 / ACT-003
+RSK-002,Availability,High,0.70,0.80,Elena Voronova,Open,BLK-002 / ACT-004,EDR vendor posture timeouts lock out remote engineers at 09:00 login peaks,Deploy 10-minute signed local posture cache with instant SIEM revocation ACT-004
+RSK-003,Schedule,High,0.75,0.85,Morgan Reid,Open,MS-2 / MS-4,30-day MS-2 mTLS slip threatens Dec 15 VPN retirement & SOC-2 attestation,Decouple legacy namespace via DEC-003 while closing core tiers
+RSK-004,Compliance,Medium,0.60,0.70,Unassigned,Open,BLK-003 / ACT-005,12 untagged archive buckets lower automated SOC-2 control pass score,Assign cloud engineer to apply baseline tags ACT-005
+RSK-005,Operational,Low,0.45,0.50,Derrick Brooks,Open,DEL-4,Cloud Describe API throttling causes sporadic gaps in daily GRC snapshot job,Add exponential jitter + regional caching in evidence collector

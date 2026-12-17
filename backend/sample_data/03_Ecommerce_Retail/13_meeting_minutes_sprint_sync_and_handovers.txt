@@ -1,0 +1,15 @@
+# Meeting Minutes: Customer Analytics & Merchandising Attribution Sync
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Date: 2026-11-02
+- Note Taker: Maya Sharma (Customer Analytics & ML Engineer)
+- Attendees: Maya Sharma, Jason Cho, Ryan Cooper, Tessa Lind
+
+## Team Status & Handover Checkpoints
+- Reviewed synthetic cart abandonment cohort accuracy and gift-card split refund anomalies.
+- Logged mobile Safari scroll issue before holiday QA sign-off.
+
+## Current Blockers & Escalations Discussed
+- Excluded partial gift-card split refunds from day-1 promo automation; manual review queue only.
+
+## Action Items
+- Ryan Cooper to fix mobile cart scroll bug by Nov 11.

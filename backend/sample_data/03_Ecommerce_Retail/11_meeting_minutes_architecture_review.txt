@@ -1,0 +1,15 @@
+# Meeting Minutes: Pre-Holiday Peak Readiness & POS Escalation Meeting
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Date: 2026-10-29
+- Note Taker: Natalie Brooks (Digital Program Manager)
+- Attendees: Natalie Brooks, Sonia Alvarez, Devendra Patel, Jason Cho, Liam O'Connor
+
+## Agenda & Technical Discussions
+- POS middleware vendor confirmed native batch fix will not ship before Nov 20.
+- Evaluated client-side 100-SKU micro-batching in OMS sync worker vs delaying 65 stores.
+
+## Decisions Agreed & Conflicting Views
+- Instructed Sonia Alvarez to implement 100-SKU micro-batch chunking immediately as primary workaround.
+
+## Action Items Assigned
+- ACT-003 micro-batch sync validation due Nov 10; DEC-003 pilot store fallback review scheduled Nov 12.

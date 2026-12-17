@@ -1,0 +1,6 @@
+Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
+RSK-001,Dependency,Critical,0.75,0.85,Anita Deshmukh,Open,BLK-001 / MS-2,Remaining Tier-1 carriers missing SSCC pallet tags delay automated warehouse ASN intake,Route delayed carriers through validated CSV ASN portal ACT-003
+RSK-002,Schedule,High,0.70,0.80,Trevor Donovan,Open,MS-2 / MS-4,21-day MS-2 delay compresses 9 satellite hub cutovers ahead of Dec 5,Stagger satellite DCs across Wave A/B while keeping core 3 DCs live
+RSK-003,Operational,High,0.55,0.85,Unassigned,Open,BLK-003 / ACT-005,Intermittent sensor dropouts on 40 reefer trailers risk unmonitored cold-chain breaches,Assign fleet maintenance audit ACT-005 prior to winter pharma lanes
+RSK-004,Technical,Medium,0.65,0.60,Martin Becker,Open,BLK-002 / DEC-003,Weather/traffic routing API quota exhaustion blocks real-time storm detour ETAs,Approve $18k enterprise API tier under DEC-003
+RSK-005,Budget,Low,0.40,0.45,Trevor Donovan,Open,CC-402,Minor +2.5% forecast variance from EDI integration extension,"Absorb within $100,000 contingency"

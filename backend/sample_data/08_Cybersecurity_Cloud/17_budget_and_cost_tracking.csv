@@ -1,0 +1,5 @@
+Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
+CC-801,ZTNA Edge & FIDO2 Hardware Keys,380000,374000,385000,-5000,Elena Voronova,FIDO2 hardware token batch
+CC-802,Service Mesh & mTLS Engineering,360000,332000,388000,-28000,Tariq Vance,Legacy Envoy proxy adaptation
+CC-803,"SBOM, OPA & Vulnerability Automation",280000,245000,278000,2000,Linnea Berg,Delivered under target
+CC-804,SIEM/SOAR & SOC-2 Compliance,300000,167000,304000,-4000,Derrick Brooks,Tabletop prep underway

@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatUploadDate, formatFileSize, computeDocumentStats } from '../src/utils/documentUtils.js';
+import {
+  formatUploadDate,
+  formatFileSize,
+  computeDocumentStats,
+  extractSelectedFiles,
+  runSequentialFileOperations,
+} from '../src/utils/documentUtils.js';
 import { getFileFormatBadge } from '../src/utils/evidenceProvenance.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -299,6 +305,56 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       );
       assert.ok(uploadSrc.includes('uploadResult?.extracted_text ?? uploadResult?.text'));
       assert.ok(uploadSrc.includes('uploadResult.created_at || uploadResult.uploaded_at'));
+    });
+
+    it('supports multiple PDF, DOCX, CSV, and TXT selection and sequential batch processing in DocumentUpload', async () => {
+      const uploadSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+        'utf8'
+      );
+      assert.match(uploadSrc, /<input[\s\S]*type="file"[\s\S]*multiple[\s\S]*accept="\.pdf,\.docx,\.csv,\.txt"/);
+      assert.ok(uploadSrc.includes('extractSelectedFiles(e.target?.files)'));
+      assert.ok(uploadSrc.includes('extractSelectedFiles(e.dataTransfer?.files)'));
+      assert.ok(uploadSrc.includes('runSequentialFileOperations'));
+
+      const fakeFileList = {
+        0: { name: 'project_charter.pdf', size: 1917 },
+        1: { name: 'progress_report.docx', size: 37759 },
+        2: { name: 'task_list.csv', size: 1172 },
+        3: { name: 'meeting_notes.txt', size: 2012 },
+        length: 4,
+      };
+      const selected = extractSelectedFiles(fakeFileList);
+      assert.equal(selected.length, 4);
+      assert.deepEqual(
+        selected.map((f) => f.name),
+        ['project_charter.pdf', 'progress_report.docx', 'task_list.csv', 'meeting_notes.txt']
+      );
+      assert.deepEqual(extractSelectedFiles(null), []);
+
+      const batchWithFailure = await runSequentialFileOperations(
+        [
+          { name: 'project_charter.pdf', size: 1917 },
+          { name: 'bad_file.exe', size: 120 },
+          { name: 'task_list.csv', size: 1172 },
+        ],
+        async (item) => {
+          if (item.name.endsWith('.exe')) {
+            throw new Error('Unsupported file type. Upload a PDF, DOCX, CSV, or TXT file.');
+          }
+          return {
+            ingestion_status: item.name.endsWith('.csv') ? 'duplicate_unchanged' : 'indexed',
+            document: { filename: item.name },
+            chunks_created: item.name.endsWith('.csv') ? 3 : 2,
+          };
+        }
+      );
+
+      assert.equal(batchWithFailure.results.length, 3);
+      assert.equal(batchWithFailure.successes.length, 2);
+      assert.equal(batchWithFailure.failures.length, 1);
+      assert.equal(batchWithFailure.failures[0].filename, 'bad_file.exe');
+      assert.equal(batchWithFailure.lastSuccess.document.filename, 'task_list.csv');
     });
   });
 });

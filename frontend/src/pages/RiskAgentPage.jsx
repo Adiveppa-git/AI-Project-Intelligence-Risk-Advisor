@@ -17,6 +17,7 @@ import Badge from '../components/Badge';
 import EvidenceModal from '../components/EvidenceModal';
 import { api } from '../services/api';
 import { SAMPLE_DATASETS } from '../services/sampleData';
+import { evaluateDeliveryForecast } from '../utils/forecastUtils';
 
 export default function RiskAgentPage({ preloadedText }) {
   const [inputText, setInputText] = useState(preloadedText || SAMPLE_DATASETS[2].text);
@@ -315,11 +316,13 @@ export default function RiskAgentPage({ preloadedText }) {
                 Delivery Forecasts & Confidence
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {(data.delayed_milestones_forecast || data.delivery_forecasts).map((f, i) => (
+                {(data.delayed_milestones_forecast || data.delivery_forecasts).map((f, i) => {
+                  const forecastDisplay = evaluateDeliveryForecast(f);
+                  return (
                   <div key={i} className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-2">
-                    <div className="flex items-center justify-between font-semibold text-slate-800">
+                    <div className="flex items-center justify-between gap-2 font-semibold text-slate-800">
                       <span className="text-slate-900 font-bold">{f.milestone_name || f.deliverable || f.name}</span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {f.delay_severity && (
                           <Badge variant={f.delay_severity.toLowerCase()} size="xs">
                             {f.delay_severity}
@@ -327,20 +330,37 @@ export default function RiskAgentPage({ preloadedText }) {
                         )}
                       </div>
                     </div>
+                    {forecastDisplay.statusLabel && (
+                      <div>
+                        <Badge variant="critical" size="xs">
+                          {forecastDisplay.statusLabel}
+                        </Badge>
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 font-mono">
-                      <span>Target: <strong className="text-slate-700">{f.actual_deadline && f.actual_deadline !== 'Not specified' ? f.actual_deadline : 'Date not specified'}</strong></span>
-                      {f.forecasted_date && f.forecasted_date !== 'Not specified' && f.forecasted_date !== 'Date not specified' && f.forecasted_date !== f.actual_deadline && (
-                        <span>Forecast: <strong className="text-indigo-600">{f.forecasted_date}</strong></span>
+                      <span>
+                        {forecastDisplay.isBothPast ? 'Original Target:' : 'Target:'}{' '}
+                        <strong className="text-slate-700">{forecastDisplay.targetLabel}</strong>
+                      </span>
+                      {forecastDisplay.historicalForecast && (
+                        <span className="text-slate-500">
+                          Historical Forecast:{' '}
+                          <strong className="text-slate-700">{forecastDisplay.historicalForecast}</strong> (elapsed)
+                        </span>
+                      )}
+                      {forecastDisplay.showAsUpcomingForecast && forecastDisplay.upcomingForecast && (
+                        <span>Forecast: <strong className="text-indigo-600">{forecastDisplay.upcomingForecast}</strong></span>
                       )}
                     </div>
-                    <p className="text-slate-600 text-[11px] leading-relaxed">{f.predicted_delay_reason || f.notes || f.rationale}</p>
+                    <p className="text-slate-600 text-[11px] leading-relaxed">{forecastDisplay.explanation}</p>
                     {f.confidence !== undefined && (
                       <div className="text-[10px] text-slate-400">
                         Confidence: {(f.confidence * 100).toFixed(0)}%
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

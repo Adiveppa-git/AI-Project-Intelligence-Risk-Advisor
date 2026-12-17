@@ -15,6 +15,7 @@ import Badge from '../components/Badge';
 import EvidenceModal from '../components/EvidenceModal';
 import { api } from '../services/api';
 import { SAMPLE_DATASETS } from '../services/sampleData';
+import { formatDeliverableOwner } from '../utils/dashboardUtils';
 
 export default function ScopeAgentPage({ preloadedText }) {
   const [inputText, setInputText] = useState(preloadedText || SAMPLE_DATASETS[0].text);
@@ -124,7 +125,9 @@ export default function ScopeAgentPage({ preloadedText }) {
             <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Project Title</span>
               <h2 className="text-lg font-bold text-slate-900 mt-1">
-                {data.project_title || 'Untitled Project'}
+                {!data.project_title || data.project_title === 'Unknown' || data.project_title === 'Untitled Project'
+                  ? 'Not specified'
+                  : data.project_title}
               </h2>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
@@ -149,12 +152,16 @@ export default function ScopeAgentPage({ preloadedText }) {
                 In-Scope Deliverables & Features ({data.in_scope?.length || 0})
               </div>
               <ul className="space-y-1.5 text-xs text-emerald-950">
-                {data.in_scope?.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-emerald-500 font-bold">✓</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
+                {data.in_scope?.length ? (
+                  data.in_scope.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-emerald-500 font-bold">✓</span>
+                      <span>{item}</span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="italic text-emerald-700/70">Not specified — no explicit in-scope items documented.</li>
+                )}
               </ul>
             </div>
 
@@ -200,17 +207,18 @@ export default function ScopeAgentPage({ preloadedText }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.expected_deliverables?.map((del, i) => (
+                  {data.expected_deliverables?.length ? (
+                    data.expected_deliverables.map((del, i) => (
                     <tr key={i} className="hover:bg-slate-50 transition">
                       <td className="py-3 px-3 font-semibold text-slate-800">{del.name}</td>
                       <td className="py-3 px-3">
-                        {del.owner ? (
+                        {formatDeliverableOwner(del.owner) !== 'Not specified' ? (
                           <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
                             <Users className="w-3 h-3 text-slate-500" />
-                            {del.owner}
+                            {formatDeliverableOwner(del.owner)}
                           </span>
                         ) : (
-                          <span className="text-slate-400 italic">Unassigned</span>
+                          <span className="text-slate-400 italic">Not specified</span>
                         )}
                       </td>
                       <td className="py-3 px-3 text-slate-600 font-mono">
@@ -256,7 +264,14 @@ export default function ScopeAgentPage({ preloadedText }) {
                         )}
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="py-4 px-3 text-center text-slate-400 italic">
+                        Not specified — no explicit project deliverables extracted from this document.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -271,7 +286,8 @@ export default function ScopeAgentPage({ preloadedText }) {
                 Project Milestones & Key Deadlines
               </h3>
               <div className="space-y-2">
-                {data.milestones?.map((m, idx) => (
+                {data.milestones?.length ? (
+                  data.milestones.map((m, idx) => (
                   <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-xs">
                     <div className="flex items-center justify-between font-semibold text-slate-800">
                       <span>{m.title || m.name}</span>
@@ -279,7 +295,12 @@ export default function ScopeAgentPage({ preloadedText }) {
                     </div>
                     {m.description && <p className="text-slate-500 text-[11px] mt-1">{m.description}</p>}
                   </div>
-                ))}
+                ))
+                ) : (
+                  <p className="text-xs text-slate-400 italic py-2">
+                    Not specified — no explicit milestones or target dates found.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -290,7 +311,8 @@ export default function ScopeAgentPage({ preloadedText }) {
                 Team Responsibilities & Ownership
               </h3>
               <div className="space-y-2">
-                {data.team_responsibilities?.map((resp, idx) => (
+                {data.team_responsibilities?.length ? (
+                  data.team_responsibilities.map((resp, idx) => (
                   <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-xs flex items-center justify-between">
                     <div>
                       <p className="font-semibold text-slate-800">
@@ -318,7 +340,12 @@ export default function ScopeAgentPage({ preloadedText }) {
                       <Badge variant="info" size="xs">{resp.deliverable}</Badge>
                     )}
                   </div>
-                ))}
+                ))
+                ) : (
+                  <p className="text-xs text-slate-400 italic py-2">
+                    Not specified — no explicit team responsibilities documented.
+                  </p>
+                )}
               </div>
             </div>
           </div>

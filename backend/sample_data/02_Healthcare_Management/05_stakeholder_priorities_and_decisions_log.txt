@@ -1,0 +1,20 @@
+# Project Title: Hospital Management and Patient Data Integration Platform
+- Author: Dr. Samir Kulkarni (Clinical Informatics Business Analyst)
+- Organization: NorthStar Regional Health Network (Fictional Healthcare System — Synthetic Data Only)
+- Log Period: 2026-04-15 to 2026-11-12
+
+## Competing Stakeholder Priorities & Trade-Off Debates
+- Hospital Operations (Grace Lin) wanted auto-merging of probable duplicate patient charts to save front-desk minutes; Clinical Compliance (Evelyn Hayes) strictly vetoed auto-merge below 0.92 confidence for safety.
+- Lab Director requested keeping legacy paper requisitions active through Q1 2027, creating dual-entry workload concerns for nurses.
+
+## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
+- DEC-001 (Resolved 2026-07-18 by Clinical Governance): Set EMPI auto-merge floor at >=0.92 and routed 0.78–0.92 candidates to registrar confirmation workqueue.
+- DEC-002 (Resolved 2026-09-10 by Architecture Board): Standardized abnormal lab indicators strictly on canonical LOINC codes.
+
+## Pending Decisions
+- Decision 1 (DEC-003): Pending decision on retiring duplicate paper lab requisitions during Dec 10 cutover or keeping 30-day paper backup (Decision Maker: Grace Lin & CMIO, Deadline: 2026-11-20).
+- Decision 2 (DEC-004): Pending decision on extending break-glass alert escalation SMS to on-call Privacy Officer on weekends (Decision Maker: Evelyn Hayes, Deadline: 2026-11-22).
+
+## Stakeholder Sign-Off & Feedback
+- Outpatient physicians praised single-pane vitals + recent labs banner during UAT walkthrough.
+- Phlebotomy staff requested barcode label font enlargement on requisition printouts.

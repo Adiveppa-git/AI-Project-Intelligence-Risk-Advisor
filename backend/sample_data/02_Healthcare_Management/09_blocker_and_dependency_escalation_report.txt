@@ -1,0 +1,28 @@
+# Project Title: Hospital Management and Patient Data Integration Platform
+- Prepared By: Evelyn Hayes (Clinical Compliance Officer)
+- Assessment Date: 2026-11-12
+- Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
+
+## Current Blockers
+- Blocker 1 (BLK-001): Lab LIS vendor interface outputs malformed unit/range delimiters in HL7 ORU OBX-5 segments, blocking critical abnormal lab alert routing and MS-2 sign-off (Owner: Victor Alvarez, Severity: Critical).
+- Blocker 2 (BLK-002): Radiology PACS SSO federation certificate expired on Staging ADFS, blocking clinician image thumbnail embedding (Owner: Aisha Grant, Severity: High).
+- Blocker 3 (BLK-003): Hospital clinic offline fallback sync cache fails load validation when >1,500 synthetic patient records refresh simultaneously (Owner: Unassigned, Severity: Medium).
+
+## Unresolved Issues
+- Issue: Synthetic SMS appointment reminder worker hits retry backoff spikes during peak 08:00 morning clinic schedules.
+- Issue: Barcode label thermal printer CSS formatting shifts margins on Clinic 2 workstations.
+
+## Delayed Activities
+- Activity: End-to-end HL7 laboratory order/result verification delayed 28 days past 2026-10-15 (BLK-001).
+- Activity: Break-glass compliance tabletop simulation postponed until PACS SSO cert renews (BLK-002).
+
+## Cross-Team & Vendor Dependencies
+- LIS Pathology Vendor MLLP Patch -> DEL-3 critical lab alerts & MS-2.
+- Hospital Active Directory Team -> BLK-002 PACS SSO renewal.
+- Clinical Compliance -> Final go-live sign-off on synthetic vs prod isolation.
+
+## Action Items
+- Action Item 1 (ACT-004): Victor Alvarez to validate LIS vendor patched MLLP feed in HL7 staging by 2026-11-18 (Priority: Critical).
+- Action Item 2 (ACT-005): Aisha Grant to renew ADFS PACS federation certificate and restore SSO preview by 2026-11-19 (Priority: High).
+- Action Item 3 (ACT-006): Profile and batch clinic offline cache IndexedDB pagination above 1,500 records (Assigned to: Unassigned, Deadline: 2026-11-22, Priority: High).
+- Action Item 4 (ACT-007): Grace Lin to finalize nurse & front-desk downtime binder training schedule by 2026-11-24 (Priority: Medium).

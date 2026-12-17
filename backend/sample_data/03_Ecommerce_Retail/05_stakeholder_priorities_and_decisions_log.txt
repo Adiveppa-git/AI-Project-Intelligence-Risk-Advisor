@@ -1,0 +1,18 @@
+# Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Author: Natalie Brooks (Digital Program Manager)
+- Organization: VerveCommerce Retail Holdings (Fictional Omnichannel Brand)
+- Log Period: 2026-05-10 to 2026-11-05
+
+## Competing Stakeholder Priorities & Trade-Off Debates
+- Merchandising VP insisted on enabling promo stacking for loyalty members; Finance Analyst & BA flagged margin erosion unless capped by DEC-001.
+- Marketing pressed for 0-unit safety buffer to maximize sell-through, while Store Ops showed 11% BOPIS cancellations without a 2-unit reserve.
+
+## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
+- DEC-001 (Resolved 2026-07-22 by Commercial Board): Blocked automatic VIP stacking on >30% clearance SKUs.
+- DEC-002 (Resolved 2026-08-29 by Ops & Digital): Locked mandatory 2-unit physical store safety stock for BOPIS eligibility.
+
+## Pending Decisions
+- Decision 1 (DEC-003): Pending decision on shipping Release 1 to 20 pilot stores if POS sync patch misses Nov 15 deadline (Decision Maker: Natalie Brooks & Store VP, Deadline: 2026-11-12).
+
+## Stakeholder Sign-Off & Feedback
+- Merchandising reviewers confirmed facet filtering accuracy improved search-to-cart rate in staging A/B benchmarks.

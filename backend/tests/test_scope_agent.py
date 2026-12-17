@@ -570,3 +570,247 @@ TSK-101,Deploy Kafka Ingestion Brokers,Cloud Telemetry Pipeline,Alice Chen,High,
     assert not any("Meeting Notes" in o or "Blocker" in o or "Decision" in o or "TSK-" in o for o in result.out_of_scope)
     assert result.pending_deliverables == ["Unified RBAC Gateway"]
     assert not any("ClickHouse" in p or "Kafka partition" in p or "Decision" in p for p in result.pending_deliverables)
+
+
+def test_scope_agent_consolidates_cross_document_milestones_preserving_status_and_evidence() -> None:
+    """Equivalent milestones repeated across charter, proposal, and progress report consolidate to unique logical milestones."""
+    from app.agents.agent_utils import DocumentChunkContext
+
+    agent = ScopeAgent()
+    chunks = [
+        DocumentChunkContext(
+            filename="project_proposal.txt",
+            document_id="doc-prop",
+            chunk_id="c1",
+            text=(
+                "## Project Milestones\n"
+                "- Milestone 1: Architectural Foundation & Cloud Ingestion - Target Date: 2026-08-30 (Owner: Alice Chen)\n"
+                "- Milestone 2: Security Sign-off & Warehouse Integration - Target Date: 2026-10-15 (Owner: Bob Martinez)\n"
+                "- Milestone 3: Production Rollout & User Acceptance - Target Date: 2026-12-10 (Owner: David Kim)\n"
+            ),
+        ),
+        DocumentChunkContext(
+            filename="progress_report.docx",
+            document_id="doc-prog",
+            chunk_id="c2",
+            text=(
+                "Milestone 1: Architectural Foundation | Alice Chen | 2026-08-30 | Completed\n"
+                "Milestone 2: Security Sign-off | Bob Martinez | 2026-10-15 | Delayed (At Risk)\n"
+                "Milestone 3: Production Rollout | David Kim | 2026-12-10 | Pending\n"
+            ),
+        ),
+        DocumentChunkContext(
+            filename="project_charter.pdf",
+            document_id="doc-char",
+            chunk_id="c3",
+            text=(
+                "- Milestone 1: Architectural Foundation (Target Date: 2026-08-30, Owner: Alice Chen)\n"
+                "- Milestone 2: Security Sign-off (Target Date: 2026-10-15, Owner: Bob Martinez)\n"
+                "- Milestone 3: Production Rollout (Target Date: 2026-12-10, Owner: David Kim)\n"
+            ),
+        ),
+    ]
+    combined = "\n\nGeneral Summary:\n\n".join(c.text for c in chunks)
+    result = agent._extract_scope_details(combined, ["project_proposal.txt", "progress_report.docx", "project_charter.pdf"], [], chunk_contexts=chunks)
+
+    assert len(result.milestones) == 3
+    m1, m2, m3 = result.milestones
+    assert m1.milestone_id == "MLS-001"
+    assert m1.status == "completed"
+    assert m2.status == "delayed"
+    assert m3.status == "pending"
+    assert m1.name == "Milestone 1: Architectural Foundation & Cloud Ingestion"
+    for m in (m1, m2, m3):
+        assert {ev.filename for ev in m.evidence} == {
+            "project_proposal.txt",
+            "progress_report.docx",
+            "project_charter.pdf",
+        }
+
+
+def test_scope_agent_consolidates_duplicate_deliverables_and_preserves_distinct_ones() -> None:
+    """Equivalent deliverables across ECAP docs consolidate into unique logical deliverables while preserving distinct CSV deliverables."""
+    from app.agents.agent_utils import DocumentChunkContext
+
+    agent = ScopeAgent()
+    chunks = [
+        DocumentChunkContext(
+            filename="project_proposal.txt",
+            document_id="doc-prop",
+            chunk_id="c1",
+            text=(
+                "## Expected Deliverables\n"
+                "- Deliverable 1: Cloud Telemetry Ingestion Pipeline (Owner: Alice Chen, Deadline: 2026-08-15, Status: In progress)\n"
+                "- Deliverable 2: Unified RBAC Security Gateway (Owner: Bob Martinez, Deadline: 2026-09-30, Status: Pending)\n"
+                "- Deliverable 3: Real-Time Executive Dashboard (Owner: Carol Vance, Deadline: 2026-11-20, Status: Pending)\n"
+                "- Deliverable 4: Automated Data Warehouse Sync (Owner: David Kim, Deadline: 2026-12-01, Status: Pending)\n"
+            ),
+        ),
+        DocumentChunkContext(
+            filename="progress_report.docx",
+            document_id="doc-prog",
+            chunk_id="c2",
+            text=(
+                "## Expected Deliverables\n"
+                "Telemetry Ingestion Pipeline | Alice Chen | 2026-08-15 | Completed\n"
+                "RBAC Security Gateway | Bob Martinez | 2026-09-30 | Delayed\n"
+            ),
+        ),
+        DocumentChunkContext(
+            filename="project_charter.pdf",
+            document_id="doc-char",
+            chunk_id="c3",
+            text=(
+                "3. Key Expected Deliverables and Milestones\n"
+                "- Deliverable 1: Cloud Telemetry Pipeline (Owner: Alice Chen, Deadline: 2026-08-15)\n"
+                "- Deliverable 2: Unified RBAC Gateway (Owner: Bob Martinez, Deadline: 2026-09-30)\n"
+                "- Deliverable 3: Real-Time Dashboard (Owner: Carol Vance, Deadline: 2026-11-20)\n"
+                "- Deliverable 4: Data Warehouse Sync (Owner: David Kim, Deadline: 2026-12-01)\n"
+            ),
+        ),
+        DocumentChunkContext(
+            filename="task_list.csv",
+            document_id="doc-csv",
+            chunk_id="c4",
+            text=(
+                "Row 5: Task ID: TSK-105; Deliverable: Budget Optimization; Owner: David Kim; Priority: High; Status: Pending; Deadline: 2026-10-05\n"
+                "Row 6: Task ID: TSK-106; Deliverable: Cloud Infrastructure; Owner: David Kim; Priority: Medium; Status: Pending; Deadline: 2026-11-15\n"
+                "Row 7: Task ID: TSK-107; Deliverable: System Reliability; Owner: Unassigned; Priority: Medium; Status: Pending; Deadline: 2026-11-01\n"
+            ),
+        ),
+    ]
+    combined = "\n\nGeneral Summary:\n\n".join(c.text for c in chunks)
+    result = agent._extract_scope_details(
+        combined,
+        ["project_proposal.txt", "progress_report.docx", "project_charter.pdf", "task_list.csv"],
+        [],
+        chunk_contexts=chunks,
+    )
+
+    assert len(result.expected_deliverables) == 7
+    assert [d.deliverable_id for d in result.expected_deliverables] == [f"DEL-{i:03d}" for i in range(1, 8)]
+    by_name = {d.name: d for d in result.expected_deliverables}
+    assert "Cloud Telemetry Ingestion Pipeline" in by_name
+    assert by_name["Cloud Telemetry Ingestion Pipeline"].status == "completed"
+    assert {ev.filename for ev in by_name["Cloud Telemetry Ingestion Pipeline"].evidence} == {
+        "project_proposal.txt",
+        "progress_report.docx",
+        "project_charter.pdf",
+    }
+    assert "Unified RBAC Security Gateway" in by_name
+    assert by_name["Unified RBAC Security Gateway"].status == "delayed"
+    assert "Real-Time Executive Dashboard" in by_name
+    assert "Automated Data Warehouse Sync" in by_name
+    assert "Budget Optimization" in by_name
+    assert "Cloud Infrastructure" in by_name
+    assert by_name["System Reliability"].owner == "Unknown"
+
+
+def test_scope_agent_sprint_14_meeting_notes_extraction() -> None:
+    """Sprint 14 meeting notes extract grounded member ownership without fabricating deliverables or turning headings into roles."""
+    sprint_text = """
+# Meeting Notes: Sprint 14 Technical Sync and Risk Review
+Date: 2026-09-18
+Attendees: Alice Chen, Bob Martinez, Carol Vance, David Kim
+
+## Current Blockers
+- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Bob Martinez).
+- Blocker 2: Database migration scripts failing on staging cluster due to schema mismatch with legacy tables.
+- Blocker 3: Staging cluster environment is experiencing frequent memory out-of-bounds crashes, halting integration tests.
+
+## Pending Decisions
+- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: David Kim, Deadline: 2026-09-25).
+- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Alice Chen, Deadline: 2026-09-28).
+
+## Unresolved Issues
+- Issue: Intermittent network latency spikes exceeding 1200ms when querying cross-region replicas.
+
+## Delayed Activities
+- Activity: Database migration staging run is delayed by 10 days due to schema syntax incompatibilities.
+
+## Action Items
+- Action Item 1: Bob Martinez to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
+- Action Item 2: Alice Chen to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
+- Action Item 3: Investigate failing database migration scripts on staging (Assigned to: Unassigned, Deadline: 2026-09-22, Priority: High)
+- Action Item 4: Carol Vance to mock dashboard response models by 2026-09-28 (Priority: Medium)
+- Action Item 5: David Kim to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
+- Action Item 6: Clean up stale test accounts in staging database (Assigned to: Unassigned, Deadline: 2026-09-30, Priority: Low)
+""".strip()
+
+    agent = ScopeAgent()
+    result = agent.analyze(text=sprint_text, filename="sprint_14_retrospective.txt")
+
+    assert result.project_title == "Unknown"
+    assert result.objectives == []
+    assert result.in_scope == []
+    assert result.out_of_scope == []
+    assert result.expected_deliverables == []
+    assert result.milestones == []
+
+    resp_by_person = {r.role_or_person: r for r in result.team_responsibilities}
+    bogus_headers = {
+        "Current Blockers",
+        "Pending Decisions",
+        "Unresolved Issues",
+        "Delayed Activities",
+        "Action Items",
+    }
+    assert bogus_headers.isdisjoint(resp_by_person.keys())
+    assert {"Alice Chen", "Bob Martinez", "Carol Vance", "David Kim"}.issubset(resp_by_person.keys())
+    assert "Unassigned" not in result.assigned_owners
+
+    for member_name in ("Alice Chen", "Bob Martinez", "Carol Vance", "David Kim"):
+        entry = resp_by_person[member_name]
+        assert entry.deliverable is None
+        assert len(entry.evidence) >= 1
+
+    assert "SecOps" in resp_by_person["Bob Martinez"].responsibility
+    assert "ClickHouse vs Snowflake" in resp_by_person["David Kim"].responsibility
+    assert "Kafka partition sizing" in resp_by_person["Alice Chen"].responsibility
+    assert "mock dashboard response models" in resp_by_person["Carol Vance"].responsibility.lower()
+
+
+def test_scope_agent_sprint_meeting_notes_with_explicit_scope_and_isolation() -> None:
+    """Sprint-style meeting notes with explicit scope extract deliverables/milestones without bleeding into blockers or action items."""
+    sprint_with_scope = """
+# Meeting Notes: Sprint 15 Kickoff
+Project Title: Telemetry Stream Guard
+Attendees: Alice Chen, Bob Martinez
+
+## Objectives
+- Stabilize streaming validation across staging clusters
+
+## In-Scope
+- Automated schema validator
+
+## Out-of-Scope
+- Legacy batch exports
+
+## Deliverables
+- Deliverable 1: Stream Schema Validator (Owner: Alice Chen, Deadline: 2026-10-15, Status: In progress)
+
+## Milestones
+- Milestone 1: Staging Cutover - Target Date: 2026-10-20 (Owner: Bob Martinez)
+
+## Current Blockers
+- Blocker 1: SecOps review blocking Milestone 2 sign-off (Owner: Bob Martinez).
+
+## Pending Decisions
+- Decision 1: Pending decision on retention window (Decision Maker: Alice Chen, Deadline: 2026-10-10).
+
+## Action Items
+- Action Item 1: Bob Martinez to verify OAuth secret rotation by 2026-10-08 (Priority: High)
+""".strip()
+
+    agent = ScopeAgent()
+    result = agent.analyze(text=sprint_with_scope, filename="sprint_15_kickoff.txt")
+
+    assert result.project_title == "Telemetry Stream Guard"
+    assert len(result.objectives) == 1
+    assert "Stabilize streaming validation across staging clusters" in result.objectives[0]
+    assert result.in_scope == ["Automated schema validator"]
+    assert result.out_of_scope == ["Legacy batch exports"]
+    assert [d.name for d in result.expected_deliverables] == ["Stream Schema Validator"]
+    assert [m.name for m in result.milestones] == ["Milestone 1: Staging Cutover"]
+    assert not any("Blocker" in d.name or "Decision" in d.name or "Action Item" in d.name for d in result.expected_deliverables)
+    assert not any("Milestone 2" in m.name for m in result.milestones)

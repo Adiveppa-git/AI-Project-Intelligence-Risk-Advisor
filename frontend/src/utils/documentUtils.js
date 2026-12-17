@@ -38,3 +38,44 @@ export function computeDocumentStats(res) {
     totalChunks,
   };
 }
+
+export function extractSelectedFiles(fileList) {
+  if (!fileList) return [];
+  return Array.from(fileList).filter(Boolean);
+}
+
+export async function runSequentialFileOperations(files, operation) {
+  const queue = extractSelectedFiles(files);
+  const results = [];
+  const successes = [];
+  const failures = [];
+  let lastSuccess = null;
+
+  for (const item of queue) {
+    try {
+      const data = await operation(item);
+      const entry = {
+        filename: item.name || 'document',
+        fileSizeBytes: typeof item.size === 'number' ? item.size : 0,
+        ok: true,
+        data,
+        error: null,
+      };
+      results.push(entry);
+      successes.push(entry);
+      lastSuccess = data;
+    } catch (err) {
+      const entry = {
+        filename: item.name || 'document',
+        fileSizeBytes: typeof item.size === 'number' ? item.size : 0,
+        ok: false,
+        data: null,
+        error: err?.message || 'Operation failed',
+      };
+      results.push(entry);
+      failures.push(entry);
+    }
+  }
+
+  return { results, successes, failures, lastSuccess };
+}

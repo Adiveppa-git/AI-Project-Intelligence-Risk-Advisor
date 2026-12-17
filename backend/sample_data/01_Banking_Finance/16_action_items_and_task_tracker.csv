@@ -1,0 +1,9 @@
+Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
+ACT-001,Finalize Kafka outbox idempotency schema,DEL-1,Daniel Okafor,High,Completed,2026-08-05,None,Signed off during Sprint 1
+ACT-003,Implement DEC-001 half-even DB2 adapter,DEL-1,Daniel Okafor,High,Completed,2026-09-12,DEC-001,Verified parity on standard accounts
+ACT-004,Build portal dispute & WORM export widget,DEL-4,Sofia Morales,Medium,Completed,2026-11-04,None,Passed functional review
+ACT-005,"Deploy EBCDIC sanitizer for 1,840 accounts",DEL-2,Hannah Lindqvist,Critical,In progress,2026-11-22,BLK-002,Required to restart MS-2 14-day soak
+ACT-007,Execute HSM v4.8 staging penetration retest,DEL-5,Kevin Wu,Critical,Blocked,2026-11-23,BLK-001,Waiting vendor firmware patch
+ACT-006,Author GL rollback operational runbook,DEL-2,Unassigned,High,Pending,2026-11-25,None,Requested by Operations
+ACT-008,Tune settlement worker JVM heap & poll batch,DEL-1,Unassigned,Medium,Pending,2026-11-26,None,Addresses 72h replay OOM issue
+ACT-009,Patch 12 WCAG portal modal defects,DEL-4,Sofia Morales,Medium,In progress,2026-11-21,None,UI accessibility gate

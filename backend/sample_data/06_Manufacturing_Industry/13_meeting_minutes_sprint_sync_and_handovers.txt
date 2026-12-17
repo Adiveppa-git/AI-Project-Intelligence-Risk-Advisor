@@ -1,0 +1,15 @@
+# Meeting Minutes: Quality SPC Bench Dropout & PLC Timestamp Sync Review
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Date: 2026-11-10
+- Note Taker: Samir Abbas (IIoT QA & PLC Validation Engineer)
+- Attendees: Samir Abbas, Priyanka Rao, Hector Ruiz, Zackary Ward
+
+## Team Status & Handover Checkpoints
+- Investigated 9 failed caliper test runs at SPC Bench 4 caused by Bluetooth sleep mode.
+- Identified midnight negative rollover timestamp in Plant 4 cooling PLC.
+
+## Current Blockers & Escalations Discussed
+- Standardized USB-cabled micrometer cradles as mandatory backup alongside wireless calipers.
+
+## Action Items
+- Hector Ruiz to clamp NTP rollover timestamp in ingestor (ACT-006).

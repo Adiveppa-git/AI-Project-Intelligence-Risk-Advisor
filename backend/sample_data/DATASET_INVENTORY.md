@@ -1,0 +1,59 @@
+# Enterprise Sample Dataset Library — Inventory & Validation Report
+
+- **Root Directory:** `backend/sample_data/`
+- **Total Industry Folders:** `8` (+ `1` `ECAP_Original` backup mirror of the untouched `5` ECAP root files)
+- **Total Newly Created Industry Files:** `144` (`18` per project: `5 DOCX`, `4 PDF`, `5 TXT`, `4 CSV`)
+- **Validation Tooling:** Validated programmatically via `DocumentIngestionService`, `python-docx`, `pymupdf`, strict CSV parsing (`csv.reader(..., strict=True)`), UTF-8 decoding, SHA-256 uniqueness checks (`0` empty files, `0` cross-file content duplicates), and read-only `ScopeAgent`/`RiskAgent`/`BlockerAgent` dry runs.
+
+---
+
+## Master Inventory Table
+
+| # | Folder | Project Name | DOCX | PDF | TXT | CSV | Total | Fictional Context & Description |
+|---|---|---|---|---|---|---|---|---|
+| 0 | `ECAP_Original` *(+ root)* | Enterprise Cloud Analytics Platform (ECAP) | 1 | 1 | 2 | 1 | 5 | Preserved original ECAP telemetry/analytics baseline (`meeting_notes.txt`, `progress_report.docx`, `project_charter.pdf`, `project_proposal.txt`, `task_list.csv`). |
+| 1 | `01_Banking_Finance` | Enterprise Digital Banking Modernization Platform | 5 | 4 | 5 | 4 | 18 | Real-time Kafka/PostgreSQL ledger modernization, DB2 shadow migration, ISO-20022 APIs, HSM/PCI-DSS 4.0 governance, sprints, and payment benchmarks (*Meridian Horizon Financial Group*). |
+| 2 | `02_Healthcare_Management` | Hospital Management and Patient Data Integration Platform | 5 | 4 | 5 | 4 | 18 | Strictly synthetic FHIR R4 clinical hub, EMPI matching, outpatient scheduling, HL7 ORU/ORM lab feeds, PACS SSO, and privacy controls (*NorthStar Regional Health Network*). |
+| 3 | `03_Ecommerce_Retail` | Omnichannel Retail Intelligence and Order Management Platform | 5 | 4 | 5 | 4 | 18 | Headless ElasticSearch catalogue, Redis stock reservation, dual-PSP failover, 85-store BOPIS fulfilment, RFM analytics, and synthetic sales KPIs (*VerveCommerce Retail Holdings*). |
+| 4 | `04_Supply_Chain_Logistics` | Intelligent Supply Chain Visibility and Logistics Optimization Platform | 5 | 4 | 5 | 4 | 18 | 12-DC dock scheduling, fleet ELD GPS & cold-chain telemetry, Tier-1 EDI 856/214 gateway, LightGBM safety-stock forecasting, and freight OTIF metrics (*AtlasFreight Global Logistics Inc.*). |
+| 5 | `05_Telecom_Network` | 5G Network Operations and Service Assurance Platform | 5 | 4 | 5 | 4 | 18 | Multi-vendor 5G gNMI/VES streaming collectors, Neo4j topology root-cause compression, ClickHouse KPIs, slice SLAs, and PRB congestion datasets (*StratosWave Telecom Networks*). |
+| 6 | `06_Manufacturing_Industry` | Smart Manufacturing and Industrial IoT Monitoring Platform | 5 | 4 | 5 | 4 | 18 | Purdue DMZ SparkplugB MQTT gateways, shift OEE engine, spindle vibration predictive ML, CMMS work orders, and SPC quality monitoring (*PrecisionWorks Industrial Systems*). |
+| 7 | `07_HR_Enterprise_Operations` | Enterprise Workforce and Human Capital Management Platform | 5 | 4 | 5 | 4 | 18 | Strictly synthetic ATS hiring, SCIM 2.0 15-minute offboarding, multi-state attendance/overtime, parallel payroll reconciliation, and k-anonymity analytics (*Veridian Global Enterprises*). |
+| 8 | `08_Cybersecurity_Cloud` | Enterprise Cloud Security and Zero Trust Modernization Platform | 5 | 4 | 5 | 4 | 18 | Defensive Zero Trust ZTNA & FIDO2 IAM, Kubernetes SPIFFE mTLS segmentation, signed SBOM/OPA gates, SIEM/SOAR drills, and SOC-2 compliance tracking (*AegisCore Financial & Cloud Holdings*). |
+
+**Grand Total New Industry Documents:** `40 DOCX` + `32 PDF` + `40 TXT` + `32 CSV` = **`144 documents`** (`+ 5` untouched ECAP baseline files at root and `5` mirrored in `ECAP_Original`).
+
+---
+
+## Standard 18-Document Structure per Industry Project
+
+Every industry folder (`01_*` through `08_*`) contains the following cross-referenced artifacts:
+
+1. `01_project_charter.pdf` — Executive charter, problem statement, objectives, scope boundaries, milestones, budget, and team responsibilities.
+2. `02_business_requirements_document.docx` — Functional & non-functional requirements matrices, acceptance rules, and stakeholder constraints.
+3. `03_technical_architecture_and_api_spec.pdf` — Target architecture components, API integration table, and technical dependencies.
+4. `04_<domain_specific_plan>.docx` — Detailed migration, cutover, or operational rollout plan with phased gates and handovers.
+5. `05_stakeholder_priorities_and_decisions_log.txt` — Competing stakeholder views, resolved architecture/scope decisions, pending decisions, and feedback.
+6. `06_sprint_01_progress_report.docx` — Early sprint baseline mobilization, completed foundation items, and emerging risks.
+7. `07_sprint_02_progress_report.docx` — Mid-program decision follow-through, shifting statuses, and active blockers.
+8. `08_sprint_03_pre_release_status_report.pdf` — Pre-release status, overdue milestone variance analysis, and readiness posture.
+9. `09_blocker_and_dependency_escalation_report.txt` — Active blockers, unresolved issues, delayed activities, dependencies, and unassigned/pending actions.
+10. `10_testing_and_deployment_plan.pdf` — Verification suites, staging pass/fail counts, cutover steps, and go/no-go criteria.
+11. `11_meeting_minutes_architecture_review.txt` — Technical & security board discussions, trade-offs, decisions, and assigned follow-ups.
+12. `12_compliance_security_governance_review.docx` — Domain regulatory/security controls, risks, and go-live remediation conditions.
+13. `13_meeting_minutes_sprint_sync_and_handovers.txt` — Cross-team sprint sync, escalation checkpoints, and operational handovers.
+14. `14_executive_domain_handoff_notes.txt` — Financial variance forecast, support readiness, and executive recommendations.
+15. `15_risk_register.csv` — Categorized risk register with likelihood/impact metrics, owners, status, linked blockers, and mitigations.
+16. `16_action_items_and_task_tracker.csv` — Task list spanning `Completed`, `In progress`, `Blocked`, `Pending`, and `Unassigned` items.
+17. `17_budget_and_cost_tracking.csv` — Cost-center approved allocation, actual spend, projected completion, and variance reasons.
+18. `18_<domain_operational_dataset>.csv` — Industry-specific synthetic telemetry/operational KPI benchmark table.
+
+---
+
+## Automated Quality Validation Results (`PASS`)
+
+- **Folder & Format Check:** All `8` industry folders verified with exact `5 DOCX / 4 PDF / 5 TXT / 4 CSV` breakdown (`144/144`).
+- **Original ECAP Preservation:** All `5` original ECAP files at `backend/sample_data/` verified unchanged byte-for-byte (matching SHA-256 checksums) and cleanly backed up in `backend/sample_data/ECAP_Original/`.
+- **Extractor Compatibility (`DocumentIngestionService`):** `144/144` files parsed with `0` exceptions, `0` empty texts, and `144` unique SHA-256 hashes.
+- **Format-Specific Integrity:** Every `.docx` verified with `python-docx`, every `.pdf` verified multi-character extractable with `pymupdf`, every `.csv` verified with strict uniform column widths via `csv.reader(..., strict=True)`, and every `.txt` verified valid UTF-8.
+- **Agent Extraction Dry Run:** `ScopeAgent`, `RiskAgent`, and `BlockerAgent` executed in-memory across every project folder, extracting accurate project titles, deliverables, milestones, risks, blockers, and action items without mutating ChromaDB or application code.

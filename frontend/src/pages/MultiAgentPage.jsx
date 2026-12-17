@@ -21,7 +21,7 @@ import Badge from '../components/Badge';
 import HealthBreakdownSection from '../components/HealthBreakdownSection';
 import { api } from '../services/api';
 import { SAMPLE_DATASETS } from '../services/sampleData';
-import { checkAnalysisOutdated } from '../utils/dashboardUtils';
+import { checkAnalysisOutdated, formatDeliverableOwner } from '../utils/dashboardUtils';
 import { computeDocumentStats } from '../utils/documentUtils';
 import { renderSafeText } from '../utils/safeRender';
 import { getClassificationStyle } from '../utils/healthBreakdownUtils';
@@ -49,6 +49,7 @@ function formatDeliverableStatus(status) {
 
 export default function MultiAgentPage({
   preloadedText,
+  preloadedFilename = null,
   onNavigate,
   onAnalysisComplete,
   focusView = 'orchestrator',
@@ -59,11 +60,15 @@ export default function MultiAgentPage({
 }) {
   // Default to full integrated corpus preset (index 4) if available, otherwise index 0
   const defaultDoc = SAMPLE_DATASETS.find(d => d.id === 'unified_corpus') || SAMPLE_DATASETS[0];
+  const hasExplicitPreload = Boolean(typeof preloadedText === 'string' && preloadedText.trim());
   const [sourceMode, setSourceMode] = useState('text'); // 'text' | 'documents'
-  const [inputText, setInputText] = useState(preloadedText || defaultDoc.text);
-  const [selectedFilename, setSelectedFilename] = useState(defaultDoc.filename);
+  const [inputText, setInputText] = useState(hasExplicitPreload ? preloadedText : defaultDoc.text);
+  const [selectedFilename, setSelectedFilename] = useState(
+    hasExplicitPreload ? (preloadedFilename || 'uploaded_document.txt') : defaultDoc.filename
+  );
   const [uploadedDocs, setUploadedDocs] = useState([]);
   const [selectedDocIds, setSelectedDocIds] = useState([]);
+  const [userEditedInput, setUserEditedInput] = useState(hasExplicitPreload);
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [topK, setTopK] = useState(8);
   const [analyzing, setAnalyzing] = useState(false);
@@ -79,12 +84,16 @@ export default function MultiAgentPage({
       const res = await api.getDocuments();
       const stats = computeDocumentStats(res);
       setUploadedDocs(stats.documents);
+      if (!userEditedInput && stats.documents.length > 0) {
+        setSourceMode('documents');
+        setSelectedDocIds(stats.documents.map((d) => d.document_id).filter(Boolean));
+      }
     } catch {
       // Non-blocking when user stays on text/sample corpus mode
     } finally {
       setLoadingDocs(false);
     }
-  }, []);
+  }, [userEditedInput]);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +103,10 @@ export default function MultiAgentPage({
         if (!active) return;
         const stats = computeDocumentStats(res);
         setUploadedDocs(stats.documents);
+        if (!hasExplicitPreload && stats.documents.length > 0) {
+          setSourceMode('documents');
+          setSelectedDocIds(stats.documents.map((d) => d.document_id).filter(Boolean));
+        }
       })
       .catch(() => {
         // Non-blocking when user stays on text/sample corpus mode
@@ -101,7 +114,7 @@ export default function MultiAgentPage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [hasExplicitPreload]);
 
   useEffect(() => {
     if (knowledgeVersion <= 0) return;
@@ -113,12 +126,17 @@ export default function MultiAgentPage({
 
   const handleSourceModeChange = (nextMode) => {
     if (nextMode === sourceMode) return;
+    setUserEditedInput(true);
     setSourceMode(nextMode);
+    if (nextMode === 'documents' && selectedDocIds.length === 0 && uploadedDocs.length > 0) {
+      setSelectedDocIds(uploadedDocs.map((d) => d.document_id).filter(Boolean));
+    }
     setResult(null);
     setError(null);
   };
 
   const handleToggleDocId = (docId) => {
+    setUserEditedInput(true);
     setResult(null);
     setError(null);
     setSelectedDocIds((prev) =>
@@ -230,7 +248,7 @@ KEY RECOMMENDATIONS:
 ${result.key_recommendations?.map((r, i) => `${i + 1}. ${r}`).join('\n') || 'None'}
 
 SCOPE DELIVERABLES (${deliverables.length} items):
-${deliverables.map(d => `- ${d.name} (Owner: ${d.owner || 'Unassigned'}, Deadline: ${d.deadline || d.target_date || 'Not specified'}, Source Execution Status: ${formatDeliverableStatus(d.status).label})`).join('\n') || 'None'}
+${deliverables.map(d => `- ${d.name} (Owner: ${formatDeliverableOwner(d.owner)}, Deadline: ${d.deadline || d.target_date || 'Not specified'}, Source Execution Status: ${formatDeliverableStatus(d.status).label})`).join('\n') || 'None'}
 
 PROJECT DELIVERY MILESTONES (${milestones.length} items):
 ${milestones.map(m => `- ${m.name} (Owner: ${m.owner || 'Unknown'}, Target Date: ${m.target_date || 'Not specified'}, Status: ${formatDeliverableStatus(m.status).label})`).join('\n') || 'None'}
@@ -329,6 +347,7 @@ ${pendingDecisions.map(d => `- ${d.description || d.title} (Decision Maker: ${d.
                 <button
                   key={s.id}
                   onClick={() => {
+                    setUserEditedInput(true);
                     setInputText(s.text);
                     setSelectedFilename(s.filename);
                     setResult(null);
@@ -375,6 +394,7 @@ ${pendingDecisions.map(d => `- ${d.description || d.title} (Decision Maker: ${d.
             rows={7}
             value={inputText}
             onChange={(e) => {
+              setUserEditedInput(true);
               setInputText(e.target.value);
               setResult(null);
             }}
@@ -757,7 +777,7 @@ ${pendingDecisions.map(d => `- ${d.description || d.title} (Decision Maker: ${d.
                                 </td>
                                 <td className="py-2.5 px-3 font-medium text-slate-800">{d.name}</td>
                                 <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">{dl}</td>
-                                <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">{d.owner || 'Unassigned'}</td>
+                                <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">{formatDeliverableOwner(d.owner)}</td>
                                 <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                   <Badge variant={statusBadge.variant} size="xs">
                                     {statusBadge.label}

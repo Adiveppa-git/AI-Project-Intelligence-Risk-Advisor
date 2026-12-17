@@ -1,0 +1,7 @@
+Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
+ACT-001,Enforce DEC-001 clearance coupon restrictions,DEL-1,Jason Cho,High,Completed,2026-08-12,DEC-001,Approved by Merchandising
+ACT-002,Deploy clickstream RFM attribution DAG,DEL-5,Maya Sharma,Medium,Completed,2026-10-28,None,Synthetic cohorts running daily
+ACT-003,Implement 100-SKU POS sync micro-batcher,DEL-2,Sonia Alvarez,Critical,In progress,2026-11-10,BLK-001,Mitigates vendor batch crash
+ACT-004,Rotate PSP-Beta webhook HMAC secret,DEL-3,Liam O'Connor,High,In progress,2026-11-09,BLK-002,Unblocks failover QA
+ACT-005,Benchmark Redis Lua TTL cleanup at 8x load,DEL-2,Unassigned,High,Pending,2026-11-12,BLK-003,Needs SRE assignment
+ACT-006,Patch mobile Safari cart drawer scroll bug,DEL-1,Ryan Cooper,Medium,In progress,2026-11-11,None,UI regression polish

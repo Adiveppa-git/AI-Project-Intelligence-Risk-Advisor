@@ -1,0 +1,5 @@
+Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
+CC-601,OT Edge Gateways & Sensors,340000,335000,378000,-38000,Hector Ruiz,Expedited customs & brackets
+CC-602,OEE Engine & Andon Boards,260000,245000,260000,0,Meera Krishnan,On budget
+CC-603,Predictive ML & CMMS Bridge,270000,195000,278000,-8000,Dr. Jonas Weber,Minor extension
+CC-604,Quality SPC & PLC Validation,180000,117000,179000,1000,Samir Abbas,Tracking cleanly

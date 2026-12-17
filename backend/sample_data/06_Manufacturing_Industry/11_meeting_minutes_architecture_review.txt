@@ -1,0 +1,15 @@
+# Meeting Minutes: Plant 3 Hardware Delay & CMMS Licensing Escalation
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Date: 2026-10-30
+- Note Taker: Brandon Miller (Manufacturing IT Program Manager)
+- Attendees: Brandon Miller, Kendra Brooks, Hector Ruiz, Dr. Jonas Weber, Meera Krishnan
+
+## Agenda & Technical Discussions
+- Reviewed supplier customs hold on 18 Plant 3 accelerometer kits.
+- Discussed decoupling Plant 3 from Dec 12 launch vs shifting whole network milestone.
+
+## Decisions Agreed & Conflicting Views
+- Prepared DEC-003 option to launch Plants 1, 2, 4 predictive models cleanly while retrofitting Plant 3 in December.
+
+## Action Items Assigned
+- Meera Krishnan to escalate CMMS API license with Purchasing by Nov 18.

@@ -1,0 +1,18 @@
+# Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
+- Author: Derek Wallace (Regional Fleet & Warehouse Operations Manager)
+- Organization: AtlasFreight Global Logistics Inc. (Fictional Freight & Distribution Network)
+- Log Period: 2026-04-01 to 2026-11-10
+
+## Competing Stakeholder Priorities & Trade-Off Debates
+- Fleet Ops (Derek Wallace) demanded mandatory carrier SSCC barcodes at dock check-in immediately; Commercial Team warned enforcing strict rejection would halt deliveries from 5 Tier-1 partners.
+- Data Science (Lydia Vance) delayed forecast retraining by 10 days due to inconsistent historical expedite-reason codes in legacy spreadsheets.
+
+## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
+- DEC-001 (Resolved 2026-07-19 by Ops & Commercial): Adopted 45-day grace period allowing CSV ASN upload fallback for carriers upgrading SSCC labels.
+- DEC-002 (Resolved 2026-09-08): Standardized GPS ETA smoothing across 30s intervals to reduce dock slot thrashing.
+
+## Pending Decisions
+- Decision 1 (DEC-003): Pending decision on upgrading external Weather/Traffic API tier ($18,000/yr) vs caching lane congestion locally (Decision Maker: Trevor Donovan & Martin Becker, Deadline: 2026-11-16).
+
+## Stakeholder Sign-Off & Feedback
+- Midwest DC dispatchers confirmed dock turn time dropped from 78 min to 54 min in pilot tracking.

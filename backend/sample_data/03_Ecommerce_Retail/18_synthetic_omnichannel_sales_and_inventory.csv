@@ -1,0 +1,6 @@
+Date,Channel,Category,Orders_Simulated,Gross_Sales_USD,BOPIS_SLA_Met_Pct,Stockout_Cancel_Rate_Pct,Dataset_Note
+2026-10-25,Web_Desktop,Electronics,1420,184600.00,N/A,0.42,Synthetic_Retail_Demo
+2026-10-25,Mobile_Web,Apparel,2190,131400.00,N/A,0.85,Synthetic_Retail_Demo
+2026-10-26,BOPIS_Pilot_Stores,Home_Goods,610,54900.00,94.2,1.90,Synthetic_Retail_Demo
+2026-10-27,Web_Desktop,Footwear,1680,151200.00,N/A,0.60,Synthetic_Retail_Demo
+2026-10-28,BOPIS_Pilot_Stores,Electronics,490,73500.00,88.5,2.45,POS_Sync_Lag_Observed

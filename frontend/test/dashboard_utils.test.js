@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   checkAnalysisOutdated,
+  formatDeliverableOwner,
+  formatResponsibilityEntry,
   getDashboardReportData,
   sortRisksBySeverity,
 } from '../src/utils/dashboardUtils.js';
@@ -157,8 +159,81 @@ describe('overview dashboard data normalization', () => {
     assert.ok(overviewSrc.includes('Scope &amp; Deliverables'));
     assert.ok(overviewSrc.includes('Milestones &amp; Target Dates'));
     assert.ok(overviewSrc.includes('analysis-outdated-banner'));
+    assert.ok(overviewSrc.includes('Analyzed Sources:'));
+    assert.ok(overviewSrc.includes('Not specified in the analyzed source document(s).'));
+    assert.ok(overviewSrc.includes('formatResponsibilityEntry'));
+    assert.ok(overviewSrc.includes('View all'));
+    assert.ok(!overviewSrc.includes('resp.owner || resp.role}:'));
     assert.ok(uploadSrc.includes('duplicate_unchanged'));
     assert.ok(uploadSrc.includes('incremental-index-result'));
     assert.ok(appSrc.includes('knowledgeVersion'));
+    assert.ok(appSrc.includes('preloadedFilename={sharedFilename}'));
+
+    const multiAgentSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/MultiAgentPage.jsx'),
+      'utf8'
+    );
+    assert.ok(multiAgentSrc.includes("setSourceMode('documents')"));
+    assert.ok(multiAgentSrc.includes("preloadedFilename || 'uploaded_document.txt'"));
+  });
+
+  it('tracks authentic sourcesAnalyzed filenames without fabricating missing ones', () => {
+    const withSources = getDashboardReportData({
+      project_title: 'ECAP',
+      sources_analyzed: ['project_charter.pdf', 'Unknown', 'task_list.csv'],
+    });
+    assert.deepEqual(withSources.sourcesAnalyzed, ['project_charter.pdf', 'task_list.csv']);
+    assert.deepEqual(getDashboardReportData(null).sourcesAnalyzed, []);
+  });
+
+  it('formats team responsibilities cleanly without rendering null or undefined owners', () => {
+    const withPersonOnly = formatResponsibilityEntry({
+      role_or_person: 'Alice Chen',
+      role: null,
+      responsibility: 'ingestion pipeline and streaming architecture',
+    });
+    assert.equal(withPersonOnly.owner, 'Alice Chen');
+    assert.equal(withPersonOnly.displayText, 'Alice Chen: ingestion pipeline and streaming architecture');
+    assert.ok(!withPersonOnly.displayText.includes('null'));
+
+    const withRoleMatchingTask = formatResponsibilityEntry({
+      role_or_person: 'Bob Martinez',
+      role: 'Security Lead',
+      responsibility: 'Security Lead',
+    });
+    assert.equal(withRoleMatchingTask.displayText, 'Bob Martinez: Security Lead');
+
+    const withMissingOwner = formatResponsibilityEntry({
+      owner: null,
+      role: null,
+      responsibility: 'Verify staging cutover',
+    });
+    assert.equal(withMissingOwner.owner, 'Not specified');
+    assert.equal(withMissingOwner.displayText, 'Not specified: Verify staging cutover');
+    assert.ok(!withMissingOwner.displayText.includes('null'));
+  });
+
+  it('formats unknown or missing deliverable owners cleanly as Not specified', () => {
+    assert.equal(formatDeliverableOwner('Unknown'), 'Not specified');
+    assert.equal(formatDeliverableOwner('unknown'), 'Not specified');
+    assert.equal(formatDeliverableOwner(null), 'Not specified');
+    assert.equal(formatDeliverableOwner(''), 'Not specified');
+    assert.equal(formatDeliverableOwner('Alice Chen'), 'Alice Chen');
+
+    const multiAgentSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/MultiAgentPage.jsx'),
+      'utf8'
+    );
+    const overviewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/OverviewDashboard.jsx'),
+      'utf8'
+    );
+    const scopePageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/ScopeAgentPage.jsx'),
+      'utf8'
+    );
+    assert.ok(multiAgentSrc.includes('formatDeliverableOwner(d.owner)'));
+    assert.ok(overviewSrc.includes('formatDeliverableOwner(d.owner)'));
+    assert.ok(scopePageSrc.includes('formatDeliverableOwner(del.owner)'));
   });
 });

@@ -1,0 +1,7 @@
+Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
+ACT-001,Eliminate all static production IAM access keys,DEL-1,Elena Voronova,Critical,Completed,2026-08-22,None,Zero static keys confirmed
+ACT-002,Deploy OPA Gatekeeper 72h CISO waiver policy,DEL-3,Owen Mercer,High,Completed,2026-10-05,DEC-002,Auditable GitOps workflow
+ACT-003,Wrap 3 legacy batch pods in L4 Envoy mTLS proxy,DEL-2,Tariq Vance,Critical,Blocked,2026-11-23,BLK-001,Pending DEC-003 compliance sign-off
+ACT-004,Deploy 10m EDR posture cache in ZTNA gateway,DEL-1,Elena Voronova,High,In progress,2026-11-21,BLK-002,Eliminates 09:00 lockouts
+ACT-005,Tag 12 legacy archive storage buckets,DEL-5,Unassigned,Medium,Pending,2026-11-24,BLK-003,Needs cloud platform owner
+ACT-006,Execute live defensive ransomware containment drill,DEL-4,Derrick Brooks,High,Pending,2026-11-26,None,Target <15m MTTR

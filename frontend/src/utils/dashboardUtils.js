@@ -92,6 +92,7 @@ export function getDashboardReportData(report) {
       projectName: null,
       projectDescription: null,
       generatedAt: null,
+      sourcesAnalyzed: [],
       healthBreakdown: null,
       healthScore: null,
       healthClassification: null,
@@ -160,6 +161,9 @@ export function getDashboardReportData(report) {
       getMeaningfulString(scope.objectives?.[0]) ||
       null,
     generatedAt: getMeaningfulString(report.generated_at),
+    sourcesAnalyzed: Array.isArray(report.sources_analyzed)
+      ? report.sources_analyzed.map((s) => getMeaningfulString(s)).filter(Boolean)
+      : [],
     healthBreakdown,
     healthScore: getHealthScore(report, healthBreakdown),
     healthClassification: getHealthClassification(report, healthBreakdown),
@@ -205,4 +209,53 @@ export function getSeverityColor(severity) {
     low: 'bg-blue-500',
   };
   return colors[getMeaningfulString(severity)?.toLowerCase()] || 'bg-slate-400';
+}
+
+export function formatDeliverableOwner(owner) {
+  return getMeaningfulString(owner) || 'Not specified';
+}
+
+export function formatResponsibilityEntry(resp) {
+  if (typeof resp === 'string') {
+    const clean = getMeaningfulString(resp);
+    return {
+      owner: 'Not specified',
+      responsibility: clean || 'Not specified',
+      displayText: clean || 'Not specified',
+    };
+  }
+  if (!resp || typeof resp !== 'object') {
+    return {
+      owner: 'Not specified',
+      responsibility: 'Not specified',
+      displayText: 'Not specified',
+    };
+  }
+  const owner =
+    getMeaningfulString(resp.role_or_person) ||
+    getMeaningfulString(resp.member) ||
+    getMeaningfulString(resp.person) ||
+    getMeaningfulString(resp.owner) ||
+    getMeaningfulString(resp.role) ||
+    getMeaningfulString(resp.name) ||
+    'Not specified';
+  const roleLabel = getMeaningfulString(resp.role);
+  const task =
+    getMeaningfulString(resp.responsibility) ||
+    getMeaningfulString(resp.task) ||
+    roleLabel ||
+    'Not specified';
+  const displayText =
+    roleLabel &&
+    roleLabel.toLowerCase() !== owner.toLowerCase() &&
+    task.toLowerCase() !== roleLabel.toLowerCase()
+      ? `${owner} (${roleLabel}): ${task}`
+      : task.toLowerCase() === owner.toLowerCase()
+      ? owner
+      : `${owner}: ${task}`;
+  return {
+    owner,
+    responsibility: task,
+    displayText,
+  };
 }

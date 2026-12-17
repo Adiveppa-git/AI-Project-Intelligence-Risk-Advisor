@@ -20,6 +20,7 @@ export default function App() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantInitialized, setAssistantInitialized] = useState(false);
   const [sharedText, setSharedText] = useState('');
+  const [sharedFilename, setSharedFilename] = useState(null);
   const [latestReport, setLatestReport] = useState(null);
   const [knowledgeVersion, setKnowledgeVersion] = useState(0);
   const [sessionKnowledgeDirty, setSessionKnowledgeDirty] = useState(false);
@@ -110,9 +111,13 @@ export default function App() {
     }
   }, [activeTab, fetchLatestReport]);
 
-  const handleNavigate = (tab, textToPass = null) => {
+  const handleNavigate = (tab, textToPass = null, filenameToPass = null) => {
     if (textToPass) {
       setSharedText(textToPass);
+      setSharedFilename(filenameToPass);
+    } else if (tab === 'orchestrator' || tab === 'health_intelligence') {
+      setSharedText('');
+      setSharedFilename(null);
     }
     setMobileSidebarOpen(false);
     setActiveTab(tab);
@@ -121,12 +126,14 @@ export default function App() {
 
   const handleRunSampleAnalysis = (sample) => {
     setSharedText(sample.text);
+    setSharedFilename(sample.filename || null);
     setActiveTab('orchestrator');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAnalyzeText = (text) => {
+  const handleAnalyzeText = (text, filename = null) => {
     setSharedText(text);
+    setSharedFilename(filename);
     setActiveTab('orchestrator');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -153,7 +160,8 @@ export default function App() {
       case 'orchestrator':
         return (
           <MultiAgentPage 
-            preloadedText={sharedText} 
+            preloadedText={sharedText}
+            preloadedFilename={sharedFilename}
             onNavigate={handleNavigate}
             onAnalysisComplete={handleAnalysisComplete}
             knowledgeVersion={knowledgeVersion}
@@ -166,6 +174,7 @@ export default function App() {
         return (
           <MultiAgentPage
             preloadedText={sharedText}
+            preloadedFilename={sharedFilename}
             onNavigate={handleNavigate}
             onAnalysisComplete={handleAnalysisComplete}
             focusView="health"

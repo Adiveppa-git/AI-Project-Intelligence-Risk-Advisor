@@ -1,0 +1,6 @@
+Clinic_Unit,Synthetic_Encounter_Cohort,Avg_Checkin_Wait_Min,Lab_HL7_Parse_Pass_Pct,EMPI_Duplicate_Flagged,Audit_Log_Coverage_Pct,Cohort_Type
+Outpatient_Clinic_North,SYN-COHORT-A,4.2,100.0,14,100.0,Synthetic_Fictional
+Outpatient_Clinic_East,SYN-COHORT-B,5.1,99.4,22,100.0,Synthetic_Fictional
+Central_Pathology_Lab,SYN-COHORT-LAB,3.8,70.5,3,100.0,Synthetic_Fictional
+Cardiology_Intake_Mock,SYN-COHORT-CARD,6.0,88.0,9,98.5,Synthetic_Fictional
+Radiology_PACS_Staging,SYN-COHORT-RAD,5.5,95.0,5,91.0,Synthetic_Fictional

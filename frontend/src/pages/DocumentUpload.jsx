@@ -17,7 +17,13 @@ import Badge from '../components/Badge';
 import { api } from '../services/api';
 import { SAMPLE_DATASETS } from '../services/sampleData';
 import { checkAnalysisOutdated } from '../utils/dashboardUtils';
-import { formatUploadDate, formatFileSize, computeDocumentStats } from '../utils/documentUtils';
+import {
+  formatUploadDate,
+  formatFileSize,
+  computeDocumentStats,
+  extractSelectedFiles,
+  runSequentialFileOperations,
+} from '../utils/documentUtils';
 
 export default function DocumentUpload({
   onNavigate,
@@ -27,11 +33,12 @@ export default function DocumentUpload({
   ragStatus = null,
   sessionKnowledgeDirty = false,
 }) {
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [indexing, setIndexing] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
   const [indexResult, setIndexResult] = useState(null);
+  const [batchResult, setBatchResult] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState(null);
@@ -95,41 +102,59 @@ export default function DocumentUpload({
     setIsDragging(false);
   };
 
+  const applySelectedFiles = (selectedFiles, preset = null) => {
+    setFiles(selectedFiles);
+    setUploadResult(null);
+    setIndexResult(null);
+    setBatchResult(null);
+    setError(null);
+    setSelectedPreset(preset);
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    const dropped = e.dataTransfer?.files?.[0];
-    if (dropped) {
-      setFile(dropped);
-      setUploadResult(null);
-      setIndexResult(null);
-      setError(null);
-      setSelectedPreset(null);
+    const dropped = extractSelectedFiles(e.dataTransfer?.files);
+    if (dropped.length > 0) {
+      applySelectedFiles(dropped);
     }
   };
 
   const handleFileChange = (e) => {
-    const selected = e.target.files[0];
-    if (selected) {
-      setFile(selected);
-      setUploadResult(null);
-      setIndexResult(null);
-      setError(null);
-      setSelectedPreset(null);
+    const selected = extractSelectedFiles(e.target?.files);
+    if (e.target) {
+      e.target.value = '';
+    }
+    if (selected.length > 0) {
+      applySelectedFiles(selected);
     }
   };
 
   const handleUpload = async () => {
-    if (!file) return;
+    if (files.length === 0) return;
     try {
       setUploading(true);
       setError(null);
       setUploadResult(null);
       setIndexResult(null);
+      setBatchResult(null);
 
-      const res = await api.uploadDocument(file);
-      setUploadResult(res);
+      if (files.length === 1) {
+        const res = await api.uploadDocument(files[0]);
+        setUploadResult(res);
+      } else {
+        const batch = await runSequentialFileOperations(files, (item) => api.uploadDocument(item));
+        if (batch.lastSuccess) {
+          setUploadResult(batch.lastSuccess);
+        }
+        setBatchResult({ mode: 'upload', ...batch });
+        if (batch.failures.length > 0) {
+          setError(
+            batch.failures.map((f) => `${f.filename}: ${f.error}`).join(' | ')
+          );
+        }
+      }
     } catch (err) {
       setError(err.message || 'Failed to upload document');
     } finally {
@@ -138,17 +163,36 @@ export default function DocumentUpload({
   };
 
   const handleIndexRAG = async () => {
-    if (!file) return;
+    if (files.length === 0) return;
     try {
       setIndexing(true);
       setError(null);
-      const res = await api.indexDocument(file);
-      setIndexResult(res);
-      if (typeof onIndexSuccess === 'function') {
-        onIndexSuccess();
+      setBatchResult(null);
+      setIndexResult(null);
+
+      if (files.length === 1) {
+        const res = await api.indexDocument(files[0]);
+        setIndexResult(res);
+        if (typeof onIndexSuccess === 'function') {
+          onIndexSuccess();
+        }
+        // Reload the uploaded documents list to include the newly indexed document
+        await fetchUploadedDocuments();
+      } else {
+        const batch = await runSequentialFileOperations(files, (item) => api.indexDocument(item));
+        setBatchResult({ mode: 'index', ...batch });
+        if (batch.successes.length > 0) {
+          if (typeof onIndexSuccess === 'function') {
+            onIndexSuccess();
+          }
+          await fetchUploadedDocuments();
+        }
+        if (batch.failures.length > 0) {
+          setError(
+            batch.failures.map((f) => `${f.filename}: ${f.error}`).join(' | ')
+          );
+        }
       }
-      // Reload the uploaded documents list to include the newly indexed document
-      await fetchUploadedDocuments();
     } catch (err) {
       setError(err.message || 'Failed to index document in vector store');
     } finally {
@@ -157,14 +201,10 @@ export default function DocumentUpload({
   };
 
   const handleSelectPreset = (preset) => {
-    setSelectedPreset(preset);
     // Create a virtual text file from preset content
     const blob = new Blob([preset.text], { type: 'text/plain' });
     const virtualFile = new File([blob], preset.filename, { type: 'text/plain' });
-    setFile(virtualFile);
-    setUploadResult(null);
-    setIndexResult(null);
-    setError(null);
+    applySelectedFiles([virtualFile], preset);
   };
 
   const handleDeleteDoc = async (doc) => {
@@ -225,6 +265,8 @@ export default function DocumentUpload({
     }
   };
 
+  const file = files[0] || null;
+  const totalSelectedBytes = files.reduce((acc, item) => acc + (item.size || 0), 0);
   const activeText = uploadResult?.extracted_text ?? uploadResult?.text ?? selectedPreset?.text;
   const docFilename = indexResult?.document?.filename || indexResult?.filename || file?.name || 'document';
   const displayedDocs = showAllDocs ? uploadedDocs : uploadedDocs.slice(0, 3);
@@ -303,14 +345,36 @@ export default function DocumentUpload({
               <FolderOpen className="w-4 h-4" />
             </div>
             <h3 className="font-semibold text-slate-800 text-xs sm:text-sm">
-              {file ? file.name : 'Choose a file or select a preset above'}
+              {files.length > 1
+                ? `${files.length} files selected`
+                : file
+                ? file.name
+                : 'Choose files or select a preset above'}
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5 max-w-sm">
               Supported file formats: <code className="text-blue-600 font-semibold">.pdf, .docx, .csv, .txt</code>
             </p>
-            {file && (
+            {files.length === 1 && file && (
               <div className="mt-1.5 text-[11px] text-slate-600 font-mono bg-slate-100 px-2.5 py-0.5 rounded-full shrink-0">
                 {(file.size / 1024).toFixed(1)} KB • {file.type || 'text/plain'}
+              </div>
+            )}
+            {files.length > 1 && (
+              <div className="mt-2 flex flex-col items-center gap-1.5 w-full max-w-lg">
+                <div className="text-[11px] text-slate-600 font-mono bg-slate-100 px-2.5 py-0.5 rounded-full">
+                  {files.length} files • {(totalSelectedBytes / 1024).toFixed(1)} KB total
+                </div>
+                <div className="flex flex-wrap justify-center gap-1.5 max-h-20 overflow-y-auto px-1">
+                  {files.map((item, idx) => (
+                    <span
+                      key={`${item.name}-${idx}`}
+                      className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md font-mono truncate max-w-[200px]"
+                      title={item.name}
+                    >
+                      {item.name}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -319,6 +383,7 @@ export default function DocumentUpload({
                 Browse Files
                 <input
                   type="file"
+                  multiple
                   accept=".pdf,.docx,.csv,.txt"
                   onChange={handleFileChange}
                   className="hidden"
@@ -327,13 +392,13 @@ export default function DocumentUpload({
 
               <button
                 onClick={handleUpload}
-                disabled={!file || uploading}
+                disabled={files.length === 0 || uploading}
                 className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 {uploading ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Parsing Document...
+                    {files.length > 1 ? `Parsing ${files.length} Documents...` : 'Parsing Document...'}
                   </>
                 ) : (
                   <>
@@ -345,13 +410,13 @@ export default function DocumentUpload({
 
               <button
                 onClick={handleIndexRAG}
-                disabled={!file || indexing}
+                disabled={files.length === 0 || indexing}
                 className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 {indexing ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Indexing into ChromaDB...
+                    {files.length > 1 ? `Indexing ${files.length} Documents...` : 'Indexing into ChromaDB...'}
                   </>
                 ) : (
                   <>
@@ -370,6 +435,58 @@ export default function DocumentUpload({
               <div>
                 <p className="font-semibold">Operation Failed</p>
                 <p className="mt-0.5">{error}</p>
+              </div>
+            </div>
+          )}
+
+          {batchResult && batchResult.results.length > 1 && (
+            <div
+              data-testid="batch-operation-result"
+              className={`p-3.5 rounded-xl text-xs space-y-2 shrink-0 border ${
+                batchResult.failures.length === batchResult.results.length
+                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  : batchResult.failures.length > 0
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      {batchResult.mode === 'index'
+                        ? `Batch RAG Indexing Complete (${batchResult.successes.length}/${batchResult.results.length} succeeded)`
+                        : `Batch Metadata Extraction Complete (${batchResult.successes.length}/${batchResult.results.length} succeeded)`}
+                    </p>
+                  </div>
+                </div>
+                {batchResult.mode === 'index' && batchResult.successes.length > 0 && (
+                  <button
+                    onClick={() => onNavigate('rag')}
+                    className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold whitespace-nowrap cursor-pointer"
+                  >
+                    Open RAG Search
+                  </button>
+                )}
+              </div>
+              <div className="space-y-1 pl-6">
+                {batchResult.results.map((item, idx) => (
+                  <div key={`${item.filename}-${idx}`} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-mono truncate">{item.filename}</span>
+                    <span className="shrink-0 font-medium">
+                      {!item.ok
+                        ? `Failed (${item.error})`
+                        : batchResult.mode === 'index'
+                        ? item.data?.ingestion_status === 'duplicate_unchanged'
+                          ? 'Duplicate (Unchanged)'
+                          : item.data?.ingestion_status === 'updated'
+                          ? `Updated v${item.data?.document?.version ?? 2} (${item.data?.chunks_created ?? 0} chunks)`
+                          : `Indexed (${item.data?.chunks_created ?? 0} chunks)`
+                        : `Extracted (${item.data?.text?.length ?? 0} chars)`}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -464,7 +581,12 @@ export default function DocumentUpload({
                     {copied ? 'Copied' : 'Copy Text'}
                   </button>
                   <button
-                    onClick={() => onAnalyzeText(activeText)}
+                    onClick={() =>
+                      onAnalyzeText(
+                        activeText,
+                        uploadResult?.filename || selectedPreset?.filename || file?.name || null
+                      )
+                    }
                     className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1 font-medium px-3 py-1 rounded transition cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />

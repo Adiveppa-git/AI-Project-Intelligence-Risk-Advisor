@@ -13,6 +13,8 @@ from app.agents.agent_utils import (
     DocumentChunkContext,
     EXCLUDED_PERSON_TOKENS,
     clean_text,
+    consolidate_deliverables,
+    consolidate_milestones,
     detect_filename_from_text,
     extract_dates,
     extract_evidence_snippet,
@@ -30,10 +32,12 @@ from app.models.agent_models import (
 from app.services.rag_pipeline import RAGPipelineService
 
 STOP_HEADER_REGEX = (
-    r"(?:[\r\n]+\s*|\.\s+)(?:\d+[\.\)]\s+)?(?:Objectives?|Goals?|Scope(?:\s+Boundaries)?|In-Scope|Out-of-Scope|"
+    r"(?:[\r\n]+\s*(?:#{1,4}\s+)?|\.\s+)(?:\d+[\.\)]\s+)?(?:Objectives?|Goals?|Scope(?:\s+Boundaries)?|In-Scope|Out-of-Scope|"
     r"Expected\s+Deliverables?|Key\s+Deliverables?|Deliverables?(?:\s+to\s+be\s+produced)?|"
     r"Milestones?(?:\s*\d+)?|M\d+|Timeline|Important\s+Deadlines?|Deadlines?|"
-    r"Team\s*Responsibilities?|Responsibilities?|Team|Risks?|Blockers?|"
+    r"Team\s*Responsibilities?|Responsibilities?|Team|Risks?|Current\s+Blockers?|Blockers?|"
+    r"Pending\s+Decisions?|Unresolved\s+Issues?|Delayed\s+Activities?|Action\s+Items?|"
+    r"Meeting\s+Notes?|Attendees?|"
     r"Pending\s+Deliverables?|Pending\s+Deliverable|Pending|"
     r"Budget|Financial|Governance|Approvals?)(?:\s*[:=-]|\s+(?:are|include|covers|to\s+be\s+produced\s+are)\b|(?=\s*[\r\n]))"
 )
@@ -849,7 +853,8 @@ class ScopeAgent:
         noise_prefixes = (
             "task id:", "task name:", "owner:", "priority:", "status:", "deadline:",
             "dependencies:", "notes:", "reporting period:", "prepared by:", "#",
-            "action item", "decision ", "issue:", "blocker", "schedule delay:",
+            "action item", "decision ", "issue:", "blocker", "activity:",
+            "attendees:", "unresolved", "delayed activity", "schedule delay:",
             "technical bottleneck:", "dependency gap:", "budget overrun:", "resource constraint:",
         )
         seen_names: set[str] = set()
@@ -858,6 +863,8 @@ class ScopeAgent:
                 continue
             cand_clean = re.sub(r"^[-*•–—\s]*", "", cand).strip()
             if not cand_clean or cand_clean.lower().startswith(noise_prefixes):
+                continue
+            if re.match(r"^(?:Blocker|Decision|Issue|Action\s*Item|Activity)(?:\s*\d+)?\b\s*[:=-]", cand_clean, re.IGNORECASE):
                 continue
             if re.match(r"^(?:Milestone\s*\d*|M\d+)\b", cand_clean, re.IGNORECASE):
                 continue
@@ -950,7 +957,7 @@ class ScopeAgent:
                 deliverables.append(item)
                 counter += 1
 
-        return deliverables
+        return consolidate_deliverables(deliverables)
 
     def _extract_pending_deliverables(
         self,
@@ -1042,6 +1049,17 @@ class ScopeAgent:
 
                 # Skip risk-forecast narrative lines (e.g. 'Milestone 2 is delayed by 3 weeks due to...')
                 if re.search(r"\b(?:is\s+delayed\s+by|at\s+risk\s+of\s+slipping|delayed\s+by\s+\d+)\b", raw_m, re.IGNORECASE) and "|" not in raw_m:
+                    continue
+
+                # Never classify blockers, decisions, issues, or action items mentioning a milestone as a milestone definition
+                line_start = text.rfind("\n", 0, start) + 1
+                line_end = text.find("\n", start)
+                enclosing_line = text[line_start: line_end if line_end != -1 else len(text)].strip()
+                if re.match(
+                    r"^[-*•–—\s]*(?:Blocker|Decision|Issue|Action\s*Item|Activity|Risk)(?:\s*\d+)?\s*[:=-]",
+                    enclosing_line,
+                    re.IGNORECASE,
+                ):
                     continue
 
                 pipe_info = self._parse_pipe_row_fields(raw_m)
@@ -1171,7 +1189,7 @@ class ScopeAgent:
                 )
                 counter += 1
 
-        return milestones
+        return consolidate_milestones(milestones)
 
     def _extract_deadlines(
         self,
@@ -1406,7 +1424,7 @@ class ScopeAgent:
                             assigned_owners.append(cand_person)
 
             for m in re.finditer(
-                r"\b([A-Z][a-z]+\s+[A-Z][a-z]+)(?:\s+[-–—]\s+|\s*[–—]\s*)([A-Z][A-Za-z0-9\s/&]+)",
+                r"\b([A-Z][a-z]+[ \t]+[A-Z][a-z]+)(?:[ \t]+[-–—][ \t]+|[ \t]*[–—][ \t]*)([A-Z][A-Za-z0-9 \t/&]+)",
                 text,
             ):
                 cand_person = m.group(1).strip()
@@ -1433,6 +1451,126 @@ class ScopeAgent:
                         )
                         if cand_person not in assigned_owners:
                             assigned_owners.append(cand_person)
+
+        # 4. Sprint / meeting-note fallback when no explicit Team Responsibilities block was present
+        if not responsibilities:
+            person_entries: dict[str, dict[str, Any]] = {}
+
+            def _add_meeting_note_entry(person_name: str, summary_text: str, raw_line: str) -> None:
+                p_clean = re.sub(r"\s+", " ", (person_name or "").strip())
+                if not p_clean or p_clean.lower() in EXCLUDED_PERSON_TOKENS or len(p_clean.split()) > 3:
+                    return
+                key = p_clean.lower()
+                if key not in person_entries:
+                    person_entries[key] = {"person": p_clean, "items": [], "lines": []}
+                if summary_text not in person_entries[key]["items"]:
+                    person_entries[key]["items"].append(summary_text)
+                if raw_line and raw_line not in person_entries[key]["lines"]:
+                    person_entries[key]["lines"].append(raw_line)
+
+            for sec_name, sec_items in sections.items():
+                sec_low = sec_name.lower()
+                for line in sec_items:
+                    raw_line = clean_text(line)
+                    if not raw_line:
+                        continue
+
+                    if "blocker" in sec_low or re.match(r"^Blocker(?:\s*\d+)?\s*[:=-]", raw_line, re.IGNORECASE):
+                        m_own = re.search(
+                            r"(?:Owner|Assigned\s*(?:to)?|Responsible|Lead)\s*[:=-]\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)",
+                            raw_line,
+                        )
+                        if m_own:
+                            p_name = m_own.group(1).strip()
+                            label_m = re.match(r"^(Blocker(?:\s*\d+)?)\s*[:=-]\s*(.+)$", raw_line, re.IGNORECASE)
+                            if label_m:
+                                lbl = label_m.group(1).strip()
+                                desc = re.sub(r"\s*\([^)]*\)\s*\.?$", "", label_m.group(2)).strip().rstrip(".,;")
+                                summary = f"{lbl} Owner: {desc}"
+                            else:
+                                summary = f"Blocker Owner: {raw_line.rstrip('.,;')}"
+                            _add_meeting_note_entry(p_name, summary, raw_line)
+
+                    elif "decision" in sec_low or re.match(r"^Decision(?:\s*\d+)?\s*[:=-]", raw_line, re.IGNORECASE):
+                        m_dm = re.search(
+                            r"(?:Decision\s*Maker|Owner|Lead)\s*[:=-]\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)",
+                            raw_line,
+                        )
+                        if m_dm:
+                            p_name = m_dm.group(1).strip()
+                            dl_m = re.search(r"Deadline\s*[:=-]\s*([^\),\n]+)", raw_line, re.IGNORECASE)
+                            desc = re.sub(r"^(?:Decision(?:\s*\d+)?\s*[:=-]\s*)?(?:Pending\s+decision\s+(?:on|regarding)\s+)?", "", raw_line, flags=re.IGNORECASE)
+                            desc = re.sub(r"\s*\([^)]*\)\s*\.?$", "", desc).strip().rstrip(".,;")
+                            dl_suffix = f" (Deadline: {dl_m.group(1).strip()})" if dl_m else ""
+                            _add_meeting_note_entry(p_name, f"Decision Maker: {desc}{dl_suffix}", raw_line)
+
+                    elif "action" in sec_low or re.match(r"^Action\s*Item(?:\s*\d+)?\s*[:=-]", raw_line, re.IGNORECASE):
+                        m_act_verb = re.match(
+                            r"^(?:Action\s*Item(?:\s*\d+)?\s*[:=-]\s*)?([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)\s+to\s+(.+)$",
+                            raw_line,
+                        )
+                        if m_act_verb:
+                            p_name = m_act_verb.group(1).strip()
+                            task_desc = re.sub(r"\s*\(Priority\s*[:=-][^)]*\)\s*\.?$", "", m_act_verb.group(2), flags=re.IGNORECASE).strip().rstrip(".,;")
+                            if task_desc:
+                                task_desc = task_desc[0].upper() + task_desc[1:]
+                            lbl_m = re.match(r"^(Action\s*Item(?:\s*\d+)?)\s*[:=-]", raw_line, re.IGNORECASE)
+                            prefix = f"{lbl_m.group(1).strip()}: " if lbl_m else "Action: "
+                            _add_meeting_note_entry(p_name, f"{prefix}{task_desc}", raw_line)
+                        else:
+                            m_act_own = re.search(
+                                r"(?:Owner|Assigned\s*(?:to)?|Assignee)\s*[:=-]\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)",
+                                raw_line,
+                            )
+                            if m_act_own:
+                                p_name = m_act_own.group(1).strip()
+                                clean_desc = re.sub(r"\s*\([^)]*\)\s*\.?$", "", raw_line).strip().rstrip(".,;")
+                                _add_meeting_note_entry(p_name, clean_desc, raw_line)
+
+            # Include named Attendees who had no specific action/blocker/decision entry without fabricating tasks
+            for sec_name, sec_items in sections.items():
+                if "attendee" in sec_name.lower():
+                    for line in sec_items:
+                        raw_att = clean_text(line)
+                        for part in re.split(r"[,;]+", raw_att):
+                            cand = part.strip().rstrip(".,;")
+                            if (
+                                re.match(r"^[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2}$", cand)
+                                and cand.lower() not in EXCLUDED_PERSON_TOKENS
+                                and cand.lower() not in person_entries
+                            ):
+                                _add_meeting_note_entry(
+                                    cand,
+                                    "Meeting attendee (no explicit action or blocker owner assigned)",
+                                    f"Attendees: {raw_att}",
+                                )
+
+            for entry in person_entries.values():
+                p_name = entry["person"]
+                combined_resp = "; ".join(entry["items"])
+                ev_list: list[SourceEvidence] = []
+                for src_line in entry["lines"][:3]:
+                    src_f, d_id, c_id, conf = self._match_chunk_context(
+                        src_line, p_name, "", filename, document_id, chunk_contexts
+                    )
+                    ev_list.append(
+                        extract_evidence_snippet(
+                            src_line, filename=src_f, document_id=d_id, chunk_id=c_id, confidence=conf
+                        )
+                    )
+                responsibilities.append(
+                    TeamResponsibility(
+                        role_or_person=p_name,
+                        responsibility=combined_resp,
+                        role=None,
+                        member=p_name,
+                        person=p_name,
+                        deliverable=None,
+                        evidence=ev_list,
+                    )
+                )
+                if p_name not in assigned_owners:
+                    assigned_owners.append(p_name)
 
         return responsibilities, assigned_owners
 

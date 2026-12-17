@@ -317,7 +317,7 @@ function MilestoneProgressChart({ milestones }) {
     <StatusDistributionChart
       data={data}
       title="Milestone progress"
-      noItemsMessage="No milestones were reported."
+      noItemsMessage="Not specified in the analyzed source document(s)."
     />
   );
 }

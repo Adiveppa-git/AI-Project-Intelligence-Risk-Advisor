@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -21,6 +21,8 @@ import StatCard from '../components/StatCard';
 import { getClassificationStyle } from '../utils/healthBreakdownUtils';
 import {
   checkAnalysisOutdated,
+  formatDeliverableOwner,
+  formatResponsibilityEntry,
   getDashboardReportData,
   sortRisksBySeverity,
 } from '../utils/dashboardUtils';
@@ -62,6 +64,12 @@ export default function OverviewDashboard({
   onRefresh,
   isRefreshing = false,
 }) {
+  const [showAllObjectives, setShowAllObjectives] = useState(false);
+  const [showAllInScope, setShowAllInScope] = useState(false);
+  const [showAllOutOfScope, setShowAllOutOfScope] = useState(false);
+  const [showAllDeliverables, setShowAllDeliverables] = useState(false);
+  const [showAllResponsibilities, setShowAllResponsibilities] = useState(false);
+
   const reportData = getDashboardReportData(latestReport);
   const outdatedInfo = checkAnalysisOutdated(latestReport, ragStatus, sessionKnowledgeDirty);
   const healthStyle = getClassificationStyle(reportData.healthClassification);
@@ -143,6 +151,19 @@ export default function OverviewDashboard({
               <Badge variant="primary" size="sm">
                 Knowledge Base: {documentCount !== null ? `${documentCount} Docs` : '—'} · {documentChunks !== null ? `${documentChunks} Chunks` : '—'}
               </Badge>
+              {reportData.hasReport && (
+                <Badge
+                  variant={
+                    documentCount !== null && reportData.sourcesAnalyzed.length < documentCount
+                      ? 'Pending'
+                      : 'info'
+                  }
+                  size="sm"
+                  title={reportData.sourcesAnalyzed.join(', ') || 'No sources listed'}
+                >
+                  Analyzed Sources: {reportData.sourcesAnalyzed.length}
+                </Badge>
+              )}
               <Badge variant={reportData.hasReport ? 'info' : 'secondary'} size="sm">
                 {formattedAnalysisDate
                   ? `Latest Analysis: ${formattedAnalysisDate}`
@@ -532,28 +553,56 @@ export default function OverviewDashboard({
             {reportData.scopeSummary ? (
               <>
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Objectives ({reportData.scopeSummary.objectives.length})
-                  </h3>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Objectives ({reportData.scopeSummary.objectives.length})
+                    </h3>
+                    {reportData.scopeSummary.objectives.length > 4 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllObjectives((v) => !v)}
+                        className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                      >
+                        {showAllObjectives
+                          ? 'Show fewer'
+                          : `Showing 4 of ${reportData.scopeSummary.objectives.length} · View all`}
+                      </button>
+                    )}
+                  </div>
                   {reportData.scopeSummary.objectives.length > 0 ? (
                     <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                      {reportData.scopeSummary.objectives.slice(0, 4).map((obj, idx) => (
+                      {(showAllObjectives
+                        ? reportData.scopeSummary.objectives
+                        : reportData.scopeSummary.objectives.slice(0, 4)
+                      ).map((obj, idx) => (
                         <li key={idx}>{obj}</li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-slate-400">No objectives extracted.</p>
+                    <p className="text-xs text-slate-400">Not specified in the analyzed source document(s).</p>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
-                    <div className="font-bold text-emerald-900 mb-1">
-                      In-Scope ({reportData.scopeSummary.inScope.length})
+                    <div className="flex items-center justify-between gap-2 font-bold text-emerald-900 mb-1">
+                      <span>In-Scope ({reportData.scopeSummary.inScope.length})</span>
+                      {reportData.scopeSummary.inScope.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllInScope((v) => !v)}
+                          className="text-[10px] font-semibold text-emerald-800 hover:underline cursor-pointer"
+                        >
+                          {showAllInScope ? 'Show fewer' : `View all ${reportData.scopeSummary.inScope.length}`}
+                        </button>
+                      )}
                     </div>
                     {reportData.scopeSummary.inScope.length > 0 ? (
                       <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
-                        {reportData.scopeSummary.inScope.slice(0, 3).map((item, idx) => (
+                        {(showAllInScope
+                          ? reportData.scopeSummary.inScope
+                          : reportData.scopeSummary.inScope.slice(0, 3)
+                        ).map((item, idx) => (
                           <li key={idx}>{item}</li>
                         ))}
                       </ul>
@@ -562,12 +611,24 @@ export default function OverviewDashboard({
                     )}
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="font-bold text-slate-800 mb-1">
-                      Out-of-Scope ({reportData.scopeSummary.outOfScope.length})
+                    <div className="flex items-center justify-between gap-2 font-bold text-slate-800 mb-1">
+                      <span>Out-of-Scope ({reportData.scopeSummary.outOfScope.length})</span>
+                      {reportData.scopeSummary.outOfScope.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllOutOfScope((v) => !v)}
+                          className="text-[10px] font-semibold text-indigo-700 hover:underline cursor-pointer"
+                        >
+                          {showAllOutOfScope ? 'Show fewer' : `View all ${reportData.scopeSummary.outOfScope.length}`}
+                        </button>
+                      )}
                     </div>
                     {reportData.scopeSummary.outOfScope.length > 0 ? (
                       <ul className="list-disc pl-4 space-y-0.5 text-slate-600">
-                        {reportData.scopeSummary.outOfScope.slice(0, 3).map((item, idx) => (
+                        {(showAllOutOfScope
+                          ? reportData.scopeSummary.outOfScope
+                          : reportData.scopeSummary.outOfScope.slice(0, 3)
+                        ).map((item, idx) => (
                           <li key={idx}>{item}</li>
                         ))}
                       </ul>
@@ -578,18 +639,34 @@ export default function OverviewDashboard({
                 </div>
 
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Deliverables ({reportData.scopeSummary.deliverables.length})
-                  </h3>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Deliverables ({reportData.scopeSummary.deliverables.length})
+                    </h3>
+                    {reportData.scopeSummary.deliverables.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllDeliverables((v) => !v)}
+                        className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                      >
+                        {showAllDeliverables
+                          ? 'Show fewer'
+                          : `Showing 5 of ${reportData.scopeSummary.deliverables.length} · View all`}
+                      </button>
+                    )}
+                  </div>
                   {reportData.scopeSummary.deliverables.length > 0 ? (
                     <ul className="space-y-1.5 text-xs">
-                      {reportData.scopeSummary.deliverables.slice(0, 5).map((d, idx) => (
+                      {(showAllDeliverables
+                        ? reportData.scopeSummary.deliverables
+                        : reportData.scopeSummary.deliverables.slice(0, 5)
+                      ).map((d, idx) => (
                         <li key={d.deliverable_id || idx} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-1.5">
                           <span className="font-medium text-slate-800">
                             {d.deliverable_id ? `${d.deliverable_id}: ` : ''}{d.name}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {d.owner || 'Unassigned'} · {d.deadline || d.target_date || 'Not specified'}
+                            {formatDeliverableOwner(d.owner)} · {d.deadline || d.target_date || 'Not specified'}
                           </span>
                         </li>
                       ))}
@@ -601,12 +678,28 @@ export default function OverviewDashboard({
 
                 {reportData.scopeSummary.teamResponsibilities.length > 0 && (
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                      Assigned Responsibilities ({reportData.scopeSummary.teamResponsibilities.length})
-                    </h3>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Assigned Responsibilities ({reportData.scopeSummary.teamResponsibilities.length})
+                      </h3>
+                      {reportData.scopeSummary.teamResponsibilities.length > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllResponsibilities((v) => !v)}
+                          className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                        >
+                          {showAllResponsibilities
+                            ? 'Show fewer'
+                            : `Showing 4 of ${reportData.scopeSummary.teamResponsibilities.length} · View all`}
+                        </button>
+                      )}
+                    </div>
                     <ul className="space-y-1 text-xs text-slate-600">
-                      {reportData.scopeSummary.teamResponsibilities.slice(0, 4).map((resp, idx) => (
-                        <li key={idx}>• {typeof resp === 'string' ? resp : `${resp.owner || resp.role}: ${resp.responsibility || resp.task}`}</li>
+                      {(showAllResponsibilities
+                        ? reportData.scopeSummary.teamResponsibilities
+                        : reportData.scopeSummary.teamResponsibilities.slice(0, 4)
+                      ).map((resp, idx) => (
+                        <li key={idx}>• {formatResponsibilityEntry(resp).displayText}</li>
                       ))}
                     </ul>
                   </div>
@@ -636,29 +729,39 @@ export default function OverviewDashboard({
           <div className="p-5">
             {reportData.milestones?.length > 0 ? (
               <div className="space-y-2">
-                {reportData.milestones.map((m, idx) => (
-                  <div
-                    key={m.milestone_id || idx}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-semibold text-slate-800">
-                        {m.milestone_id ? `${m.milestone_id}: ` : ''}{m.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Target: <span className="font-mono">{m.target_date || 'Not specified'}</span> · Owner: {m.owner || 'Unassigned'}
-                      </p>
+                {reportData.milestones.map((m, idx) => {
+                  const sourceNames = Array.isArray(m.evidence)
+                    ? [...new Set(m.evidence.map((e) => e?.filename).filter(Boolean))]
+                    : [];
+                  return (
+                    <div
+                      key={m.milestone_id || idx}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-800">
+                          {m.milestone_id ? `${m.milestone_id}: ` : ''}{m.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Target: <span className="font-mono">{m.target_date || 'Not specified'}</span> · Owner: {m.owner && m.owner !== 'Unknown' ? m.owner : 'Not specified'}
+                        </p>
+                        {sourceNames.length > 0 && (
+                          <p className="text-[10px] text-slate-400 font-mono mt-0.5 truncate" title={sourceNames.join(', ')}>
+                            Sources: {sourceNames.join(', ')}
+                          </p>
+                        )}
+                      </div>
+                      <Badge variant={m.status || 'Pending'} size="xs">
+                        {m.status || 'Not specified'}
+                      </Badge>
                     </div>
-                    <Badge variant={m.status || 'Pending'} size="xs">
-                      {m.status || 'Not specified'}
-                    </Badge>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <EmptyState>
                 {reportData.milestones
-                  ? 'No milestones were reported in the latest analysis.'
+                  ? 'Not specified in the analyzed source document(s).'
                   : 'Run an analysis to view milestones, target dates, and statuses.'}
               </EmptyState>
             )}

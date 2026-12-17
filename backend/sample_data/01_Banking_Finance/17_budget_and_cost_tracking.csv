@@ -1,0 +1,5 @@
+Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
+CC-401,Core Ledger & API Microservices,520000,510000,535000,-15000,Daniel Okafor,Minor replay profiling overtime
+CC-402,Database Migration & Mainframe Shadow,380000,432000,515000,-135000,Hannah Lindqvist,Extended DB2 dual-run MIPS due to BLK-002
+CC-403,HSM Security & PCI Compliance,270000,212000,295000,-25000,Kevin Wu,Additional vendor consulting on v4.8
+CC-404,Portal UI & QA Automation,280000,240000,270000,10000,Sofia Morales,Tracking slightly under budget

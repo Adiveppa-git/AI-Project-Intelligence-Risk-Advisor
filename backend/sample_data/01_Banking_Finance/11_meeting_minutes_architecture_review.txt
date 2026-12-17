@@ -1,0 +1,18 @@
+# Meeting Minutes: Architecture & Security Review Board — HSM & Rounding Resolution
+- Project Title: Enterprise Digital Banking Modernization Platform
+- Date: 2026-10-22
+- Note Taker: Rajesh Nair (Principal Technical Architect)
+- Attendees: Rajesh Nair, Kevin Wu, Hannah Lindqvist, Daniel Okafor, Arthur Pendelton
+
+## Agenda & Technical Discussions
+- Reviewed HSM v4.8 firmware delay impact on mTLS key rotation timeline (BLK-001).
+- Evaluated dual-run shadow infrastructure costs projecting +$185,000 overrun if MS-2 slips past November.
+- Debated bypassing automated EBCDIC dormant account parity versus writing a deterministic sanitizer script.
+
+## Decisions Agreed & Conflicting Views
+- Security rejected any production waiver on HSM FIPS signing; temporary staging testing continues with sandbox certificates only.
+- Architecture mandated deterministic EBCDIC sanitization rather than silent record truncation.
+
+## Action Items Assigned
+- Hannah Lindqvist to isolate all 1,840 failing EBCDIC patterns by 2026-11-01.
+- Arthur Pendelton to prepare contingency draw request DEC-003 for CFO review.

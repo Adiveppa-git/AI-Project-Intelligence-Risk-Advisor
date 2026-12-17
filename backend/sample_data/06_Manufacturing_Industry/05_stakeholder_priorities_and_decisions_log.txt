@@ -1,0 +1,18 @@
+# Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Author: Kendra Brooks (Plant Operations & Reliability Manager)
+- Organization: PrecisionWorks Industrial Systems (Fictional Automotive Tier-1 Plants)
+- Log Period: 2026-05-05 to 2026-11-14
+
+## Competing Stakeholder Priorities & Trade-Off Debates
+- Plant Operations (Kendra Brooks) wanted mandatory operator reason entry for every 30-second machine pause, while union line leads showed constant screen prompts slowed cycle throughput.
+- OT Security rejected direct IT server polling into Plant PLCs, adding DMZ SparkplugB hop latency.
+
+## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
+- DEC-001 (Resolved 2026-07-16 by Operations & Process): Exempted idle pauses <120s from mandatory operator reason popups (auto-tagged 'Micro-Stop').
+- DEC-002 (Resolved 2026-08-19 by Architecture): Mandated DMZ SparkplugB store-and-forward edge pattern.
+
+## Pending Decisions
+- Decision 1 (DEC-003): Pending decision on proceeding with Plants 1, 2, 4 ML deployment cleanly while Plant 3 stamping accelerometers arrive in late November (Decision Maker: Brandon Miller & Kendra Brooks, Deadline: 2026-11-18).
+
+## Stakeholder Sign-Off & Feedback
+- Plant 1 shift leads reported live overhead Andon boards cut changeover lag by 18% during October trials.

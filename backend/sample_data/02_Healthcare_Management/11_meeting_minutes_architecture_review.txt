@@ -1,0 +1,15 @@
+# Meeting Minutes: Clinical Safety & HL7 Interface Escalation Review
+- Project Title: Hospital Management and Patient Data Integration Platform
+- Date: 2026-10-21
+- Note Taker: Dr. Samir Kulkarni (Clinical Informatics Business Analyst)
+- Attendees: Dr. Samir Kulkarni, Victor Alvarez, Evelyn Hayes, Owen Gallagher, Claire Bennett
+
+## Agenda & Technical Discussions
+- Reviewed 28 failed critical-potassium and troponin OBX parser cases caused by vendor custom delimiters.
+- Confirmed manual clinician fallback protocol remains intact until parser reaches 100% fidelity.
+
+## Decisions Agreed & Conflicting Views
+- Blocked DEL-3 go-live unconditionally until critical abnormal-range mapping passes 100% of QA-HLT-03.
+
+## Action Items Assigned
+- Victor Alvarez to deliver vendor mapping hotfix test report by 2026-11-18.

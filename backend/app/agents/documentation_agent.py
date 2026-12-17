@@ -22,6 +22,8 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from app.agents.agent_utils import (
     DocumentChunkContext,
     EXCLUDED_PERSON_TOKENS,
+    canonical_deliverable_key,
+    canonical_milestone_key,
     detect_filename_from_text,
     extract_evidence_snippet,
     normalize_content_key,
@@ -378,24 +380,11 @@ class DocumentationAgent:
 
     @staticmethod
     def _canonical_deliverable_key(name: str) -> str:
-        clean = re.sub(r"^(?:deliverable\s*\d*\s*[:=-]\s*)", "", (name or "").strip(), flags=re.IGNORECASE)
-        clean = re.sub(r"\s*\([^)]*\)", "", clean).strip().lower()
-        clean = re.sub(
-            r"\b(?:cloud|automated|unified|real-time|realtime|ingestion|security|executive)\b",
-            " ",
-            clean,
-        )
-        clean = re.sub(r"[^a-z0-9]+", " ", clean).strip()
-        return clean
+        return canonical_deliverable_key(name)
 
     @staticmethod
     def _canonical_milestone_key(name: str) -> str:
-        clean = (name or "").strip()
-        m_num = re.search(r"\b(?:Milestone\s*(\d+)|M(\d+))\b", clean, re.IGNORECASE)
-        if m_num:
-            return f"milestone_{m_num.group(1) or m_num.group(2)}"
-        clean = re.sub(r"\s*\([^)]*\)", "", clean).strip().lower()
-        return re.sub(r"[^a-z0-9]+", " ", clean).strip()
+        return canonical_milestone_key(name)
 
     @classmethod
     def _consolidate_scope_items(
@@ -1922,6 +1911,32 @@ class DocumentationAgent:
                         src_b=src_b,
                         evidence=list(m_a.evidence) + list(m_b.evidence),
                         note="Reconcile conflicting milestone target dates across source records.",
+                    )
+
+            delayed_ev = [
+                ev for ev in (m_a.evidence or [])
+                if re.search(r"\b(?:delayed|at risk)\b", ev.snippet or "", re.IGNORECASE)
+            ]
+            baseline_ev = [
+                ev for ev in (m_a.evidence or [])
+                if ev not in delayed_ev
+                and re.search(r"\b(?:pending|target date|completed)\b", ev.snippet or "", re.IGNORECASE)
+            ]
+            if delayed_ev and baseline_ev:
+                b_ev = baseline_ev[0]
+                d_ev = delayed_ev[0]
+                b_src = b_ev.filename or src_a
+                d_src = d_ev.filename or src_a
+                if b_src != d_src:
+                    _add_conflict(
+                        topic=m_a.name,
+                        c_type="status_mismatch",
+                        stmt_a=f"Baseline record '{m_a.name}' in {b_src} references pending/scheduled status.",
+                        src_a=b_src,
+                        stmt_b=f"Status update in {d_src} reports '{m_a.name}' as delayed/at risk.",
+                        src_b=d_src,
+                        evidence=[b_ev, d_ev],
+                        note="Reconcile baseline milestone status with latest status update.",
                     )
 
         # 2. Deliverable completed status vs. active blocker/critical risk, and owner divergence

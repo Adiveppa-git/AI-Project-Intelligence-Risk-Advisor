@@ -1,0 +1,29 @@
+# Project Title: Enterprise Digital Banking Modernization Platform
+- Prepared By: Hannah Lindqvist (Lead Database Administrator)
+- Assessment Date: 2026-11-18
+- Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
+
+## Current Blockers
+- Blocker 1 (BLK-001): Production mTLS key rotation and HSM tokenization tests are blocked awaiting HSM vendor FIPS firmware patch v4.8 (Owner: Kevin Wu, Severity: Critical).
+- Blocker 2 (BLK-002): Staging database dual-write migration fails checksum reconciliation on 1,840 legacy dormant EBCDIC accounts, halting MS-2 sign-off (Owner: Hannah Lindqvist, Severity: Critical).
+- Blocker 3 (BLK-003): Clearing rail external partner sandbox throttles performance traffic above 1,200 TPS, blocking full 4,500 TPS end-to-end payment soak certification (Owner: Rajesh Nair, Severity: High).
+
+## Unresolved Issues
+- Issue: Staging Kubernetes settlement worker pods hit occasional OOMKilled events during 72-hour replay stress runs.
+- Issue: WCAG 2.1 AA screen-reader contrast defects remain open on statement download modals.
+- Issue: Automated disaster-recovery region failover script has not yet run with synthetic HSM failback.
+
+## Delayed Activities
+- Activity: Staging DB2-to-PostgreSQL 14-day zero-diff parity window (MS-2) is delayed 34 days past 2026-10-15 due to BLK-002.
+- Activity: PCI-DSS 4.0 external penetration test sign-off delayed 2 weeks waiting on HSM firmware delivery (BLK-001).
+
+## Cross-Team & Vendor Dependencies
+- Clearing Rail Sandbox Partner -> DEL-3 throughput sign-off (external vendor SLA gate).
+- HSM Hardware Vendor Patch v4.8 -> DEL-5 PCI-DSS penetration re-test & MS-3.
+- Legacy DB2 Mainframe Ops Window -> DEL-2 Wave 1 production cutover freeze.
+
+## Action Items
+- Action Item 1 (ACT-005): Hannah Lindqvist to deploy EBCDIC null-date sanitizer for 1,840 dormant accounts and restart 14-day parity soak by 2026-11-22 (Priority: Critical).
+- Action Item 2 (ACT-006): Create finance & treasury overnight GL rollback verification checklist (Assigned to: Unassigned, Deadline: 2026-11-25, Priority: High).
+- Action Item 3 (ACT-007): Kevin Wu to execute HSM v4.8 staging penetration re-test immediately after vendor drop on 2026-11-23 (Priority: Critical).
+- Action Item 4 (ACT-008): Tune JVM heap limits and Kafka consumer poll batch sizes in settlement worker pods (Assigned to: Unassigned, Deadline: 2026-11-26, Priority: Medium).

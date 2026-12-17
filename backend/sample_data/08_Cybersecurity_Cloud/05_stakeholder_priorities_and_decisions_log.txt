@@ -1,0 +1,18 @@
+# Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
+- Author: Samuel Cho (GRC Compliance Officer)
+- Organization: AegisCore Financial & Cloud Holdings (Fictional Enterprise — Defensive Security Only)
+- Log Period: 2026-04-20 to 2026-11-17
+
+## Competing Stakeholder Priorities & Trade-Off Debates
+- Product Engineering argued strict 7-day Critical CVE CI/CD blocking would stall urgent customer bug fixes; Security & Compliance refused exceptions beyond 7 days without compensating WAF/network rules (settled via documented 72h CISO break-glass waiver).
+- SOC Lead (Derrick Brooks) vetoed automated Tier-0 database isolation scripts after false-positive CPU spike during testing (DEC-001).
+
+## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
+- DEC-001 (Resolved 2026-07-30 by CISO & SOC): Required human-in-the-loop dual confirmation before Tier-0 SOAR isolation.
+- DEC-002 (Resolved 2026-09-11 by AppSec & Engineering): Introduced 72-hour compensating-control CISO waiver tag for emergency CI patches.
+
+## Pending Decisions
+- Decision 1 (DEC-003): Pending decision on placing the 3 legacy tax batch services behind a dedicated egress-only L4 Envoy mTLS wrapper rather than delaying MS-2 for core Kubernetes tiers (Decision Maker: Tariq Vance & Samuel Cho, Deadline: 2026-11-21).
+
+## Stakeholder Sign-Off & Feedback
+- Developer velocity survey showed SSO/FIDO2 ZTNA login cut morning VPN reconnect complaints by 70%.
