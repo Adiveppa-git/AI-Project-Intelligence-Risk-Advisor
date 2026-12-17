@@ -1,4 +1,5 @@
 import math
+import time
 from collections.abc import Sequence
 
 from requests.exceptions import RequestException
@@ -58,12 +59,27 @@ class SentenceTransformerEmbeddingService:
             raise EmbeddingError("The embedding model returned inconsistent dimensions.")
         return result
 
+    def warm_up(self) -> float:
+        """Ensure the shared SentenceTransformer model is loaded once onto CPU; return load duration in ms."""
+        t0 = time.perf_counter()
+        self._load_model()
+        return (time.perf_counter() - t0) * 1000
+
     def _load_model(self):
         if self._model is None:
             try:
                 from sentence_transformers import SentenceTransformer
 
-                self._model = SentenceTransformer(self.model_name, device="cpu")
+                try:
+                    # Prefer local cache to avoid unnecessary HF Hub HTTP checks on startup
+                    self._model = SentenceTransformer(
+                        self.model_name,
+                        device="cpu",
+                        local_files_only=True,
+                    )
+                except (OSError, ValueError):
+                    # Fallback allows fresh installations to download the model if not yet cached
+                    self._model = SentenceTransformer(self.model_name, device="cpu")
             except (ImportError, OSError, RequestException, RuntimeError, ValueError) as exc:
                 raise EmbeddingError(
                     f"Could not load embedding model '{self.model_name}'. "

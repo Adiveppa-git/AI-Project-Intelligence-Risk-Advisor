@@ -1,5 +1,6 @@
 import hashlib
 import os
+import time
 from pathlib import Path, PureWindowsPath
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
@@ -371,6 +372,26 @@ class RAGPipelineService:
             "deleted_chunks": deleted_chunks,
             "failed_documents": failed_documents,
             "remaining_chunks": self.vector_store.count(),
+        }
+
+    def warm_up(self) -> dict[str, Any]:
+        """Pre-initialize ChromaDB collection and pre-load the shared embedding model once."""
+        t0 = time.perf_counter()
+        chunk_count = self.vector_store.count()
+        vector_init_ms = (time.perf_counter() - t0) * 1000
+
+        t1 = time.perf_counter()
+        self.embedding_service.warm_up()
+        model_init_ms = (time.perf_counter() - t1) * 1000
+
+        total_ms = (time.perf_counter() - t0) * 1000
+        return {
+            "vector_store_initialized": self.vector_store.is_initialized,
+            "indexed_chunks": chunk_count,
+            "embedding_model_loaded": self.embedding_service.is_loaded,
+            "vector_init_ms": round(vector_init_ms, 2),
+            "model_init_ms": round(model_init_ms, 2),
+            "total_warmup_ms": round(total_ms, 2),
         }
 
     def status(self) -> dict[str, str | int | bool | None]:

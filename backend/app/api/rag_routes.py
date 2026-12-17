@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
-from app.api.routes import ingestion_service
+from app.api.routes import ingestion_service, rag_service
 from app.models.rag import (
     IndexDocumentResponse,
     RAGStatusResponse,
@@ -17,7 +17,6 @@ from app.services.rag_pipeline import RAGPipelineService
 from app.services.vector_store import VectorStoreError
 
 router = APIRouter(prefix="/rag", tags=["rag"])
-rag_service = RAGPipelineService()
 MAX_UPLOAD_BYTES = ingestion_service.max_file_size_bytes
 
 
