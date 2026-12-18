@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   getActionItemStatusChartData,
   getBlockerOverviewChartData,
@@ -215,6 +215,7 @@ function HealthAnalysisChart({ healthBreakdown }) {
 }
 
 function RiskAssessmentMatrix({ risks, hasReport }) {
+  const [selectedCellKey, setSelectedCellKey] = useState(null);
   const data = getRiskAssessmentMatrixData(risks);
   if (!data) {
     return (
@@ -229,12 +230,26 @@ function RiskAssessmentMatrix({ risks, hasReport }) {
   }
 
   const impactOrder = Array.from({ length: MATRIX_BIN_COUNT }, (_, index) => MATRIX_BIN_COUNT - index - 1);
+  const selectedCell = selectedCellKey
+    ? data.cells.find(
+        (item) => `${item.probabilityIndex}-${item.impactIndex}` === selectedCellKey && item.count > 0
+      )
+    : null;
+  const activePreviewCell =
+    selectedCell ||
+    [...data.cells]
+      .filter((item) => item.count > 0)
+      .sort((a, b) => (b.impactIndex + b.probabilityIndex) - (a.impactIndex + a.probabilityIndex))[0] ||
+    null;
+
   return (
     <div className="w-full">
       <div className="mb-2 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-        <span>Impact (reported)</span>
+        <span>Impact (1–5)</span>
         <span>
-          {formatValue(data.impactRange.max)} → {formatValue(data.impactRange.min)}
+          {data.isDiscreteScale
+            ? `Scale 1 → 5 (${data.points.length} scored risks)`
+            : `${formatValue(data.impactRange.max)} → ${formatValue(data.impactRange.min)}`}
         </span>
       </div>
       <div className="flex items-stretch gap-2">
@@ -248,6 +263,7 @@ function RiskAssessmentMatrix({ risks, hasReport }) {
         <div className="grid flex-1 grid-cols-5 gap-1" role="group" aria-label="Risk probability and impact heatmap">
           {impactOrder.flatMap((impactIndex) =>
             Array.from({ length: MATRIX_BIN_COUNT }, (_, probabilityIndex) => {
+              const cellKey = `${probabilityIndex}-${impactIndex}`;
               const cell = data.cells.find(
                 (item) =>
                   item.impactIndex === impactIndex &&
@@ -255,34 +271,70 @@ function RiskAssessmentMatrix({ risks, hasReport }) {
               );
               const opacity =
                 cell.count === 0 ? 0 : 0.16 + 0.72 * (cell.count / data.maxCellCount);
+              const riskSummary =
+                cell.risks && cell.risks.length > 0
+                  ? cell.risks.map((r) => `${r.riskId} (${r.title})`).join('; ')
+                  : 'No risks';
+              const isSelected = selectedCellKey === cellKey;
               return (
-                <div
-                  key={`${probabilityIndex}-${impactIndex}`}
-                  role="img"
-                  aria-label={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)} to ${formatValue(data.probabilityBins[probabilityIndex].max)}, impact ${formatValue(data.impactBins[impactIndex].min)} to ${formatValue(data.impactBins[impactIndex].max)}: ${cell.count} risks`}
-                  title={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)}–${formatValue(data.probabilityBins[probabilityIndex].max)} · Impact ${formatValue(data.impactBins[impactIndex].min)}–${formatValue(data.impactBins[impactIndex].max)} · ${cell.count} risks`}
-                  className="flex aspect-square items-center justify-center rounded-md border border-slate-200 text-[10px] font-semibold tabular-nums text-slate-800"
+                <button
+                  type="button"
+                  key={cellKey}
+                  disabled={cell.count === 0}
+                  onClick={() =>
+                    cell.count > 0 && setSelectedCellKey((prev) => (prev === cellKey ? null : cellKey))
+                  }
+                  aria-label={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)} to ${formatValue(data.probabilityBins[probabilityIndex].max)}, impact ${formatValue(data.impactBins[impactIndex].min)} to ${formatValue(data.impactBins[impactIndex].max)}: ${cell.count} risks (${riskSummary})`}
+                  title={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)}–${formatValue(data.probabilityBins[probabilityIndex].max)} · Impact ${formatValue(data.impactBins[impactIndex].min)}–${formatValue(data.impactBins[impactIndex].max)} · ${cell.count} risk${cell.count === 1 ? '' : 's'}: ${riskSummary}`}
+                  className={`flex aspect-square items-center justify-center rounded-md border text-[10px] font-semibold tabular-nums text-slate-800 transition ${
+                    isSelected
+                      ? 'border-rose-700 ring-2 ring-rose-300'
+                      : 'border-slate-200'
+                  } ${cell.count > 0 ? 'cursor-pointer hover:border-rose-400' : 'cursor-default'}`}
                   style={{ backgroundColor: `rgba(225, 29, 72, ${opacity})` }}
                 >
                   {cell.count || '—'}
-                </div>
+                </button>
               );
             })
           )}
         </div>
       </div>
       <div className="mt-2 flex justify-between pl-8 text-[9px] tabular-nums text-slate-500">
-        <span>{formatValue(data.probabilityRange.min)}</span>
+        <span>{data.isDiscreteScale ? '1' : formatValue(data.probabilityRange.min)}</span>
         <span>Probability (reported)</span>
-        <span>{formatValue(data.probabilityRange.max)}</span>
+        <span>{data.isDiscreteScale ? '5' : formatValue(data.probabilityRange.max)}</span>
       </div>
+      {activePreviewCell && activePreviewCell.risks?.length > 0 && (
+        <div className="mt-2.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-700">
+          <div className="flex items-center justify-between gap-2 font-semibold text-slate-800">
+            <span>
+              {selectedCell ? 'Selected' : 'Highest-score'} cell (P:{formatValue(data.probabilityBins[activePreviewCell.probabilityIndex].max)}, I:{formatValue(data.impactBins[activePreviewCell.impactIndex].max)})
+            </span>
+            <span className="font-mono text-[10px] text-rose-700">
+              {activePreviewCell.count} risk{activePreviewCell.count === 1 ? '' : 's'}
+            </span>
+          </div>
+          <ul className="mt-1 space-y-0.5 text-[10px] text-slate-600">
+            {activePreviewCell.risks.map((item) => (
+              <li key={item.riskId} className="truncate">
+                <span className="font-mono font-semibold text-slate-800">{item.riskId}</span>
+                {': '}
+                {item.title}
+                {' · '}
+                <span className="font-mono">Score {item.riskScore}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {data.unclassified > 0 && (
         <p className="mt-2 text-[11px] text-slate-500">
           {data.unclassified} risk{data.unclassified === 1 ? '' : 's'} omitted because both values were not supplied.
         </p>
       )}
       <p className="mt-1 text-[10px] text-slate-400">
-        Cell intensity represents the number of risks within the reported value ranges.
+        Cell intensity represents the number of risks within the reported value ranges. Click any populated cell to inspect plotted risks.
       </p>
     </div>
   );

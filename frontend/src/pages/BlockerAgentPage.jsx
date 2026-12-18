@@ -64,14 +64,11 @@ export default function BlockerAgentPage({ preloadedText }) {
         </p>
       </div>
 
-      {/* Input Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+      {/* Preset & Analysis Controls */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            Meeting Notes / Standup / Incident Report
-          </label>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">Presets:</span>
+            <span className="text-xs font-medium text-slate-500">Presets:</span>
             <button
               onClick={() => {
                 setInputText(SAMPLE_DATASETS[1].text);
@@ -79,7 +76,11 @@ export default function BlockerAgentPage({ preloadedText }) {
                 setData(null);
                 setError(null);
               }}
-              className="text-xs bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 px-2 py-1 rounded transition cursor-pointer"
+              className={`text-xs px-2.5 py-1 rounded transition cursor-pointer font-medium ${
+                selectedFilename === SAMPLE_DATASETS[1].filename
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : 'bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600'
+              }`}
             >
               Sprint Retrospective Notes (TXT)
             </button>
@@ -90,25 +91,16 @@ export default function BlockerAgentPage({ preloadedText }) {
                 setData(null);
                 setError(null);
               }}
-              className="text-xs bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 px-2 py-1 rounded transition cursor-pointer"
+              className={`text-xs px-2.5 py-1 rounded transition cursor-pointer font-medium ${
+                selectedFilename === SAMPLE_DATASETS[3].filename
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : 'bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600'
+              }`}
             >
               Task Matrix (CSV)
             </button>
           </div>
-        </div>
 
-        <textarea
-          rows={6}
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Paste sprint meeting minutes, blocker discussions, decision items, or unresolved questions..."
-          className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-rose-500 focus:bg-white leading-relaxed transition"
-        />
-
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-500">
-            {inputText.length} characters • {inputText.split(/\s+/).filter(Boolean).length} words
-          </span>
           <button
             onClick={handleAnalyze}
             disabled={analyzing || !inputText.trim()}
@@ -398,7 +390,7 @@ export default function BlockerAgentPage({ preloadedText }) {
                           <span className="font-mono text-[10px] text-slate-500 bg-slate-200/70 px-1.5 py-0.5 rounded font-bold">
                             {qId}
                           </span>
-                          <span>? {renderSafeText(qText)}</span>
+                          <span>{renderSafeText(qText)}</span>
                         </div>
                         {q?.status && (
                           <Badge variant="info" size="xs">

@@ -123,35 +123,78 @@ export function getRiskAssessmentMatrixData(risks) {
     ) {
       return [];
     }
-    return [{ riskIndex, probability: risk.probability, impact: risk.impact }];
+    const riskId = risk?.risk_id || risk?.id || `RSK-${riskIndex + 1}`;
+    const title = risk?.title || riskId;
+    const riskScore =
+      typeof risk?.risk_score === 'number' && Number.isFinite(risk.risk_score)
+        ? risk.risk_score
+        : risk.probability * risk.impact;
+    return [
+      {
+        riskIndex,
+        riskId,
+        title,
+        severity: risk?.severity || 'Medium',
+        owner: risk?.owner || null,
+        probability: risk.probability,
+        impact: risk.impact,
+        riskScore,
+      },
+    ];
   });
 
   if (points.length === 0) return null;
 
   const probabilityRange = getNumericRange(points.map((point) => point.probability));
   const impactRange = getNumericRange(points.map((point) => point.impact));
+  const isDiscreteScale = points.every(
+    (point) =>
+      Number.isInteger(point.probability) &&
+      Number.isInteger(point.impact) &&
+      point.probability >= 1 &&
+      point.probability <= MATRIX_BIN_COUNT &&
+      point.impact >= 1 &&
+      point.impact <= MATRIX_BIN_COUNT
+  );
+
   const cells = Array.from({ length: MATRIX_BIN_COUNT * MATRIX_BIN_COUNT }, (_, index) => ({
     probabilityIndex: index % MATRIX_BIN_COUNT,
     impactIndex: Math.floor(index / MATRIX_BIN_COUNT),
     count: 0,
+    risks: [],
   }));
 
   for (const point of points) {
-    const probabilityIndex = getBinIndex(point.probability, probabilityRange);
-    const impactIndex = getBinIndex(point.impact, impactRange);
-    cells[impactIndex * MATRIX_BIN_COUNT + probabilityIndex].count += 1;
+    const probabilityIndex = isDiscreteScale
+      ? point.probability - 1
+      : getBinIndex(point.probability, probabilityRange);
+    const impactIndex = isDiscreteScale
+      ? point.impact - 1
+      : getBinIndex(point.impact, impactRange);
+    const targetCell = cells[impactIndex * MATRIX_BIN_COUNT + probabilityIndex];
+    targetCell.count += 1;
+    targetCell.risks.push({
+      riskId: point.riskId,
+      title: point.title,
+      severity: point.severity,
+      owner: point.owner,
+      probability: point.probability,
+      impact: point.impact,
+      riskScore: point.riskScore,
+    });
   }
 
   return {
     cells,
     points,
+    isDiscreteScale,
     probabilityRange,
     impactRange,
     probabilityBins: Array.from({ length: MATRIX_BIN_COUNT }, (_, index) =>
-      getBinRange(index, probabilityRange)
+      isDiscreteScale ? { min: index + 1, max: index + 1 } : getBinRange(index, probabilityRange)
     ),
     impactBins: Array.from({ length: MATRIX_BIN_COUNT }, (_, index) =>
-      getBinRange(index, impactRange)
+      isDiscreteScale ? { min: index + 1, max: index + 1 } : getBinRange(index, impactRange)
     ),
     unclassified: risks.length - points.length,
     maxCellCount: Math.max(...cells.map((cell) => cell.count)),

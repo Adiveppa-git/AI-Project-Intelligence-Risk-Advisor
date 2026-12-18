@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { request, isTransientRequestError } from '../src/services/api.js';
 import {
   formatUploadDate,
   formatFileSize,
   computeDocumentStats,
   extractSelectedFiles,
+  validateSelectedFiles,
   runSequentialFileOperations,
 } from '../src/utils/documentUtils.js';
 import { getFileFormatBadge } from '../src/utils/evidenceProvenance.js';
@@ -355,6 +357,87 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       assert.equal(batchWithFailure.failures.length, 1);
       assert.equal(batchWithFailure.failures[0].filename, 'bad_file.exe');
       assert.equal(batchWithFailure.lastSuccess.document.filename, 'task_list.csv');
+    });
+
+    it('retries transient network errors in a bounded way and never retries 4xx validation errors', async () => {
+      const originalFetch = globalThis.fetch;
+      try {
+        let transientCalls = 0;
+        globalThis.fetch = async () => {
+          transientCalls += 1;
+          if (transientCalls < 3) {
+            throw new TypeError('Failed to fetch');
+          }
+          return {
+            ok: true,
+            status: 201,
+            json: async () => ({ ingestion_status: 'indexed', chunks_created: 4 }),
+          };
+        };
+
+        const recovered = await request('/api/rag/index', {
+          method: 'POST',
+          retries: 2,
+          retryDelayMs: 5,
+        });
+        assert.equal(transientCalls, 3);
+        assert.equal(recovered.chunks_created, 4);
+
+        let validationCalls = 0;
+        globalThis.fetch = async () => {
+          validationCalls += 1;
+          return {
+            ok: false,
+            status: 415,
+            statusText: 'Unsupported Media Type',
+            json: async () => ({ detail: 'Unsupported file type.' }),
+          };
+        };
+
+        await assert.rejects(
+          () => request('/api/rag/index', { method: 'POST', retries: 2, retryDelayMs: 5 }),
+          (err) => err.status === 415 && !isTransientRequestError(err)
+        );
+        assert.equal(validationCalls, 1);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+
+      const uploadSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+        'utf8'
+      );
+      assert.match(uploadSrc, /finally\s*\{[\s\S]*fetchUploadedDocuments\(\)/);
+      assert.match(uploadSrc, /line-clamp-2[\s\S]*title=\{p\.title\}[\s\S]*\{p\.title\}/);
+      assert.doesNotMatch(uploadSrc, /font-semibold text-xs text-slate-900 truncate">\{p\.title\}/);
+      assert.ok(uploadSrc.includes('validateSelectedFiles'));
+      assert.ok(uploadSrc.includes('handleRemoveSelectedFile'));
+      assert.ok(uploadSrc.includes('handleClearSelectedFiles'));
+      assert.ok(uploadSrc.includes('Detected Title'));
+      assert.ok(uploadSrc.includes('Project Name'));
+      assert.ok(uploadSrc.includes('Detected Dates'));
+      assert.ok(uploadSrc.includes('Extracted At'));
+      assert.ok(!uploadSrc.includes('Ingested At'));
+      assert.ok(uploadSrc.includes('Partial Metadata Extraction'));
+
+      const validation = validateSelectedFiles([
+        { name: 'charter.pdf', size: 1024 },
+        { name: 'report.docx', size: 2048 },
+        { name: 'tasks.csv', size: 512 },
+        { name: 'notes.txt', size: 512 },
+        { name: 'malware.exe', size: 999 },
+      ]);
+      assert.equal(validation.validFiles.length, 4);
+      assert.equal(validation.rejectedFiles.length, 1);
+      assert.equal(validation.totalBytes, 4096);
+      assert.match(validation.errorMessage, /malware\.exe/);
+      assert.match(validation.errorMessage, /\.pdf, \.docx, \.csv, \.txt/);
+
+      const multiAgentSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/MultiAgentPage.jsx'),
+        'utf8'
+      );
+      assert.match(multiAgentSrc, /knownDocIdsRef/);
     });
   });
 });

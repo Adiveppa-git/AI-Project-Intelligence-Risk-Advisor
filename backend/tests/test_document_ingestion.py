@@ -177,3 +177,26 @@ def test_docx_with_malformed_xml_is_rejected() -> None:
         archive.writestr("word/document.xml", "<document>")
     with pytest.raises(DocumentIngestionError, match="invalid or unreadable"):
         DocumentIngestionService().ingest("malformed.docx", stream.getvalue())
+
+
+def test_metadata_extraction_detects_present_fields_and_preserves_missing_defaults() -> None:
+    rich_txt = (
+        b"# Meeting Notes: Weekly Cloud Cutover Sync\n"
+        b"Project Name: Horizon Analytics Grid\n"
+        b"Document Type: Meeting Notes\n"
+        b"Date: 2026-10-12\n"
+        b"- Target cutover date is 2026-11-05.\n"
+    )
+    rich_res = DocumentIngestionService().ingest("sync.txt", rich_txt)
+    assert rich_res.detected_title == "Meeting Notes: Weekly Cloud Cutover Sync"
+    assert rich_res.project_name == "Horizon Analytics Grid"
+    assert rich_res.document_type == "Meeting Notes"
+    assert rich_res.detected_dates == ["2026-10-12", "2026-11-05"]
+    assert rich_res.character_count == len(rich_res.text)
+
+    minimal_csv = b"Owner,Status\r\nAlex,Open\r\n"
+    csv_res = DocumentIngestionService().ingest("plain.csv", minimal_csv)
+    assert csv_res.detected_title is None
+    assert csv_res.project_name is None
+    assert csv_res.document_type is None
+    assert csv_res.detected_dates == []

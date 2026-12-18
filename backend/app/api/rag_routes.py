@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 
 from app.api.routes import ingestion_service, rag_service
 from app.models.rag import (
@@ -30,7 +31,7 @@ async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     try:
-        document = ingestion_service.ingest(file.filename, content)
+        document = await run_in_threadpool(ingestion_service.ingest, file.filename, content)
     except DocumentIngestionError as exc:
         message = str(exc)
         code = (
@@ -43,7 +44,10 @@ async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
         raise HTTPException(status_code=code, detail=message) from exc
 
     try:
-        indexed_document, stored, meta = rag_service.index_document_with_result(document)
+        indexed_document, stored, meta = await run_in_threadpool(
+            rag_service.index_document_with_result, document
+        )
+        total_chunks = await run_in_threadpool(rag_service.vector_store.count)
     except EmbeddingError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -59,7 +63,7 @@ async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
         chunks_created=stored,
         vectors_stored=stored,
         embedding_model=rag_service.embedding_model,
-        total_chunks=rag_service.vector_store.count(),
+        total_chunks=total_chunks,
         ingestion_status=meta["ingestion_status"],
         duplicate_detected=meta["duplicate_detected"],
         replaced_previous_version=meta["replaced_previous_version"],

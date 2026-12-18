@@ -711,4 +711,88 @@ def test_milestone2_duplicate_schedule_risks_consolidated_and_date_aware_descrip
     assert "due today" not in m2_future.description
 
 
+def test_risk_agent_extracts_explicit_numeric_probability_impact_and_never_fabricates_missing() -> None:
+    """Explicit 1-5 Probability, Impact, Risk Score, and Owner are extracted accurately; missing values remain None."""
+    scored_text = """
+2. Schedule and Budget Risks
+- Budget overrun: Cloud spend exceeded budget by 22% (Risk ID: RSK-003, Category: Budget, Probability: 4, Impact: 4, Risk Level: High, Owner: David Kim).
+- Dependency gap: OAuth Gateway blocked pending SecOps compliance review (Risk ID: RSK-002, Category: Dependency, Probability: 5, Impact: 5, Risk Level: Critical, Owner: Bob Martinez).
+- Data migration risk: Legacy staging migration failing on schema mismatch (Risk ID: RSK-007, Category: Bottleneck, Probability: 5, Impact: 4, Owner: Unassigned).
+"""
+    res_scored = RiskAgent().analyze(text=scored_text, filename="progress_report.docx")
+    budget = next(r for r in res_scored.risks if r.category == "Budget")
+    assert budget.probability == 4
+    assert budget.impact == 4
+    assert budget.risk_score == 16
+    assert budget.owner == "David Kim"
+
+    dep = next(r for r in res_scored.risks if r.category == "Dependency")
+    assert dep.probability == 5
+    assert dep.impact == 5
+    assert dep.risk_score == 25
+    assert dep.owner == "Bob Martinez"
+
+    mig = next(r for r in res_scored.risks if r.category == "Bottleneck")
+    assert mig.probability == 5
+    assert mig.impact == 4
+    assert mig.risk_score == 20
+    assert mig.owner == "Unassigned"
+
+    # When documents do NOT provide Probability/Impact/Owner, values remain None (never fabricated)
+    unscored_text = """
+- Schedule delay: Release candidate rollout delayed by 2 weeks due to late environment setup.
+"""
+    res_unscored = RiskAgent().analyze(text=unscored_text, filename="weekly_update.txt")
+    assert len(res_unscored.risks) == 1
+    assert res_unscored.risks[0].probability is None
+    assert res_unscored.risks[0].impact is None
+    assert res_unscored.risks[0].risk_score is None
+    assert res_unscored.risks[0].owner is None
+
+
+def test_ecap_sample_corpus_exposes_complete_scored_risk_register() -> None:
+    """Upgraded root ECAP corpus provides 14 aligned risks where source Risk IDs match risk_id and evidence."""
+    import re
+    from pathlib import Path
+    from app.services.document_ingestion import DocumentIngestionService
+    from app.services.agent_orchestrator import AgentOrchestratorService
+    from app.models.agent_models import MultiAgentAnalysisRequest
+
+    sample_dir = Path(__file__).resolve().parents[1] / "sample_data"
+    ingestion = DocumentIngestionService()
+    combined = "\n\n".join(
+        ingestion.ingest(name, (sample_dir / name).read_bytes()).text
+        for name in ["project_charter.pdf", "progress_report.docx", "project_proposal.txt", "meeting_notes.txt", "task_list.csv"]
+    )
+    res = RiskAgent().analyze(text=combined, filename="ECAP")
+    assert len(res.risks) == 14
+    assert any(r.severity == "Low" for r in res.risks)
+    assert any(r.severity == "Critical" for r in res.risks)
+    for r in res.risks:
+        assert r.probability in {1, 2, 3, 4, 5}, f"{r.risk_id} missing probability"
+        assert r.impact in {1, 2, 3, 4, 5}, f"{r.risk_id} missing impact"
+        assert r.risk_score == r.probability * r.impact
+        assert r.owner is not None
+        # Every inline Risk ID tag in single-risk description matches canonical risk_id
+        for inline_id in re.findall(r"\bRisk\s*ID\s*[:=]\s*(RSK-\d+)\b", r.description, re.I):
+            assert inline_id.upper() == r.risk_id
+
+    rsk6 = next(r for r in res.risks if r.risk_id == "RSK-006")
+    assert "RBAC Security Gateway" in rsk6.title
+    assert "RSK-006" in rsk6.description
+    rsk2 = next(r for r in res.risks if r.risk_id == "RSK-002")
+    assert "OAuth Gateway" in rsk2.title
+
+    # Orchestrator marks past-due unconfirmed MLS-003 (2026-12-10 < 2026-12-18) as overdue and never emits '$70' action item
+    orch = AgentOrchestratorService(rag_service=None)
+    report = orch.analyze_project(MultiAgentAnalysisRequest(text=combined))
+    ms_by_id = {m.milestone_id: m for m in report.scope_and_deliverables.milestones}
+    assert ms_by_id["MLS-001"].status == "completed"
+    assert ms_by_id["MLS-002"].status == "delayed"
+    assert ms_by_id["MLS-003"].status == "overdue"
+    assert all(a.assigned_person != "$70" for a in report.blockers_and_actions.action_items)
+    assert any("Milestone 3" in f.milestone_name for f in report.risk_and_forecasting.delayed_milestones_forecast)
+
+
+
 

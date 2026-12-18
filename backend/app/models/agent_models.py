@@ -97,6 +97,10 @@ class RiskItem(BaseModel):
     related_blocker_ids: list[str] = Field(default_factory=list)
     related_blocker_id: str | None = None
     merged_sources: list[str] = Field(default_factory=list)
+    probability: int | float | None = None
+    impact: int | float | None = None
+    risk_score: int | float | None = None
+    owner: str | None = None
 
 
 class DelayedMilestoneForecast(BaseModel):

@@ -20,6 +20,7 @@ import OverviewAnalytics from '../components/OverviewAnalytics';
 import StatCard from '../components/StatCard';
 import { getClassificationStyle } from '../utils/healthBreakdownUtils';
 import {
+  buildOverviewSummaryText,
   checkAnalysisOutdated,
   formatDeliverableOwner,
   formatResponsibilityEntry,
@@ -105,16 +106,16 @@ export default function OverviewDashboard({
     ? 'Risk data not included in this report'
     : 'Run an analysis to view active risks';
   const blockerSubtext = reportData.activeBlockers
-    ? 'From the latest project analysis'
+    ? 'From latest analysis'
     : reportData.hasReport
-    ? 'Blocker data not included in this report'
-    : 'Run an analysis to view active blockers';
+    ? 'Blocker data unavailable'
+    : 'Run analysis for blockers';
   const actionSubtext =
     reportData.pendingActionCount !== null
-      ? 'Based on reported action item statuses'
+      ? 'Awaiting action'
       : reportData.hasReport
-      ? 'Action item status unavailable'
-      : 'Run an analysis to view pending actions';
+      ? 'Status unavailable'
+      : 'No actions yet';
   const healthValue =
     reportData.healthScore !== null ? `${Math.round(reportData.healthScore)}/100` : '—';
   const projectName = reportData.projectName;
@@ -132,7 +133,7 @@ export default function OverviewDashboard({
               AI-Driven Project Risk &amp; Delivery Advisor
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-              {reportData.projectDescription ||
+              {buildOverviewSummaryText(latestReport, reportData) ||
                 'Analyze project documents to understand scope, delivery risks, blockers, and project health.'}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -307,10 +308,10 @@ export default function OverviewDashboard({
             value={formatMetric(documentChunks)}
             subtext={
               ragError
-                ? 'Index status is temporarily unavailable'
+                ? 'Index status unavailable'
                 : documentChunks === null
-                ? 'ChromaDB index status unavailable'
-                : `${documentCount !== null ? `${documentCount} documents · ` : ''}${documentChunks} chunks in ChromaDB`
+                ? 'ChromaDB unavailable'
+                : `${documentCount !== null ? `${documentCount} docs in ChromaDB` : 'ChromaDB index active'}`
             }
             icon={Database}
             color={ragError ? 'amber' : 'indigo'}

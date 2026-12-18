@@ -215,6 +215,93 @@ export function formatDeliverableOwner(owner) {
   return getMeaningfulString(owner) || 'Not specified';
 }
 
+function pluralizeCount(count, singular, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function buildOverviewSummaryText(report, reportData) {
+  if (!reportData?.hasReport) {
+    return null;
+  }
+
+  const projectTitle = reportData.projectName || 'The analyzed project';
+  const healthLabel = reportData.healthClassification;
+  const sentences = [];
+
+  if (healthLabel) {
+    const article = /^[aeiou]/i.test(healthLabel) ? 'an' : 'a';
+    sentences.push(`${projectTitle} currently has ${article} ${healthLabel} health rating.`);
+  } else if (reportData.projectDescription) {
+    sentences.push(reportData.projectDescription);
+  }
+
+  const findings = [];
+  if (Array.isArray(reportData.milestones)) {
+    findings.push(pluralizeCount(reportData.milestones.length, 'milestone'));
+  }
+  if (Array.isArray(reportData.scopeSummary?.deliverables)) {
+    findings.push(pluralizeCount(reportData.scopeSummary.deliverables.length, 'deliverable'));
+  }
+  if (Array.isArray(reportData.risks)) {
+    findings.push(pluralizeCount(reportData.risks.length, 'active risk'));
+  }
+  if (Array.isArray(reportData.activeBlockers)) {
+    findings.push(pluralizeCount(reportData.activeBlockers.length, 'blocker'));
+  }
+  if (Array.isArray(reportData.actionItems)) {
+    const totalActions = reportData.actionItems.length;
+    const unassignedActions = reportData.actionItems.filter((item) => {
+      const owner = String(
+        item?.assigned_person ?? item?.assignee ?? item?.assigned_owner ?? item?.owner ?? ''
+      )
+        .trim()
+        .toLowerCase();
+      return !owner || owner === 'unassigned' || owner === 'unknown' || owner === 'not specified';
+    }).length;
+    const actionLabel = pluralizeCount(totalActions, 'action item');
+    findings.push(unassignedActions > 0 ? `${actionLabel} (${unassignedActions} unassigned)` : actionLabel);
+  }
+  if (Array.isArray(reportData.pendingDecisions)) {
+    findings.push(pluralizeCount(reportData.pendingDecisions.length, 'pending decision'));
+  }
+
+  if (findings.length > 0) {
+    const formattedFindings =
+      findings.length === 1
+        ? findings[0]
+        : `${findings.slice(0, -1).join(', ')}, and ${findings[findings.length - 1]}`;
+    sentences.push(`The analysis identified ${formattedFindings}.`);
+  }
+
+  const riskSection = report?.risk_and_forecasting || report?.risk_analysis || {};
+  const forecasts = Array.isArray(riskSection.delayed_milestones_forecast)
+    ? riskSection.delayed_milestones_forecast
+    : Array.isArray(riskSection.delivery_forecasts)
+    ? riskSection.delivery_forecasts
+    : [];
+  const delayedMilestones = Array.isArray(reportData.milestones)
+    ? reportData.milestones.filter((m) => {
+        const s = String(m?.status || '').trim().toLowerCase();
+        return s === 'delayed' || s === 'overdue';
+      })
+    : [];
+  const hasExplicitMilestoneStatus =
+    Array.isArray(reportData.milestones) &&
+    reportData.milestones.some((m) => Boolean(getMeaningfulString(m?.status)));
+
+  if (hasExplicitMilestoneStatus && delayedMilestones.length > 0) {
+    sentences.push(
+      `Delivery forecasts indicate potential delays across ${pluralizeCount(delayedMilestones.length, 'milestone')}.`
+    );
+  } else if (forecasts.length > 0) {
+    sentences.push(
+      `Delivery forecasts indicate potential delays across ${pluralizeCount(forecasts.length, 'milestone')}.`
+    );
+  }
+
+  return sentences.join(' ') || reportData.projectDescription || null;
+}
+
 export function formatResponsibilityEntry(resp) {
   if (typeof resp === 'string') {
     const clean = getMeaningfulString(resp);

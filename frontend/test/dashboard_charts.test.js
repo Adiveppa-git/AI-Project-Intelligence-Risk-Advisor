@@ -120,4 +120,43 @@ describe('overview dashboard chart data', () => {
     assert.equal(getBlockerOverviewChartData(null), null);
     assert.equal(getBlockerOverviewChartData([]).total, 0);
   });
+
+  it('maps discrete 1-5 risk scores with Risk IDs and preserves UI wiring', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    const matrix = getRiskAssessmentMatrixData([
+      { risk_id: 'RSK-002', title: 'SecOps OAuth blocker', severity: 'Critical', probability: 5, impact: 5, risk_score: 25, owner: 'Bob Martinez' },
+      { risk_id: 'RSK-014', title: 'Snowflake doc cleanup', severity: 'Low', probability: 1, impact: 2, risk_score: 2, owner: 'Alice Chen' },
+    ]);
+
+    assert.equal(matrix.isDiscreteScale, true);
+    assert.equal(matrix.points.length, 2);
+    assert.equal(matrix.points[0].riskId, 'RSK-002');
+    assert.equal(matrix.points[0].riskScore, 25);
+
+    const highCell = matrix.cells.find((c) => c.probabilityIndex === 4 && c.impactIndex === 4);
+    assert.equal(highCell.count, 1);
+    assert.equal(highCell.risks[0].riskId, 'RSK-002');
+    assert.equal(highCell.risks[0].title, 'SecOps OAuth blocker');
+
+    const lowCell = matrix.cells.find((c) => c.probabilityIndex === 0 && c.impactIndex === 1);
+    assert.equal(lowCell.count, 1);
+    assert.equal(lowCell.risks[0].riskId, 'RSK-014');
+
+    const analyticsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/OverviewAnalytics.jsx'),
+      'utf8'
+    );
+    assert.match(analyticsSrc, /riskSummary/);
+    assert.match(analyticsSrc, /Highest-score/);
+
+    const riskPageSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/RiskAgentPage.jsx'),
+      'utf8'
+    );
+    assert.match(riskPageSrc, /risk\.probability/);
+    assert.match(riskPageSrc, /risk\.risk_score/);
+    assert.match(riskPageSrc, /Owner: \{risk\.owner\}/);
+  });
 });

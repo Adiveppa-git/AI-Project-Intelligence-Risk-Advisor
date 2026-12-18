@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from app.agents.blocker_agent import BlockerAgent
 from app.agents.documentation_agent import DocumentationAgent
-from app.agents.risk_agent import RiskAgent
+from app.agents.risk_agent import RiskAgent, _parse_date_upper_bound
 from app.agents.scope_agent import ScopeAgent
 from app.models.agent_models import (
     AgentAnalysisRequest,
@@ -179,6 +179,16 @@ class AgentOrchestratorService:
         project_health = health_breakdown.classification
         health_score = health_breakdown.overall_score
         now_utc = datetime.now(timezone.utc)
+        today_iso = now_utc.date().isoformat()
+
+        # Preserve exact source evidence on milestones while flagging past-due unconfirmed milestones accurately
+        if scope_res and scope_res.milestones:
+            for ms in scope_res.milestones:
+                ms_stat = (ms.status or "").strip().lower()
+                if ms_stat in {"pending", "in_progress", "unknown"}:
+                    dl_iso = _parse_date_upper_bound(ms.target_date)
+                    if dl_iso and dl_iso < today_iso:
+                        ms.status = "overdue"
 
         # 7. Generate Executive Summary
         exec_summary = self._generate_executive_summary(

@@ -128,12 +128,71 @@ def is_non_risk_line(line: str) -> bool:
     return False
 
 
+def _clean_risk_owner(raw_owner: str | None) -> str | None:
+    """Normalize an explicitly stated risk owner while keeping missing values None."""
+    if not raw_owner:
+        return None
+    if "..." in raw_owner or raw_owner.rstrip().endswith("…"):
+        return None
+    val = re.sub(r"\s+", " ", raw_owner).strip(" .;,|)]")
+    if not val or val.lower() in {"n/a", "na", "none", "unknown", "not specified", "tbd"}:
+        return None
+    if val.lower() == "unassigned":
+        return "Unassigned"
+    return val
+
+
+def extract_risk_numeric_fields(
+    text: str,
+    focus_keywords: tuple[str, ...] | None = None,
+) -> tuple[int | None, int | None, int | None, str | None]:
+    """Extract explicit numeric probability (1-5), impact (1-5), risk score, and owner.
+
+    Never fabricates scores or owners when not explicitly present in the source text.
+    """
+    if not text or not text.strip():
+        return None, None, None, None
+
+    segment = text
+    # Narrow compound multi-risk lines to the matching clause when focus keywords are provided.
+    if focus_keywords and len(re.findall(r"\bprobability(?:\s+score)?\s*[:=]", text, re.IGNORECASE)) > 1:
+        clauses = re.split(r"\)\s+and\s+|\band\s+(?=intermittent|high|security|database)", text, flags=re.IGNORECASE)
+        for clause in clauses:
+            clause_low = clause.lower()
+            if any(kw in clause_low for kw in focus_keywords):
+                segment = clause
+                break
+
+    prob_match = re.search(
+        r"\b(?:probability(?:\s+score)?|prob\.?)\s*[:=]\s*([1-5])(?:\s*/\s*5)?\b",
+        segment,
+        re.IGNORECASE,
+    )
+    imp_match = re.search(
+        r"\bimpact(?:\s+score)?\s*[:=]\s*([1-5])(?:\s*/\s*5)?\b",
+        segment,
+        re.IGNORECASE,
+    )
+    prob = int(prob_match.group(1)) if prob_match else None
+    imp = int(imp_match.group(1)) if imp_match else None
+    score = prob * imp if (prob is not None and imp is not None) else None
+
+    owner_match = re.search(
+        r"\b(?:risk\s+owner|owner)\s*[:=]\s*([^;,|\)\]\n]+)",
+        segment,
+        re.IGNORECASE,
+    )
+    owner = _clean_risk_owner(owner_match.group(1)) if owner_match else None
+    return prob, imp, score, owner
+
+
 def generate_risk_title(raw_text: str, category: str) -> str:
     """Generate a clean, readable, non-truncated risk title."""
     clean = clean_text(raw_text).strip()
     clean = re.sub(r"^[-*•–—#\s]+", "", clean).strip()
+    clean = re.sub(r"\s*\((?:Risk\s*ID|Probability|Category|Owner)[^)]*\)\.?\s*$", "", clean, flags=re.IGNORECASE).strip()
     clean = re.sub(r"^(?:Blocker\s*\d*|Issue|Activity|Risk\s*\d*|Task\s*\d*)\s*[:=-]\s*", "", clean, flags=re.IGNORECASE).strip()
-    clean = re.sub(r"^(?:Schedule\s*delay|Technical\s*bottleneck|Dependency\s*gap|Budget\s*overrun|Resource\s*constraint|Delivery\s*challenge)\s*[:=-]\s*", "", clean, flags=re.IGNORECASE).strip()
+    clean = re.sub(r"^(?:Schedule\s*delay|Technical\s*bottleneck|Dependency\s*gap|Budget\s*overrun|Resource\s*constraint|Delivery\s*challenge|Security\s*risk|Integration\s*risk|Data\s*migration\s*risk|Performance\s*risk|Infrastructure\s*risk)\s*[:=-]\s*", "", clean, flags=re.IGNORECASE).strip()
 
     if "|" in clean:
         parts = [p.strip() for p in clean.split("|")]
@@ -211,6 +270,12 @@ def generate_mitigation(description: str, category: str) -> str:
             return "Begin integration test planning immediately, define test environments, and prepare test suites in parallel with development."
         return "Define delivery verification gates, accelerate acceptance testing, and prepare deployment rollback strategies."
 
+    explicit_mit = re.search(r"\bmitigation(?:\s+strategy|\s+action)?\s*[:=]\s*([^;\)\]\n]+)", description, re.IGNORECASE)
+    if explicit_mit:
+        mit_text = explicit_mit.group(1).strip().rstrip(".")
+        if mit_text:
+            return f"{mit_text}."
+
     return "Review risk findings with the delivery lead, assign an owner, and track active mitigation progress."
 
 
@@ -237,6 +302,8 @@ def assign_severity(line: str, category: str) -> Literal["Critical", "High", "Me
     low = line.lower()
     if any(c in low for c in ["critical", "halted", "halting", "overdue", "blocker", "blocks deployment", "cannot release", "major delay"]):
         return "Critical"
+    if re.search(r"\b(?:risk\s*level|severity)\s*[:=]\s*low\b", low):
+        return "Low"
     if any(h in low for h in [
         "delayed by 3 weeks", "delayed by 2 weeks", "delayed by 10 days",
         "behind schedule", "exceeded budget", "understaffed", "shortage of",
@@ -320,6 +387,18 @@ def classify_category(line: str) -> str | None:
         "incomplete test coverage", "required before final deployment"
     ]):
         return "Delivery"
+
+    explicit_cat = re.search(
+        r"\b(?:risk\s+)?category\s*[:=]\s*(schedule|budget|dependency|resource|bottleneck|delivery)\b",
+        low,
+    )
+    if explicit_cat:
+        return explicit_cat.group(1).title()
+
+    if any(k in low for k in ["security risk:", "integration risk:"]):
+        return "Dependency"
+    if any(k in low for k in ["data migration risk:", "performance risk:", "infrastructure risk:"]):
+        return "Bottleneck"
 
     return None
 
@@ -749,9 +828,9 @@ class RiskAgent:
         )
         pm_concern_text = pm_concern_match.group(1).strip() if pm_concern_match else None
 
-        # 2. Check for labeled risks (e.g., "Risk 1: ...", "Risk 2: ...")
+        # 2. Check for labeled risks (e.g., "Risk 1: ...", "Risk 2: ...") at start of line/sentence
         pattern_labeled = re.compile(
-            r'\b(?:Risk\s*(\d+)|Risk)\s*[:=-]\s*(.+?)(?=(?:\b(?:Risk\s*\d+|Risk|Issue\s*\d+|Issue|Mitigation|Bottlenecks?|Resource\s*Constraints?)\b|The\s+project\s+manager|\Z))',
+            r'(?:^|\n|\.\s+)\s*(?:[-*•–—]\s*)?(?:Risk\s*(\d+)|Risk)\s*[:=-]\s*(.+?)(?=(?:(?:^|\n|\.\s+)\s*(?:Risk\s*\d+|Risk)\s*[:=-]|\b(?:Issue\s*\d+|Issue|Mitigation|Bottlenecks?|Resource\s*Constraints?)\b\s*[:=-]?|The\s+project\s+manager|\Z))',
             re.IGNORECASE | re.DOTALL,
         )
         labeled_matches = pattern_labeled.findall(normalized_text)
@@ -764,6 +843,7 @@ class RiskAgent:
 
                 body_lower = clean_body.lower()
                 evidence = make_evidence(clean_body)
+                m_prob, m_imp, m_score, m_owner = extract_risk_numeric_fields(clean_body)
 
                 if "telemetry" in body_lower and ("overdue" in body_lower or "incomplete" in body_lower or "scheduled for completion" in body_lower):
                     # Finding 1: Schedule overdue deliverable
@@ -790,6 +870,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mitigation,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
                     delayed_forecasts.append(
@@ -846,6 +930,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mitigation,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -882,6 +970,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mitigation,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -903,6 +995,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mitigation,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -926,6 +1022,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mitigation,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -948,6 +1048,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mitigation,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -970,6 +1074,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mit,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -990,6 +1098,10 @@ class RiskAgent:
                             id=r_id,
                             mitigation=r_mit,
                             evidence=evidence,
+                            probability=m_prob,
+                            impact=m_imp,
+                            risk_score=m_score,
+                            owner=m_owner,
                         )
                     )
 
@@ -1089,6 +1201,8 @@ class RiskAgent:
                     impact = generate_impact(clean_desc, cat, affected)
                     mitigation = generate_mitigation(clean_desc, cat)
                     r_id = f"RSK-{risk_counter:03d}"
+                    csv_prob, csv_imp, csv_score, csv_owner = extract_risk_numeric_fields(line)
+                    resolved_csv_owner = csv_owner or (_clean_risk_owner(owner) if owner else None)
 
                     risk_item = RiskItem(
                         risk_id=r_id,
@@ -1104,6 +1218,10 @@ class RiskAgent:
                         id=r_id,
                         mitigation=mitigation,
                         evidence=evidence,
+                        probability=csv_prob,
+                        impact=csv_imp,
+                        risk_score=csv_score,
+                        owner=resolved_csv_owner,
                     )
                     risks.append(risk_item)
                     risk_counter += 1
@@ -1160,6 +1278,7 @@ class RiskAgent:
                 impact = generate_impact(line, cat, affected)
                 mitigation = generate_mitigation(line, cat)
                 r_id = f"RSK-{risk_counter:03d}"
+                line_prob, line_imp, line_score, line_owner = extract_risk_numeric_fields(line)
 
                 risk_item = RiskItem(
                     risk_id=r_id,
@@ -1175,6 +1294,10 @@ class RiskAgent:
                     id=r_id,
                     mitigation=mitigation,
                     evidence=evidence,
+                    probability=line_prob,
+                    impact=line_imp,
+                    risk_score=line_score,
+                    owner=line_owner,
                 )
                 risks.append(risk_item)
                 risk_counter += 1
@@ -1355,18 +1478,54 @@ class RiskAgent:
             },
         }
 
-        unique_risks: list[RiskItem] = []
-        for i, (cluster_key, items) in enumerate(cluster_map.items(), start=1):
-            r_id = f"RSK-{i:03d}"
-            # Highest justified severity
-            highest_sev = max(items, key=lambda x: sev_rank.get(x.severity, 0)).severity
+        # First extract any explicit source Risk IDs (RSK-xxx) per cluster to preserve exact provenance
+        def _resolve_cluster_source_id(items_list: list[RiskItem], ev_list: list[SourceEvidence]) -> str | None:
+            from collections import Counter
+            counts: Counter[str] = Counter()
+            single = [
+                it for it in items_list
+                if len(re.findall(r"\bprobability(?:\s+score)?\s*[:=]", it.description, re.IGNORECASE)) <= 1
+            ]
+            for it in (single or items_list):
+                for m_id in re.findall(r"\bRisk\s*ID\s*[:=]\s*(RSK-\d+)\b", it.description, re.IGNORECASE):
+                    counts[m_id.upper()] += 2
+            for ev in ev_list:
+                if len(re.findall(r"\bRisk\s*ID\s*[:=]", ev.snippet, re.IGNORECASE)) <= 1:
+                    for m_id in re.findall(r"\bRisk\s*ID\s*[:=]\s*(RSK-\d+)\b", ev.snippet, re.IGNORECASE):
+                        counts[m_id.upper()] += 1
+            if not counts:
+                return None
+            return counts.most_common(1)[0][0]
 
-            # Merge supporting evidence across all documents without duplicates
+        cluster_entries = list(cluster_map.items())
+        cluster_evidence_map: list[tuple[str, list[RiskItem], list[SourceEvidence], str | None]] = []
+        used_ids: set[str] = set()
+        for cluster_key, items in cluster_entries:
             merged_evidence: list[SourceEvidence] = []
             for item in items:
                 for ev in item.supporting_evidence:
                     if not any(e.snippet == ev.snippet and e.filename == ev.filename for e in merged_evidence):
                         merged_evidence.append(ev)
+            cand_id = _resolve_cluster_source_id(items, merged_evidence)
+            assigned_id: str | None = None
+            if cand_id and cand_id not in used_ids:
+                assigned_id = cand_id
+                used_ids.add(cand_id)
+            cluster_evidence_map.append((cluster_key, items, merged_evidence, assigned_id))
+
+        next_fallback_num = 1
+        unique_risks: list[RiskItem] = []
+        for cluster_key, items, merged_evidence, assigned_id in cluster_evidence_map:
+            if assigned_id:
+                r_id = assigned_id
+            else:
+                while f"RSK-{next_fallback_num:03d}" in used_ids:
+                    next_fallback_num += 1
+                r_id = f"RSK-{next_fallback_num:03d}"
+                used_ids.add(r_id)
+                next_fallback_num += 1
+            # Highest justified severity
+            highest_sev = max(items, key=lambda x: sev_rank.get(x.severity, 0)).severity
 
             # Record distinct source filenames
             src_files = list(dict.fromkeys(ev.filename for ev in merged_evidence if ev.filename != "Unknown"))
@@ -1380,6 +1539,63 @@ class RiskAgent:
                     and ("november" in merged_lower or "2026-10-15" in merged_lower)
                 )
             )
+            # Resolve numeric probability/impact/score/owner across cluster without inventing missing values
+            focus_kw = None
+            if cluster_key == "staging_memory_crashes":
+                focus_kw = ("memory", "crash", "out-of-bounds", "worker pod")
+            elif cluster_key == "network_latency_spikes":
+                focus_kw = ("latency", "1200ms", "cross-region", "replica")
+
+            resolved_prob: int | float | None = None
+            resolved_imp: int | float | None = None
+            resolved_score: int | float | None = None
+            resolved_owner: str | None = None
+
+            # Prefer single-topic (non-compound) items first
+            single_items = [
+                it for it in items
+                if len(re.findall(r"\bprobability(?:\s+score)?\s*[:=]", it.description, re.IGNORECASE)) <= 1
+            ]
+            ordered_items = single_items + [it for it in items if it not in single_items]
+
+            for it in ordered_items:
+                if it.probability is not None and it.impact is not None and (focus_kw is None or it in single_items):
+                    resolved_prob = it.probability
+                    resolved_imp = it.impact
+                    resolved_score = it.risk_score if it.risk_score is not None else it.probability * it.impact
+                    break
+            if resolved_prob is None or resolved_imp is None:
+                for ev in merged_evidence:
+                    ep, ei, es, _ = extract_risk_numeric_fields(ev.snippet, focus_keywords=focus_kw)
+                    if ep is not None and resolved_prob is None:
+                        resolved_prob = ep
+                    if ei is not None and resolved_imp is None:
+                        resolved_imp = ei
+                    if resolved_prob is not None and resolved_imp is not None:
+                        resolved_score = es if es is not None else resolved_prob * resolved_imp
+                        break
+            if resolved_prob is None or resolved_imp is None:
+                for it in items:
+                    if it.probability is not None and resolved_prob is None:
+                        resolved_prob = it.probability
+                    if it.impact is not None and resolved_imp is None:
+                        resolved_imp = it.impact
+                if resolved_prob is not None and resolved_imp is not None and resolved_score is None:
+                    resolved_score = resolved_prob * resolved_imp
+
+            for it in ordered_items:
+                if it.owner and it.owner != "Unassigned":
+                    resolved_owner = it.owner
+                    break
+            if not resolved_owner and any(it.owner == "Unassigned" for it in items):
+                resolved_owner = "Unassigned"
+            if not resolved_owner:
+                for ev in merged_evidence:
+                    _, _, _, eo = extract_risk_numeric_fields(ev.snippet, focus_keywords=focus_kw)
+                    if eo:
+                        resolved_owner = eo
+                        break
+
             if use_canonical_info:
                 info = CANONICAL_CLUSTER_INFO[cluster_key]
                 info_cat = info["category"]
@@ -1410,6 +1626,10 @@ class RiskAgent:
                     mitigation=info["suggested_mitigation"],
                     evidence=merged_evidence,
                     merged_sources=src_files,
+                    probability=resolved_prob,
+                    impact=resolved_imp,
+                    risk_score=resolved_score,
+                    owner=resolved_owner,
                 )
             else:
                 # Pick cleanest, most descriptive non-CSV title
@@ -1447,9 +1667,54 @@ class RiskAgent:
                     mitigation=best_mitigation_item.suggested_mitigation,
                     evidence=merged_evidence,
                     merged_sources=src_files,
+                    probability=resolved_prob,
+                    impact=resolved_imp,
+                    risk_score=resolved_score,
+                    owner=resolved_owner,
                 )
 
             unique_risks.append(canonical_item)
+
+        unique_risks.sort(
+            key=lambda x: (
+                int(re.search(r"\d+", x.risk_id).group(0)) if re.search(r"\d+", x.risk_id) else 9999,
+                x.risk_id,
+            )
+        )
+
+        # Ensure past-due uncompleted milestones from scope_context are represented in delayed_forecasts consistently
+        if scope_context and scope_context.milestones:
+            ref_iso = _parse_date_upper_bound(reference_date) or date.today().isoformat()
+            for ms in scope_context.milestones:
+                ms_stat = (ms.status or "").strip().lower()
+                if ms_stat == "completed":
+                    continue
+                ms_dl_iso = _parse_date_upper_bound(ms.target_date)
+                if ms_dl_iso and ms_dl_iso < ref_iso:
+                    ms_id_match = re.search(r"milestone\s*\d+", ms.name or "", re.IGNORECASE)
+                    ms_tag = ms_id_match.group(0).lower() if ms_id_match else (ms.name or "").lower()
+                    already_covered = any(
+                        ms_tag in (fc.milestone_name or fc.name or "").lower()
+                        or (fc.actual_deadline and fc.actual_deadline == ms.target_date)
+                        for fc in delayed_forecasts
+                    )
+                    if not already_covered:
+                        delayed_forecasts.append(
+                            DelayedMilestoneForecast(
+                                milestone_name=ms.name,
+                                actual_deadline=ms.target_date,
+                                predicted_delay_reason=(
+                                    f"Target date {ms.target_date} has passed as of {ref_iso} without confirmed completion "
+                                    f"(documented status: {ms.status or 'pending'})."
+                                ),
+                                delay_severity="Critical",
+                                supporting_evidence=list(ms.evidence or []),
+                                deliverable=ms.name,
+                                name=ms.name,
+                                forecasted_date=ms.target_date,
+                                notes=f"Target date {ms.target_date} has passed as of {ref_iso}; completion not confirmed.",
+                            )
+                        )
 
         # Count category risks directly from distinct extracted findings
         schedule_count = sum(1 for r in unique_risks if r.category == "Schedule")

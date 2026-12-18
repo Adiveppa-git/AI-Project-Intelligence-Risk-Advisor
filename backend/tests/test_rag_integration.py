@@ -545,3 +545,57 @@ def test_delete_all_documents_reports_partial_failures(
     assert service.vector_store.count() >= 1
     assert service.vector_store.count() == len(service.get_chunks(document_id=second.document_id))
     assert not service.get_chunks(document_id=first.document_id)
+
+
+def test_concurrent_five_format_indexing_and_health_checks_succeed_cleanly(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """All 5 sample ECAP documents index reliably under concurrent/batch requests while /health remains responsive."""
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    import app.api.routes as doc_routes
+    import app.api.rag_routes as rag_routes
+
+    service = RAGPipelineService(
+        chunk_size=1000,
+        chunk_overlap=150,
+        storage_path=tmp_path / "concurrent-ecap-chroma",
+    )
+    service.embedding_service = embedding_service
+    monkeypatch.setattr(doc_routes, "rag_service", service)
+    monkeypatch.setattr(rag_routes, "rag_service", service)
+
+    sample_dir = Path(__file__).resolve().parents[1] / "sample_data"
+    specs = [
+        ("meeting_notes.txt", "text/plain"),
+        ("project_charter.pdf", "application/pdf"),
+        ("project_proposal.txt", "text/plain"),
+        ("progress_report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        ("task_list.csv", "text/csv"),
+    ]
+    payloads = [(fn, mime, (sample_dir / fn).read_bytes()) for fn, mime in specs]
+
+    def upload_one(item):
+        fn, mime, content = item
+        with TestClient(app) as local_client:
+            return local_client.post("/api/rag/index", files={"file": (fn, content, mime)})
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        responses = list(pool.map(upload_one, payloads))
+
+    assert all(r.status_code == 201 for r in responses), [r.text for r in responses]
+    docs_res = TestClient(app).get("/api/documents").json()
+    assert docs_res["total_documents"] == 5
+    assert docs_res["total_chunks"] == service.vector_store.count()
+    assert {d["filename"] for d in docs_res["documents"]} == {s[0] for s in specs}
+
+    # Re-uploading an identical file must not create duplicate chunks
+    dup_res = TestClient(app).post(
+        "/api/rag/index",
+        files={"file": ("meeting_notes.txt", (sample_dir / "meeting_notes.txt").read_bytes(), "text/plain")},
+    )
+    assert dup_res.status_code == 201
+    assert dup_res.json()["ingestion_status"] == "duplicate_unchanged"
+    assert TestClient(app).get("/api/documents").json()["total_chunks"] == docs_res["total_chunks"]

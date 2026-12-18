@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Sparkles, 
   ShieldAlert, 
@@ -77,23 +77,41 @@ export default function MultiAgentPage({
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState('summary');
   const [showRaw, setShowRaw] = useState(false);
+  const knownDocIdsRef = useRef(new Set());
 
   const fetchUploadedDocs = useCallback(async () => {
     try {
       setLoadingDocs(true);
       const res = await api.getDocuments();
       const stats = computeDocumentStats(res);
+      const validIds = stats.documents.map((d) => d.document_id).filter(Boolean);
+      const validIdSet = new Set(validIds);
+      const knownPrevSet = knownDocIdsRef.current;
+      knownDocIdsRef.current = validIdSet;
       setUploadedDocs(stats.documents);
-      if (!userEditedInput && stats.documents.length > 0) {
-        setSourceMode('documents');
-        setSelectedDocIds(stats.documents.map((d) => d.document_id).filter(Boolean));
+
+      if (stats.documents.length > 0) {
+        if (!userEditedInput || sourceMode === 'documents') {
+          setSourceMode('documents');
+          setSelectedDocIds((prev) => {
+            if (!userEditedInput || prev.length === 0) return validIds;
+            const kept = prev.filter((id) => validIdSet.has(id));
+            // Keep existing selection intact while automatically picking up newly indexed documents
+            const newlyIndexed = validIds.filter((id) => !knownPrevSet.has(id));
+            return [...new Set([...kept, ...newlyIndexed])];
+          });
+        } else {
+          setSelectedDocIds((prev) => prev.filter((id) => validIdSet.has(id)));
+        }
+      } else {
+        setSelectedDocIds([]);
       }
     } catch {
       // Non-blocking when user stays on text/sample corpus mode
     } finally {
       setLoadingDocs(false);
     }
-  }, [userEditedInput]);
+  }, [userEditedInput, sourceMode]);
 
   useEffect(() => {
     let active = true;
@@ -102,10 +120,12 @@ export default function MultiAgentPage({
       .then((res) => {
         if (!active) return;
         const stats = computeDocumentStats(res);
+        const validIds = stats.documents.map((d) => d.document_id).filter(Boolean);
+        knownDocIdsRef.current = new Set(validIds);
         setUploadedDocs(stats.documents);
         if (!hasExplicitPreload && stats.documents.length > 0) {
           setSourceMode('documents');
-          setSelectedDocIds(stats.documents.map((d) => d.document_id).filter(Boolean));
+          setSelectedDocIds(validIds);
         }
       })
       .catch(() => {
@@ -154,7 +174,7 @@ export default function MultiAgentPage({
       const res = isDocMode
         ? await api.analyzeProject({
             document_ids: selectedDocIds,
-            top_k: Math.max(topK, selectedDocIds.length * 4),
+            top_k: Math.min(50, Math.max(topK, 25, selectedDocIds.length * 5)),
           })
         : await api.analyzeProject({
             text: inputText,

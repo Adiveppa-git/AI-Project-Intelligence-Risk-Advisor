@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  buildOverviewSummaryText,
   checkAnalysisOutdated,
   formatDeliverableOwner,
   formatResponsibilityEntry,
@@ -235,5 +236,64 @@ describe('overview dashboard data normalization', () => {
     assert.ok(multiAgentSrc.includes('formatDeliverableOwner(d.owner)'));
     assert.ok(overviewSrc.includes('formatDeliverableOwner(d.owner)'));
     assert.ok(scopePageSrc.includes('formatDeliverableOwner(del.owner)'));
+  });
+
+  it('builds dynamic Overview Dashboard summary wording from analysis results without hardcoding values', () => {
+    const ecapReport = {
+      project_title: 'Enterprise Cloud Analytics Platform (ECAP)',
+      overall_health_status: 'Critical',
+      scope_and_deliverables: {
+        milestones: [{}, {}, {}],
+        expected_deliverables: [{}, {}, {}, {}],
+      },
+      risk_and_forecasting: {
+        risks: Array.from({ length: 13 }, (_, i) => ({ risk_id: `R-${i}` })),
+        delayed_milestones_forecast: [{}, {}, {}],
+      },
+      blockers_and_actions: {
+        active_blockers: [{}, {}, {}],
+        pending_decisions: [{}, {}],
+        action_items: [
+          ...Array.from({ length: 8 }, () => ({ assigned_person: 'Alice Chen' })),
+          ...Array.from({ length: 4 }, () => ({ assigned_person: 'Unassigned' })),
+        ],
+      },
+    };
+    assert.equal(
+      buildOverviewSummaryText(ecapReport, getDashboardReportData(ecapReport)),
+      'Enterprise Cloud Analytics Platform (ECAP) currently has a Critical health rating. The analysis identified 3 milestones, 4 deliverables, 13 active risks, 3 blockers, 12 action items (4 unassigned), and 2 pending decisions. Delivery forecasts indicate potential delays across 3 milestones.'
+    );
+
+    const dynamicReport = {
+      project_title: 'Atlas Payments',
+      overall_health_status: 'At Risk',
+      scope_and_deliverables: {
+        milestones: [
+          { milestone_id: 'MLS-001', status: 'completed' },
+          { milestone_id: 'MLS-002', status: 'overdue' },
+        ],
+        expected_deliverables: [{}],
+      },
+      risk_and_forecasting: {
+        risks: [{ risk_id: 'R-1' }],
+        delayed_milestones_forecast: [{}, {}, {}],
+      },
+      blockers_and_actions: {
+        active_blockers: [{}],
+        pending_decisions: [{}],
+        action_items: [{ assigned_person: 'Bob Martinez' }],
+      },
+    };
+    assert.equal(
+      buildOverviewSummaryText(dynamicReport, getDashboardReportData(dynamicReport)),
+      'Atlas Payments currently has an At Risk health rating. The analysis identified 2 milestones, 1 deliverable, 1 active risk, 1 blocker, 1 action item, and 1 pending decision. Delivery forecasts indicate potential delays across 1 milestone.'
+    );
+
+    assert.equal(buildOverviewSummaryText(null, getDashboardReportData(null)), null);
+    const overviewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/OverviewDashboard.jsx'),
+      'utf8'
+    );
+    assert.ok(overviewSrc.includes('buildOverviewSummaryText(latestReport, reportData)'));
   });
 });

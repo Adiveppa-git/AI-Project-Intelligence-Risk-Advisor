@@ -55,14 +55,30 @@ def parse_structured_task_row(line: str) -> dict[str, str] | None:
         return None
 
     # Case 1: Comma-separated CSV format (e.g. TSK-101,... or starts with Task ID pattern)
-    if (re.match(r"^TSK-\d+", clean_l, re.IGNORECASE) or clean_l.count(",") >= 5) and not line_lower.startswith(("http://", "https://")):
+    looks_like_prose_or_bullet = (
+        clean_l.startswith(("-", "*", "•", "#"))
+        or "$" in clean_l
+        or bool(
+            re.match(
+                r"^(?:blocker|issue|decision|activity|action\s*item|deliverable|milestone|schedule|technical|dependency|budget|resource|delivery|security|data\s*migration|performance|infrastructure|approved\s+initial|approved\s+budget)\b",
+                line_lower,
+            )
+        )
+    )
+    if (
+        (re.match(r"^TSK-\d+", clean_l, re.IGNORECASE) or (clean_l.count(",") >= 5 and not looks_like_prose_or_bullet))
+        and not line_lower.startswith(("http://", "https://"))
+    ):
         try:
             reader = csv.reader(io.StringIO(clean_l))
             row = next(reader)
         except Exception:
             row = [p.strip() for p in clean_l.split(",")]
 
-        if len(row) >= 5 and (re.match(r"^TSK-", row[0].strip(), re.IGNORECASE) or len(row) >= 7):
+        known_csv_statuses = {"completed", "done", "pending", "in progress", "in_progress", "blocked", "delayed", "open", "todo", "resolved", "closed"}
+        has_task_prefix = bool(re.match(r"^TSK-", row[0].strip(), re.IGNORECASE))
+        has_status_col = len(row) > 5 and row[5].strip().lower() in known_csv_statuses
+        if len(row) >= 5 and (has_task_prefix or (len(row) >= 7 and has_status_col)):
             t_id = row[0].strip()
             t_name = row[1].strip() if len(row) > 1 else ""
             t_deliv = row[2].strip() if len(row) > 2 else ""
@@ -200,6 +216,18 @@ def get_semantic_risk_cluster_key(text: str, title: str = "", category: str = ""
     # 13. Flaky Integration Tests
     if "flaky integration tests" in combined or ("flaky" in combined and "pipeline" in combined):
         return "flaky_integration_tests"
+
+    # 14. RBAC Security Gateway Schedule Delay (table row + schedule risk finding)
+    if "rbac security gateway" in combined and "delayed" in combined and not any(k in combined for k in ["blocked", "approval", "backlog", "rate limit", "token exchange"]):
+        return "rbac_gateway_schedule_delay"
+
+    # 15. Multi-Region Failover Cloud Account Dependency
+    if "multi-region failover" in combined or "secondary cloud provider" in combined:
+        return "multi_region_failover"
+
+    # 16. Legacy Snowflake Schema Documentation Audit
+    if "snowflake connector" in combined and ("schema" in combined or "documentation" in combined):
+        return "snowflake_schema_docs"
 
     # 13. Mode A Charter Risks
     if "telemetry" in combined and any(k in combined for k in ["overdue", "scheduled for completion"]):

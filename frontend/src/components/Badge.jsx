@@ -35,6 +35,8 @@ export default function Badge({ children, variant = 'default', size = 'md' }) {
     active: 'bg-rose-100 text-rose-800 border-rose-200',
     unresolved: 'bg-rose-100 text-rose-800 border-rose-200',
     delayed: 'bg-rose-100 text-rose-800 border-rose-200',
+    overdue: 'bg-rose-100 text-rose-800 border-rose-200',
+    Overdue: 'bg-rose-100 text-rose-800 border-rose-200',
 
     // Formats & Tech
     pdf: 'bg-red-50 text-red-700 border-red-200 font-mono',

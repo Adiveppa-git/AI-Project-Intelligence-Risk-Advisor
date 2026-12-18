@@ -39,23 +39,60 @@ export function computeDocumentStats(res) {
   };
 }
 
+export const SUPPORTED_FILE_EXTENSIONS = ['.pdf', '.docx', '.csv', '.txt'];
+
 export function extractSelectedFiles(fileList) {
   if (!fileList) return [];
   return Array.from(fileList).filter(Boolean);
 }
 
-export async function runSequentialFileOperations(files, operation) {
+export function validateSelectedFiles(fileList) {
+  const selected = extractSelectedFiles(fileList);
+  const validFiles = [];
+  const rejectedFiles = [];
+
+  for (const item of selected) {
+    const name = String(item?.name || '').trim();
+    const dotIdx = name.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
+    if (SUPPORTED_FILE_EXTENSIONS.includes(ext)) {
+      validFiles.push(item);
+    } else {
+      rejectedFiles.push(item);
+    }
+  }
+
+  const totalBytes = validFiles.reduce(
+    (sum, item) => sum + (typeof item?.size === 'number' && Number.isFinite(item.size) ? item.size : 0),
+    0
+  );
+
+  const errorMessage =
+    rejectedFiles.length > 0
+      ? `Unsupported file format for ${rejectedFiles.map((f) => f?.name || 'file').join(', ')}. Supported formats: ${SUPPORTED_FILE_EXTENSIONS.join(', ')}.`
+      : null;
+
+  return { validFiles, rejectedFiles, totalBytes, errorMessage };
+}
+
+export async function runSequentialFileOperations(files, operation, callbacks = {}) {
   const queue = extractSelectedFiles(files);
+  const { onItemStart, onItemComplete } = callbacks || {};
   const results = [];
   const successes = [];
   const failures = [];
   let lastSuccess = null;
 
-  for (const item of queue) {
+  for (let index = 0; index < queue.length; index += 1) {
+    const item = queue[index];
+    const filename = item.name || 'document';
+    if (typeof onItemStart === 'function') {
+      onItemStart({ filename, index, total: queue.length });
+    }
     try {
       const data = await operation(item);
       const entry = {
-        filename: item.name || 'document',
+        filename,
         fileSizeBytes: typeof item.size === 'number' ? item.size : 0,
         ok: true,
         data,
@@ -64,9 +101,12 @@ export async function runSequentialFileOperations(files, operation) {
       results.push(entry);
       successes.push(entry);
       lastSuccess = data;
+      if (typeof onItemComplete === 'function') {
+        onItemComplete(entry, { index, total: queue.length });
+      }
     } catch (err) {
       const entry = {
-        filename: item.name || 'document',
+        filename,
         fileSizeBytes: typeof item.size === 'number' ? item.size : 0,
         ok: false,
         data: null,
@@ -74,6 +114,9 @@ export async function runSequentialFileOperations(files, operation) {
       };
       results.push(entry);
       failures.push(entry);
+      if (typeof onItemComplete === 'function') {
+        onItemComplete(entry, { index, total: queue.length });
+      }
     }
   }
 

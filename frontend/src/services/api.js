@@ -2,30 +2,72 @@
 // API Client for AI Project Intelligence & Risk Advisor Backend
 
 const BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+  import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+
+const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504]);
+
+export function isTransientRequestError(error) {
+  if (!error) return false;
+  if (error.isNetworkError || error.isTimeoutError) return true;
+  if (typeof error.status === 'number' && RETRYABLE_HTTP_STATUSES.has(error.status)) {
+    return true;
+  }
+  const msg = String(error.message || '');
+  return (
+    msg.includes('Failed to fetch') ||
+    msg.includes('NetworkError') ||
+    msg.includes('ECONNREFUSED') ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('network timeout') ||
+    msg.includes('The operation was aborted')
+  );
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /**
- * Centralized API request handler
+ * Centralized API request handler with bounded retries for transient network errors
+ * and optional request timeout. Never retries permanent 4xx validation errors.
  */
-async function request(endpoint, options = {}) {
+async function requestOnce(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
+  const {
+    timeoutMs = 45000,
+    retries: _ignoredRetries,
+    retryDelayMs: _ignoredDelay,
+    buildBody,
+    ...restOptions
+  } = options;
 
-  // Create a valid headers object
-  const headers = { ...(options.headers || {}) };
+  const headers = { ...(restOptions.headers || {}) };
+  const body = typeof buildBody === 'function' ? buildBody() : restOptions.body;
 
-  // Add JSON Content-Type only when the body is not FormData
   if (
-    options.body &&
-    !(options.body instanceof FormData) &&
+    body &&
+    !(body instanceof FormData) &&
     !headers['Content-Type']
   ) {
     headers['Content-Type'] = 'application/json';
   }
 
+  let timeoutId = null;
+  let controller = null;
+  let signal = restOptions.signal;
+
+  if (!signal && typeof AbortController !== 'undefined' && timeoutMs > 0) {
+    controller = new AbortController();
+    signal = controller.signal;
+    timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  }
+
   try {
     const response = await fetch(url, {
-      ...options,
+      ...restOptions,
+      body,
       headers,
+      signal,
     });
 
     if (!response.ok) {
@@ -51,11 +93,23 @@ async function request(endpoint, options = {}) {
 
     return await response.json();
   } catch (error) {
+    if (error?.name === 'AbortError' && controller?.signal?.aborted) {
+      const timeoutErr = new Error(
+        `Request to ${BASE_URL}${endpoint} timed out after ${Math.round(timeoutMs / 1000)}s.`
+      );
+      timeoutErr.isTimeoutError = true;
+      timeoutErr.isNetworkError = true;
+      throw timeoutErr;
+    }
+
     if (
-      error.message &&
+      error?.message &&
       (
         error.message.includes('Failed to fetch') ||
-        error.message.includes('NetworkError')
+        error.message.includes('NetworkError') ||
+        error.message.includes('fetch failed') ||
+        error.message.includes('ECONNRESET') ||
+        error.message.includes('ECONNREFUSED')
       )
     ) {
       const netErr = new Error(
@@ -67,29 +121,54 @@ async function request(endpoint, options = {}) {
     }
 
     throw error;
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
   }
+}
+
+export async function request(endpoint, options = {}) {
+  const maxRetries = Number.isInteger(options.retries) && options.retries > 0 ? options.retries : 0;
+  const retryDelayMs = typeof options.retryDelayMs === 'number' && options.retryDelayMs >= 0 ? options.retryDelayMs : 350;
+
+  let lastError;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await requestOnce(endpoint, options);
+    } catch (error) {
+      lastError = error;
+      if (attempt >= maxRetries || !isTransientRequestError(error)) {
+        throw error;
+      }
+      await sleep(retryDelayMs * (attempt + 1));
+    }
+  }
+  throw lastError;
 }
 
 // API methods
 export const api = {
   // Health & System
   getHealth: (options = {}) =>
-    request('/health', options),
+    request('/health', { retries: 1, retryDelayMs: 250, timeoutMs: 8000, ...options }),
 
   // Milestone 1: Document Ingestion
-  uploadDocument: (file, options = {}) => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    return request('/api/documents/upload', {
+  uploadDocument: (file, options = {}) =>
+    request('/api/documents/upload', {
       method: 'POST',
-      body: formData,
+      retries: 2,
+      timeoutMs: 60000,
+      buildBody: () => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return formData;
+      },
       ...options,
-    });
-  },
+    }),
 
   getDocuments: (options = {}) =>
-    request('/api/documents', options),
+    request('/api/documents', { retries: 1, retryDelayMs: 250, ...options }),
 
   deleteDocument: (documentId, options = {}) =>
     request(`/api/documents/${encodeURIComponent(documentId)}`, {
@@ -104,16 +183,18 @@ export const api = {
     }),
 
   // Milestone 1: RAG Pipeline
-  indexDocument: (file, options = {}) => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    return request('/api/rag/index', {
+  indexDocument: (file, options = {}) =>
+    request('/api/rag/index', {
       method: 'POST',
-      body: formData,
+      retries: 2,
+      timeoutMs: 120000,
+      buildBody: () => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return formData;
+      },
       ...options,
-    });
-  },
+    }),
 
   searchRAG: (queryOrPayload, top_k = 5, options = {}) => {
     let body;
@@ -138,7 +219,7 @@ export const api = {
   },
 
   getRAGStatus: (options = {}) =>
-    request('/api/rag/status', options),
+    request('/api/rag/status', { retries: 1, retryDelayMs: 250, ...options }),
 
   // Milestone 2: Autonomous Agents
   analyzeScope: (
@@ -196,6 +277,7 @@ export const api = {
   ) =>
     request('/api/agents/analyze-project', {
       method: 'POST',
+      timeoutMs: 120000,
       body: JSON.stringify({
         query,
         text,

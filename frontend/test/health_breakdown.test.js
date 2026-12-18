@@ -239,7 +239,7 @@ describe('Milestone 3 Phase 1.2: Health Breakdown Frontend Integration Tests', (
     assert.ok(multiAgentSrc.includes("return { label: 'Not specified', variant: 'default' };"));
     assert.ok(multiAgentSrc.includes('setResult(null);'));
     assert.ok(!multiAgentSrc.includes("d.status || 'Pending'"));
-    assert.ok(scopePageSrc.includes("isUnknown ? 'Not specified' : raw"));
+    assert.ok(scopePageSrc.includes('evaluateDeadlineStatus(del)'));
     assert.ok(!scopePageSrc.includes("del.status || 'Active'"));
 
     // Raw zero-floor clamping detection, milestone distinction, demo labels, and responsive states

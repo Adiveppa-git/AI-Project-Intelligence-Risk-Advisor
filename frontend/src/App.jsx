@@ -141,7 +141,8 @@ export default function App() {
   const handleAnalysisComplete = useCallback((report) => {
     setLatestReport(report);
     setSessionKnowledgeDirty(false);
-  }, []);
+    fetchGlobalStatus(false);
+  }, [fetchGlobalStatus]);
 
   const handleKnowledgeChange = useCallback(() => {
     setKnowledgeVersion((v) => v + 1);

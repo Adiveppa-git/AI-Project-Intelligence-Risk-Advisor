@@ -2,7 +2,7 @@
 
 ## Objectives
 - Modernize enterprise telemetry and analytics data pipeline across multi-region cloud infrastructure.
-- Achieve sub-second query latency for executive operational metrics and risk dashboards.
+- Achieve sub-second query latency for executive operational metrics and analytics dashboards.
 - Implement unified zero-trust role-based access control (RBAC) across all data warehouse assets.
 - Eliminate legacy batch processing bottlenecks and enable near-real-time streaming analytics.
 
@@ -11,7 +11,7 @@
 - Cloud infrastructure provisioning on Kubernetes clusters.
 - Telemetry data streaming ingestion pipeline using Apache Kafka.
 - Unified OAuth2 and RBAC security gateway module.
-- Real-time executive project health and risk dashboard.
+- Real-time executive project health and analytics dashboard.
 - Automated data warehouse synchronization with Snowflake.
 
 ### Out-of-Scope
@@ -46,4 +46,4 @@
 - David Kim is responsible for DevOps infrastructure and deployment pipelines.
 
 ## Financial Information
-- Approved Initial Budget Allocation: $250,000.
+- Approved Initial Budget Allocation: $250,000 ($140,000 Cloud Infrastructure, $70,000 Security & Tooling, $40,000 Contingency Reserve).

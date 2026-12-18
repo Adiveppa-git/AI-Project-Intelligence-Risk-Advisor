@@ -100,3 +100,29 @@ test('RiskAgentPage wires evaluateDeliveryForecast and displays historical forec
   assert.match(riskPageSource, /Historical Forecast:/);
   assert.match(riskPageSource, /forecastDisplay\.statusLabel/);
 });
+
+test('RiskAgentPage hides visible input panel while preserving presets and risk analysis trigger', () => {
+  assert.doesNotMatch(riskPageSource, /Project Risk Log \/ Status Report/);
+  assert.doesNotMatch(riskPageSource, /<textarea\b/);
+  assert.doesNotMatch(riskPageSource, /characters\s*•/);
+  assert.match(riskPageSource, /Risk & Progress Report \(DOCX\)/);
+  assert.match(riskPageSource, /Enterprise Charter/);
+  assert.match(riskPageSource, /Detect Risks & Forecast Delivery/);
+});
+
+test('RiskAgentPage introduction lists all six supported categories matching backend taxonomy and summary chips', () => {
+  assert.match(
+    riskPageSource,
+    /6 core categories:\s*<strong>Schedule, Budget, Dependency, Resource, Bottleneck, and Delivery<\/strong>/,
+  );
+  assert.match(riskPageSource, /Generates delivery forecasts and flags critical resource bottlenecks\./);
+  // Category summary chips include all six categories and derive counts strictly from data.risks
+  assert.match(riskPageSource, /categoryCounts\['Bottleneck'\]/);
+  assert.match(riskPageSource, /\{categoryCounts\['Bottleneck'\]\} Bottleneck/);
+  assert.match(riskPageSource, /\{categoryCounts\['Schedule'\]\} Schedule/);
+  assert.match(riskPageSource, /\{categoryCounts\['Budget'\]\} Budget/);
+  assert.match(riskPageSource, /\{categoryCounts\['Dependency'\]\} Dependency/);
+  assert.match(riskPageSource, /\{categoryCounts\['Resource'\]\} Resource/);
+  assert.match(riskPageSource, /\{categoryCounts\['Delivery'\]\} Delivery/);
+  assert.match(riskPageSource, /risk\.category\?\.toUpperCase\(\)/);
+});

@@ -70,18 +70,15 @@ export default function RiskAgentPage({ preloadedText }) {
           Risk Detection & Delivery Forecasting Agent
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Specialized risk detection classifier that extracts individual risk findings across 5 core categories: <strong>Schedule, Budget, Dependency, Resource, and Delivery</strong>. Generates delivery forecasts and flags critical resource bottlenecks.
+          Specialized risk detection classifier that extracts individual risk findings across 6 core categories: <strong>Schedule, Budget, Dependency, Resource, Bottleneck, and Delivery</strong>. Generates delivery forecasts and flags critical resource bottlenecks.
         </p>
       </div>
 
-      {/* Input Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+      {/* Preset & Analysis Controls */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            Project Risk Log / Status Report
-          </label>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">Presets:</span>
+            <span className="text-xs font-medium text-slate-500">Presets:</span>
             <button
               onClick={() => {
                 setInputText(SAMPLE_DATASETS[2].text);
@@ -89,7 +86,11 @@ export default function RiskAgentPage({ preloadedText }) {
                 setData(null);
                 setError(null);
               }}
-              className="text-xs bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600 px-2 py-1 rounded transition"
+              className={`text-xs px-2.5 py-1 rounded transition font-medium ${
+                selectedFilename === SAMPLE_DATASETS[2].filename
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : 'bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600'
+              }`}
             >
               Risk & Progress Report (DOCX)
             </button>
@@ -100,25 +101,16 @@ export default function RiskAgentPage({ preloadedText }) {
                 setData(null);
                 setError(null);
               }}
-              className="text-xs bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600 px-2 py-1 rounded transition"
+              className={`text-xs px-2.5 py-1 rounded transition font-medium ${
+                selectedFilename === SAMPLE_DATASETS[0].filename
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : 'bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-600'
+              }`}
             >
               Enterprise Charter
             </button>
           </div>
-        </div>
 
-        <textarea
-          rows={6}
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Paste status report, schedule updates, budget logs, or resource allocations..."
-          className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 focus:bg-white leading-relaxed transition"
-        />
-
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-500">
-            {inputText.length} characters • {inputText.split(/\s+/).filter(Boolean).length} words
-          </span>
           <button
             onClick={handleAnalyze}
             disabled={analyzing || !inputText.trim()}
@@ -247,7 +239,17 @@ export default function RiskAgentPage({ preloadedText }) {
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {typeof risk.probability === 'number' && typeof risk.impact === 'number' && (
+                        <span className="font-mono text-[10px] text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded font-semibold">
+                          P:{risk.probability} × I:{risk.impact} = {typeof risk.risk_score === 'number' ? risk.risk_score : risk.probability * risk.impact}
+                        </span>
+                      )}
+                      {risk.owner && (
+                        <span className="text-[10px] text-slate-600 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
+                          Owner: {risk.owner}
+                        </span>
+                      )}
                       <Badge variant="info" size="xs">{risk.category?.toUpperCase()}</Badge>
                       <Badge variant={risk.severity?.toLowerCase()} size="xs">
                         {risk.severity?.toUpperCase()}

@@ -12,6 +12,7 @@ import {
   RefreshCw,
   FolderOpen,
   Trash2,
+  X,
 } from 'lucide-react';
 import Badge from '../components/Badge';
 import { api } from '../services/api';
@@ -22,6 +23,7 @@ import {
   formatFileSize,
   computeDocumentStats,
   extractSelectedFiles,
+  validateSelectedFiles,
   runSequentialFileOperations,
 } from '../utils/documentUtils';
 
@@ -102,13 +104,26 @@ export default function DocumentUpload({
     setIsDragging(false);
   };
 
-  const applySelectedFiles = (selectedFiles, preset = null) => {
+  const applySelectedFiles = (selectedFiles, preset = null, validationError = null) => {
     setFiles(selectedFiles);
     setUploadResult(null);
     setIndexResult(null);
     setBatchResult(null);
-    setError(null);
+    setError(validationError);
     setSelectedPreset(preset);
+  };
+
+  const handleRemoveSelectedFile = (removeIdx) => {
+    setFiles((prev) => prev.filter((_, idx) => idx !== removeIdx));
+    setSelectedPreset(null);
+    setUploadResult(null);
+    setIndexResult(null);
+    setBatchResult(null);
+    setError(null);
+  };
+
+  const handleClearSelectedFiles = () => {
+    applySelectedFiles([], null, null);
   };
 
   const handleDrop = (e) => {
@@ -117,7 +132,8 @@ export default function DocumentUpload({
     setIsDragging(false);
     const dropped = extractSelectedFiles(e.dataTransfer?.files);
     if (dropped.length > 0) {
-      applySelectedFiles(dropped);
+      const { validFiles, errorMessage } = validateSelectedFiles(dropped);
+      applySelectedFiles(validFiles, null, errorMessage);
     }
   };
 
@@ -127,7 +143,8 @@ export default function DocumentUpload({
       e.target.value = '';
     }
     if (selected.length > 0) {
-      applySelectedFiles(selected);
+      const { validFiles, errorMessage } = validateSelectedFiles(selected);
+      applySelectedFiles(validFiles, null, errorMessage);
     }
   };
 
@@ -173,20 +190,17 @@ export default function DocumentUpload({
       if (files.length === 1) {
         const res = await api.indexDocument(files[0]);
         setIndexResult(res);
-        if (typeof onIndexSuccess === 'function') {
-          onIndexSuccess();
-        }
-        // Reload the uploaded documents list to include the newly indexed document
-        await fetchUploadedDocuments();
       } else {
-        const batch = await runSequentialFileOperations(files, (item) => api.indexDocument(item));
-        setBatchResult({ mode: 'index', ...batch });
-        if (batch.successes.length > 0) {
-          if (typeof onIndexSuccess === 'function') {
-            onIndexSuccess();
+        const batch = await runSequentialFileOperations(
+          files,
+          (item) => api.indexDocument(item),
+          {
+            onItemComplete: () => {
+              // Refresh live batch state from confirmed backend results without claiming unconfirmed files
+            },
           }
-          await fetchUploadedDocuments();
-        }
+        );
+        setBatchResult({ mode: 'index', ...batch });
         if (batch.failures.length > 0) {
           setError(
             batch.failures.map((f) => `${f.filename}: ${f.error}`).join(' | ')
@@ -196,6 +210,10 @@ export default function DocumentUpload({
     } catch (err) {
       setError(err.message || 'Failed to index document in vector store');
     } finally {
+      if (typeof onIndexSuccess === 'function') {
+        onIndexSuccess();
+      }
+      await fetchUploadedDocuments();
       setIndexing(false);
     }
   };
@@ -304,8 +322,10 @@ export default function DocumentUpload({
                 return (
                   <button
                     key={p.id}
+                    type="button"
                     onClick={() => handleSelectPreset(p)}
-                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                    title={p.title}
+                    className={`flex flex-col p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                       isSelected
                         ? 'border-indigo-600 bg-indigo-50/70 shadow-xs'
                         : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
@@ -322,8 +342,12 @@ export default function DocumentUpload({
                       </span>
                       {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600" />}
                     </div>
-                    <div className="font-semibold text-xs text-slate-900 truncate">{p.title}</div>
-                    <div className="text-[11px] text-slate-500 truncate mt-0.5">{p.filename}</div>
+                    <div className="font-semibold text-xs text-slate-900 leading-snug line-clamp-2 break-words" title={p.title}>
+                      {p.title}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate mt-auto pt-1" title={p.filename}>
+                      {p.filename}
+                    </div>
                   </button>
                 );
               })}
@@ -364,14 +388,23 @@ export default function DocumentUpload({
                 <div className="text-[11px] text-slate-600 font-mono bg-slate-100 px-2.5 py-0.5 rounded-full">
                   {files.length} files • {(totalSelectedBytes / 1024).toFixed(1)} KB total
                 </div>
-                <div className="flex flex-wrap justify-center gap-1.5 max-h-20 overflow-y-auto px-1">
+                <div className="flex flex-wrap justify-center gap-1.5 max-h-24 overflow-y-auto px-1">
                   {files.map((item, idx) => (
                     <span
                       key={`${item.name}-${idx}`}
-                      className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md font-mono truncate max-w-[200px]"
+                      className="inline-flex items-center gap-1 text-[11px] text-slate-700 bg-slate-50 border border-slate-200 pl-2 pr-1 py-0.5 rounded-md font-mono max-w-[240px]"
                       title={item.name}
                     >
-                      {item.name}
+                      <span className="truncate">{item.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSelectedFile(idx)}
+                        aria-label={`Remove ${item.name}`}
+                        title={`Remove ${item.name}`}
+                        className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
                     </span>
                   ))}
                 </div>
@@ -389,6 +422,18 @@ export default function DocumentUpload({
                   className="hidden"
                 />
               </label>
+
+              {files.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearSelectedFiles}
+                  disabled={uploading || indexing}
+                  className="px-3 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-600 font-semibold text-xs rounded-lg transition border border-slate-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Clear Selection
+                </button>
+              )}
 
               <button
                 onClick={handleUpload}
@@ -456,8 +501,16 @@ export default function DocumentUpload({
                   <div>
                     <p className="font-semibold">
                       {batchResult.mode === 'index'
-                        ? `Batch RAG Indexing Complete (${batchResult.successes.length}/${batchResult.results.length} succeeded)`
-                        : `Batch Metadata Extraction Complete (${batchResult.successes.length}/${batchResult.results.length} succeeded)`}
+                        ? batchResult.failures.length === batchResult.results.length
+                          ? `Batch RAG Indexing Failed (0/${batchResult.results.length} succeeded)`
+                          : batchResult.failures.length > 0
+                          ? `Partial RAG Indexing (${batchResult.successes.length}/${batchResult.results.length} succeeded, ${batchResult.failures.length} failed)`
+                          : `Batch RAG Indexing Complete (${batchResult.successes.length}/${batchResult.results.length} succeeded)`
+                        : batchResult.failures.length === batchResult.results.length
+                        ? `Metadata Extraction Failed (0/${batchResult.results.length} succeeded)`
+                        : batchResult.failures.length > 0
+                        ? `Partial Metadata Extraction (${batchResult.successes.length}/${batchResult.results.length} succeeded, ${batchResult.failures.length} failed)`
+                        : `Metadata Extraction Succeeded (${batchResult.successes.length}/${batchResult.results.length} files)`}
                     </p>
                   </div>
                 </div>
@@ -474,17 +527,32 @@ export default function DocumentUpload({
                 {batchResult.results.map((item, idx) => (
                   <div key={`${item.filename}-${idx}`} className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="font-mono truncate">{item.filename}</span>
-                    <span className="shrink-0 font-medium">
-                      {!item.ok
-                        ? `Failed (${item.error})`
-                        : batchResult.mode === 'index'
-                        ? item.data?.ingestion_status === 'duplicate_unchanged'
-                          ? 'Duplicate (Unchanged)'
-                          : item.data?.ingestion_status === 'updated'
-                          ? `Updated v${item.data?.document?.version ?? 2} (${item.data?.chunks_created ?? 0} chunks)`
-                          : `Indexed (${item.data?.chunks_created ?? 0} chunks)`
-                        : `Extracted (${item.data?.text?.length ?? 0} chars)`}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-medium">
+                        {!item.ok
+                          ? `Failed (${item.error})`
+                          : batchResult.mode === 'index'
+                          ? item.data?.ingestion_status === 'duplicate_unchanged'
+                            ? 'Duplicate (Unchanged)'
+                            : item.data?.ingestion_status === 'updated'
+                            ? `Updated v${item.data?.document?.version ?? 2} (${item.data?.chunks_created ?? 0} chunks)`
+                            : `Indexed (${item.data?.chunks_created ?? 0} chunks)`
+                          : `Extracted (${item.data?.text?.length ?? 0} chars${formatFileSize(item.fileSizeBytes) ? ` · ${formatFileSize(item.fileSizeBytes)}` : ''})`}
+                      </span>
+                      {item.ok && batchResult.mode === 'upload' && item.data && (
+                        <button
+                          type="button"
+                          onClick={() => setUploadResult(item.data)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer border ${
+                            uploadResult?.document_id === item.data.document_id
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {uploadResult?.document_id === item.data.document_id ? 'Inspecting' : 'Inspect'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -623,9 +691,39 @@ export default function DocumentUpload({
                   <Badge variant="info" size="xs">.{uploadResult.file_type}</Badge>
                 </div>
                 <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 text-[11px]">File Size</span>
+                  <span className="font-mono font-bold text-slate-800 text-[11px]">
+                    {formatFileSize(uploadResult.file_size_bytes) || (typeof uploadResult.file_size_bytes === 'number' ? `${uploadResult.file_size_bytes} B` : 'Not specified')}
+                  </span>
+                </div>
+                <div className="col-span-2 flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                  <span className="text-slate-500 text-[11px] shrink-0">Detected Title</span>
+                  <span className="font-semibold text-slate-800 truncate max-w-[200px]" title={uploadResult.detected_title || 'Not detected'}>
+                    {uploadResult.detected_title || 'Not detected'}
+                  </span>
+                </div>
+                <div className="col-span-2 flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                  <span className="text-slate-500 text-[11px] shrink-0">Project Name</span>
+                  <span className="font-medium text-slate-800 truncate max-w-[200px]" title={uploadResult.project_name || 'Not detected'}>
+                    {uploadResult.project_name || 'Not detected'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 text-[11px]">Doc Type</span>
+                  <span className="font-medium text-slate-700 truncate max-w-[110px]" title={uploadResult.document_type || 'Not specified'}>
+                    {uploadResult.document_type || 'Not specified'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
                   <span className="text-slate-500 text-[11px]">Document ID</span>
                   <span className="font-mono text-slate-700 text-[10px] truncate max-w-[80px]" title={uploadResult.document_id}>
                     {uploadResult.document_id}
+                  </span>
+                </div>
+                <div className="col-span-2 flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                  <span className="text-slate-500 text-[11px] shrink-0">Detected Dates</span>
+                  <span className="font-mono text-slate-700 text-[10px] truncate max-w-[210px]" title={uploadResult.detected_dates?.join(', ') || 'None detected'}>
+                    {uploadResult.detected_dates?.length ? uploadResult.detected_dates.join(', ') : 'None detected'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-1 border-b border-slate-100">
@@ -653,7 +751,7 @@ export default function DocumentUpload({
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-slate-500 text-[11px]">Ingested At</span>
+                  <span className="text-slate-500 text-[11px]">Extracted At</span>
                   <span className="text-slate-600 text-[10px]">
                     {(() => {
                       const rawTs = uploadResult.created_at || uploadResult.uploaded_at;

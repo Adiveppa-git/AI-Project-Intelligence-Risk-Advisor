@@ -16,6 +16,7 @@ import EvidenceModal from '../components/EvidenceModal';
 import { api } from '../services/api';
 import { SAMPLE_DATASETS } from '../services/sampleData';
 import { formatDeliverableOwner } from '../utils/dashboardUtils';
+import { evaluateDeadlineStatus } from '../utils/scopeDeadlineUtils';
 
 export default function ScopeAgentPage({ preloadedText }) {
   const [inputText, setInputText] = useState(preloadedText || SAMPLE_DATASETS[0].text);
@@ -53,43 +54,34 @@ export default function ScopeAgentPage({ preloadedText }) {
         </p>
       </div>
 
-      {/* Input Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+      {/* Preset & Analysis Controls */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            Project Scope Input Document
-          </label>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">Presets:</span>
-            {SAMPLE_DATASETS.slice(0, 2).map((s) => (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setInputText(s.text);
-                  setSelectedFilename(s.filename);
-                  setData(null);
-                  setError(null);
-                }}
-                className="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-1 rounded transition"
-              >
-                {s.title.split(' ')[0]}
-              </button>
-            ))}
+            <span className="text-xs font-medium text-slate-500">Presets:</span>
+            {SAMPLE_DATASETS.slice(0, 2).map((s) => {
+              const isActive = selectedFilename === s.filename;
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setInputText(s.text);
+                    setSelectedFilename(s.filename);
+                    setData(null);
+                    setError(null);
+                  }}
+                  className={`text-xs px-2.5 py-1 rounded transition font-medium ${
+                    isActive
+                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                      : 'bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600'
+                  }`}
+                >
+                  {s.title.split(' ')[0]}
+                </button>
+              );
+            })}
           </div>
-        </div>
 
-        <textarea
-          rows={6}
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Paste project charter, scope statement, or team responsibility breakdown..."
-          className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:bg-white leading-relaxed transition"
-        />
-
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-500">
-            {inputText.length} characters • {inputText.split(/\s+/).filter(Boolean).length} words
-          </span>
           <button
             onClick={handleAnalyze}
             disabled={analyzing || !inputText.trim()}
@@ -208,63 +200,58 @@ export default function ScopeAgentPage({ preloadedText }) {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.expected_deliverables?.length ? (
-                    data.expected_deliverables.map((del, i) => (
-                    <tr key={i} className="hover:bg-slate-50 transition">
-                      <td className="py-3 px-3 font-semibold text-slate-800">{del.name}</td>
-                      <td className="py-3 px-3">
-                        {formatDeliverableOwner(del.owner) !== 'Not specified' ? (
-                          <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
-                            <Users className="w-3 h-3 text-slate-500" />
-                            {formatDeliverableOwner(del.owner)}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 italic">Not specified</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 font-mono">
-                        {del.deadline && del.deadline !== 'Not specified' ? del.deadline : (del.target_date && del.target_date !== 'Not specified' ? del.target_date : 'TBD')}
-                      </td>
-                      <td className="py-3 px-3">
-                        {(() => {
-                          const raw = typeof del.status === 'string' ? del.status.trim() : '';
-                          const isUnknown = !raw || raw.toLowerCase() === 'unknown';
-                          const low = raw.toLowerCase();
-                          const variant = isUnknown
-                            ? 'default'
-                            : low.includes('complete')
-                            ? 'low'
-                            : low.includes('delay') || low.includes('at risk')
-                            ? 'delayed'
-                            : low.includes('progress')
-                            ? 'in_progress'
-                            : low === 'pending'
-                            ? 'pending'
-                            : 'medium';
-                          return (
-                            <Badge variant={variant} size="xs">
-                              {isUnknown ? 'Not specified' : raw}
+                    data.expected_deliverables.map((del, i) => {
+                      const deadlineInfo = evaluateDeadlineStatus(del);
+                      return (
+                        <tr key={i} className="hover:bg-slate-50 transition">
+                          <td className="py-3 px-3 font-semibold text-slate-800">{del.name}</td>
+                          <td className="py-3 px-3">
+                            {formatDeliverableOwner(del.owner) !== 'Not specified' ? (
+                              <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+                                <Users className="w-3 h-3 text-slate-500" />
+                                {formatDeliverableOwner(del.owner)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 italic">Not specified</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-slate-600 font-mono">
+                                {deadlineInfo.displayDate}
+                              </span>
+                              <span
+                                data-testid="deliverable-deadline-indicator"
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-medium whitespace-nowrap ${deadlineInfo.badgeClass}`}
+                              >
+                                {deadlineInfo.indicatorLabel}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <Badge variant={deadlineInfo.sourceBadgeVariant} size="xs">
+                              {deadlineInfo.sourceStatusLabel}
                             </Badge>
-                          );
-                        })()}
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        {del.evidence && (
-                          <button
-                            onClick={() => setSelectedEvidence({
-                              title: del.name,
-                              evidence: del.evidence,
-                              filename: del?.source_document || selectedFilename,
-                              source: del?.source_document || selectedFilename,
-                              confidence: typeof del?.confidence === 'number' ? del.confidence : undefined,
-                            })}
-                            className="p-1 text-slate-400 hover:text-blue-600 rounded transition"
-                          >
-                            <Maximize2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                          </td>
+                          <td className="py-3 px-3 text-right">
+                            {del.evidence && (
+                              <button
+                                onClick={() => setSelectedEvidence({
+                                  title: del.name,
+                                  evidence: del.evidence,
+                                  filename: del?.source_document || selectedFilename,
+                                  source: del?.source_document || selectedFilename,
+                                  confidence: typeof del?.confidence === 'number' ? del.confidence : undefined,
+                                })}
+                                className="p-1 text-slate-400 hover:text-blue-600 rounded transition"
+                              >
+                                <Maximize2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr>
                       <td colSpan={5} className="py-4 px-3 text-center text-slate-400 italic">
@@ -287,15 +274,36 @@ export default function ScopeAgentPage({ preloadedText }) {
               </h3>
               <div className="space-y-2">
                 {data.milestones?.length ? (
-                  data.milestones.map((m, idx) => (
-                  <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-xs">
-                    <div className="flex items-center justify-between font-semibold text-slate-800">
-                      <span>{m.title || m.name}</span>
-                      <span className="font-mono text-indigo-600 text-[11px]">{m.target_date || m.date || 'TBD'}</span>
-                    </div>
-                    {m.description && <p className="text-slate-500 text-[11px] mt-1">{m.description}</p>}
-                  </div>
-                ))
+                  data.milestones.map((m, idx) => {
+                    const deadlineInfo = evaluateDeadlineStatus(m);
+                    return (
+                      <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-xs space-y-1.5">
+                        <div className="flex items-start justify-between gap-2 font-semibold text-slate-800">
+                          <span>{m.title || m.name}</span>
+                          <span className="font-mono text-indigo-600 text-[11px] shrink-0">{deadlineInfo.displayDate}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={deadlineInfo.sourceBadgeVariant} size="xs">
+                              {deadlineInfo.sourceStatusLabel}
+                            </Badge>
+                            <span
+                              data-testid="milestone-deadline-indicator"
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-medium whitespace-nowrap ${deadlineInfo.badgeClass}`}
+                            >
+                              {deadlineInfo.indicatorLabel}
+                            </span>
+                          </div>
+                          {formatDeliverableOwner(m.owner) !== 'Not specified' && (
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              {formatDeliverableOwner(m.owner)}
+                            </span>
+                          )}
+                        </div>
+                        {m.description && <p className="text-slate-500 text-[11px]">{m.description}</p>}
+                      </div>
+                    );
+                  })
                 ) : (
                   <p className="text-xs text-slate-400 italic py-2">
                     Not specified — no explicit milestones or target dates found.

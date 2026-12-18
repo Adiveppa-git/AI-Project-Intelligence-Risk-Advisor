@@ -369,16 +369,17 @@ describe('Milestone 3 Phase 2.4: Documentation Workspace Tests', () => {
     assert.ok(sidebarSrc.includes('Project Health Intelligence'));
     assert.ok(sidebarSrc.includes('Documentation Workspace'));
     assert.ok(!sidebarSrc.includes('Project Q&A Assistant'));
+    assert.ok(!sidebarSrc.includes('Multi-Agent Analysis'));
+    assert.ok(!sidebarSrc.includes('RAG Knowledge Base'));
     for (const navigationItem of [
       'Overview Dashboard',
-      'Multi-Agent Analysis',
       'Document Ingestion',
-      'RAG Knowledge Base',
       'Scope & Deliverables',
       'Risk & Forecasting',
       'Blockers & Action Items',
       'Project Health Intelligence',
       'Documentation Workspace',
+      'Architecture & Design',
     ]) {
       assert.ok(sidebarSrc.includes(navigationItem), `missing sidebar item: ${navigationItem}`);
     }

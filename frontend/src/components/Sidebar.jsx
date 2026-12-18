@@ -2,11 +2,9 @@ import React from 'react';
 import {
   LayoutDashboard,
   UploadCloud,
-  Database,
   Target,
   AlertTriangle,
   ShieldAlert,
-  Cpu,
   Activity,
   FileText,
   Layers,
@@ -37,14 +35,12 @@ export default function Sidebar({
       title: 'Executive Intelligence',
       items: [
         { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
-        { id: 'orchestrator', label: 'Multi-Agent Analysis', icon: Cpu },
       ],
     },
     {
       title: 'Project Data',
       items: [
         { id: 'upload', label: 'Document Ingestion', icon: UploadCloud },
-        { id: 'rag', label: 'RAG Knowledge Base', icon: Database },
       ],
     },
     {

@@ -1,5 +1,6 @@
 import hashlib
 import os
+import threading
 import time
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -50,6 +51,7 @@ class RAGPipelineService:
                 "RAG_COLLECTION_NAME", "project_chunks"
             ),
         )
+        self._write_lock = threading.RLock()
 
     @property
     def embedding_model(self) -> str:
@@ -74,39 +76,74 @@ class RAGPipelineService:
         self, document: IngestedDocument
     ) -> tuple[IngestedDocument, int, dict[str, Any]]:
         """Incrementally index, update by filename, or deduplicate identically hashed content."""
-        clean_filename = self._clean_basename(document.filename) or document.filename
-        canon_name = clean_filename.casefold()
-        content_hash = document.content_hash or hashlib.sha256(
-            document.text.encode("utf-8")
-        ).hexdigest()
-        legacy_hash_id = str(
-            uuid5(
-                NAMESPACE_URL,
-                f"project-document:{clean_filename}:{content_hash}",
+        with self._write_lock:
+            clean_filename = self._clean_basename(document.filename) or document.filename
+            canon_name = clean_filename.casefold()
+            content_hash = document.content_hash or hashlib.sha256(
+                document.text.encode("utf-8")
+            ).hexdigest()
+            legacy_hash_id = str(
+                uuid5(
+                    NAMESPACE_URL,
+                    f"project-document:{clean_filename}:{content_hash}",
+                )
             )
-        )
-        filename_stable_id = str(
-            uuid5(NAMESPACE_URL, f"project-document:{canon_name}")
-        )
+            filename_stable_id = str(
+                uuid5(NAMESPACE_URL, f"project-document:{canon_name}")
+            )
 
-        existing_docs = self.list_documents()
-        same_name_docs = [
-            d for d in existing_docs if self._canonical_filename_key(d.get("filename")) == canon_name
-        ]
+            existing_docs = self.list_documents()
+            same_name_docs = [
+                d for d in existing_docs if self._canonical_filename_key(d.get("filename")) == canon_name
+            ]
 
-        # 1. Identical content already exists for the same filename -> skip redundant re-indexing
-        for existing in same_name_docs:
-            existing_hash = existing.get("content_hash")
-            if existing_hash == content_hash or (
-                existing_hash is None and existing.get("document_id") == legacy_hash_id
-            ):
-                preserved_id = str(existing["document_id"])
-                version_int = max(1, int(existing.get("version") or 1))
-                existing_chunks = int(existing.get("chunk_count") or 0)
+            # 1. Identical content already exists for the same filename -> skip redundant re-indexing
+            for existing in same_name_docs:
+                existing_hash = existing.get("content_hash")
+                if existing_hash == content_hash or (
+                    existing_hash is None and existing.get("document_id") == legacy_hash_id
+                ):
+                    preserved_id = str(existing["document_id"])
+                    version_int = max(1, int(existing.get("version") or 1))
+                    existing_chunks = int(existing.get("chunk_count") or 0)
+                    indexed_document = document.model_copy(
+                        update={
+                            "document_id": preserved_id,
+                            "filename": clean_filename,
+                            "content_hash": content_hash,
+                            "version": version_int,
+                        }
+                    )
+                    return indexed_document, existing_chunks, {
+                        "ingestion_status": "duplicate_unchanged",
+                        "duplicate_detected": True,
+                        "replaced_previous_version": False,
+                        "previous_version": version_int,
+                        "message": (
+                            f"'{clean_filename}' already matches indexed content (v{version_int}); "
+                            "no duplicate chunks were created."
+                        ),
+                    }
+
+            # 2. Identical content already exists under a different filename -> avoid duplicate chunks
+            same_hash_other = next(
+                (
+                    d
+                    for d in existing_docs
+                    if d.get("content_hash") == content_hash
+                    and self._canonical_filename_key(d.get("filename")) != canon_name
+                ),
+                None,
+            )
+            if same_hash_other is not None:
+                existing_id = str(same_hash_other["document_id"])
+                existing_fn = str(same_hash_other.get("filename") or "existing document")
+                version_int = max(1, int(same_hash_other.get("version") or 1))
+                existing_chunks = int(same_hash_other.get("chunk_count") or 0)
                 indexed_document = document.model_copy(
                     update={
-                        "document_id": preserved_id,
-                        "filename": clean_filename,
+                        "document_id": existing_id,
+                        "filename": existing_fn,
                         "content_hash": content_hash,
                         "version": version_int,
                     }
@@ -117,90 +154,56 @@ class RAGPipelineService:
                     "replaced_previous_version": False,
                     "previous_version": version_int,
                     "message": (
-                        f"'{clean_filename}' already matches indexed content (v{version_int}); "
-                        "no duplicate chunks were created."
+                        f"Identical content is already indexed as '{existing_fn}' (v{version_int}); "
+                        "duplicate chunks were not added."
                     ),
                 }
 
-        # 2. Identical content already exists under a different filename -> avoid duplicate chunks
-        same_hash_other = next(
-            (
-                d
-                for d in existing_docs
-                if d.get("content_hash") == content_hash
-                and self._canonical_filename_key(d.get("filename")) != canon_name
-            ),
-            None,
-        )
-        if same_hash_other is not None:
-            existing_id = str(same_hash_other["document_id"])
-            existing_fn = str(same_hash_other.get("filename") or "existing document")
-            version_int = max(1, int(same_hash_other.get("version") or 1))
-            existing_chunks = int(same_hash_other.get("chunk_count") or 0)
+            # 3. Same filename with updated content -> preserve primary document_id, bump version, replace stale chunks
+            is_update = len(same_name_docs) > 0
+            if is_update:
+                target_id = str(same_name_docs[0]["document_id"])
+                prev_version = max(int(d.get("version") or 1) for d in same_name_docs)
+                new_version = prev_version + 1
+                extra_legacy_ids = [
+                    str(d["document_id"])
+                    for d in same_name_docs[1:]
+                    if d.get("document_id")
+                ]
+            else:
+                target_id = filename_stable_id
+                prev_version = None
+                new_version = 1
+                extra_legacy_ids = []
+
             indexed_document = document.model_copy(
                 update={
-                    "document_id": existing_id,
-                    "filename": existing_fn,
+                    "document_id": target_id,
+                    "filename": clean_filename,
                     "content_hash": content_hash,
-                    "version": version_int,
+                    "version": new_version,
                 }
             )
-            return indexed_document, existing_chunks, {
-                "ingestion_status": "duplicate_unchanged",
-                "duplicate_detected": True,
-                "replaced_previous_version": False,
-                "previous_version": version_int,
+            chunks = self.chunker.chunk_document(indexed_document.model_dump())
+            # Compute embeddings before mutating ChromaDB so failures preserve existing documents
+            embeddings = self.embedding_service.embed_documents(
+                [chunk.text for chunk in chunks]
+            )
+            stored = self.vector_store.index_chunks(chunks, embeddings)
+            for extra_id in extra_legacy_ids:
+                self.vector_store.delete_document(extra_id)
+
+            return indexed_document, stored, {
+                "ingestion_status": "updated" if is_update else "indexed",
+                "duplicate_detected": False,
+                "replaced_previous_version": is_update,
+                "previous_version": prev_version,
                 "message": (
-                    f"Identical content is already indexed as '{existing_fn}' (v{version_int}); "
-                    "duplicate chunks were not added."
+                    f"Updated '{document.filename}' to v{new_version} ({stored} chunk(s); stale chunks removed)."
+                    if is_update
+                    else f"Indexed '{document.filename}' incrementally ({stored} chunk(s))."
                 ),
             }
-
-        # 3. Same filename with updated content -> preserve primary document_id, bump version, replace stale chunks
-        is_update = len(same_name_docs) > 0
-        if is_update:
-            target_id = str(same_name_docs[0]["document_id"])
-            prev_version = max(int(d.get("version") or 1) for d in same_name_docs)
-            new_version = prev_version + 1
-            extra_legacy_ids = [
-                str(d["document_id"])
-                for d in same_name_docs[1:]
-                if d.get("document_id")
-            ]
-        else:
-            target_id = filename_stable_id
-            prev_version = None
-            new_version = 1
-            extra_legacy_ids = []
-
-        indexed_document = document.model_copy(
-            update={
-                "document_id": target_id,
-                "filename": clean_filename,
-                "content_hash": content_hash,
-                "version": new_version,
-            }
-        )
-        chunks = self.chunker.chunk_document(indexed_document.model_dump())
-        # Compute embeddings before mutating ChromaDB so failures preserve existing documents
-        embeddings = self.embedding_service.embed_documents(
-            [chunk.text for chunk in chunks]
-        )
-        stored = self.vector_store.index_chunks(chunks, embeddings)
-        for extra_id in extra_legacy_ids:
-            self.vector_store.delete_document(extra_id)
-
-        return indexed_document, stored, {
-            "ingestion_status": "updated" if is_update else "indexed",
-            "duplicate_detected": False,
-            "replaced_previous_version": is_update,
-            "previous_version": prev_version,
-            "message": (
-                f"Updated '{document.filename}' to v{new_version} ({stored} chunk(s); stale chunks removed)."
-                if is_update
-                else f"Indexed '{document.filename}' incrementally ({stored} chunk(s))."
-            ),
-        }
 
     @staticmethod
     def _normalize_doc_ids(

@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ async def upload_document(
     content = await file.read(DEFAULT_MAX_FILE_SIZE_BYTES + 1)
     await file.close()
     try:
-        return ingestion_service.ingest(file.filename, content)
+        return await run_in_threadpool(ingestion_service.ingest, file.filename, content)
     except DocumentIngestionError as exc:
         message = str(exc)
         code = (
