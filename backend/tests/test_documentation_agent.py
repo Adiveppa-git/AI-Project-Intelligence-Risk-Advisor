@@ -932,7 +932,7 @@ def test_orchestrator_multi_document_rag_filtering_and_sample_csv_completed_work
     assert "TSK-101" in completed_ids
     tsk_101 = next(item for item in bundle.status_report.completed_work if item.item_id == "TSK-101")
     assert tsk_101.title == "Deploy Kafka Ingestion Brokers"
-    assert tsk_101.owner == "Alice Chen"
+    assert tsk_101.owner == "Priya Nair"
     assert tsk_101.completed_or_target_date == "2026-08-10"
     assert any(ev.filename == "task_list.csv" for ev in tsk_101.evidence)
     assert "TSK-102" not in completed_ids

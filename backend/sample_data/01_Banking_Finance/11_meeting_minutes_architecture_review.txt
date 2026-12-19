@@ -2,7 +2,7 @@
 - Project Title: Enterprise Digital Banking Modernization Platform
 - Date: 2026-10-22
 - Note Taker: Rajesh Nair (Principal Technical Architect)
-- Attendees: Rajesh Nair, Kevin Wu, Hannah Lindqvist, Daniel Okafor, Arthur Pendelton
+- Attendees: Rajesh Nair, Vikram Desai, Ananya Chatterjee, Karthik Rao, Suresh Gowda
 
 ## Agenda & Technical Discussions
 - Reviewed HSM v4.8 firmware delay impact on mTLS key rotation timeline (BLK-001).
@@ -14,5 +14,5 @@
 - Architecture mandated deterministic EBCDIC sanitization rather than silent record truncation.
 
 ## Action Items Assigned
-- Hannah Lindqvist to isolate all 1,840 failing EBCDIC patterns by 2026-11-01.
-- Arthur Pendelton to prepare contingency draw request DEC-003 for CFO review.
+- Ananya Chatterjee to isolate all 1,840 failing EBCDIC patterns by 2026-11-01.
+- Suresh Gowda to prepare contingency draw request DEC-003 for CFO review.

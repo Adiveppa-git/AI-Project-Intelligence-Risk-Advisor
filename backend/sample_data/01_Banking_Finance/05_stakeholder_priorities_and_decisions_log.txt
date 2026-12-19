@@ -1,19 +1,19 @@
 # Project Title: Enterprise Digital Banking Modernization Platform
-- Author: Elena Rostova (Project Manager)
+- Author: Kavita Deshpande (Project Manager)
 - Organization: Meridian Horizon Financial Group (Fictional Enterprise)
 - Log Period: 2026-05-01 to 2026-11-18
 
 ## Competing Stakeholder Priorities & Trade-Off Debates
-- Product Management pushed to launch Wave 1 instant wires on November 1 ahead of holiday retail volume, whereas Security (Kevin Wu) refused sign-off until HSM firmware CVE-remediation and penetration retests complete.
-- DBA (Hannah Lindqvist) and Backend Lead (Daniel Okafor) disagreed on interest accrual rounding precision (4-decimal intermediate vs immediate 2-decimal DB2 match); resolved in ADR-014.
-- IT Finance (Arthur Pendelton) flagged $198,000 overrun risk from running full DB2 + Kubernetes shadow clusters simultaneously for an extra 6 weeks.
+- Product Management pushed to launch Wave 1 instant wires on November 1 ahead of holiday retail volume, whereas Security (Vikram Desai) refused sign-off until HSM firmware CVE-remediation and penetration retests complete.
+- DBA (Ananya Chatterjee) and Backend Lead (Karthik Rao) disagreed on interest accrual rounding precision (4-decimal intermediate vs immediate 2-decimal DB2 match); resolved in ADR-014.
+- IT Finance (Suresh Gowda) flagged $198,000 overrun risk from running full DB2 + Kubernetes shadow clusters simultaneously for an extra 6 weeks.
 
 ## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
 - DEC-001 (Resolved 2026-07-14 by Architecture Board): Standardized Ledger rounding on Decimal(18,4) mid-calculation with half-even legacy DB2 export adapter; resolved Sprint 1 parity failures in DEL-1.
 - DEC-002 (Resolved 2026-09-02 by Steering Committee): Deferred corporate multi-currency FX wires out of Release 1 to protect MS-4 December cutover date.
 
 ## Pending Decisions
-- Decision 1 (DEC-003): Pending decision on authorizing $110,000 from contingency reserve to fund extended dual-run DB2 mainframe MIPS during HSM delay (Decision Maker: Arthur Pendelton & CFO Office, Deadline: 2026-11-24).
+- Decision 1 (DEC-003): Pending decision on authorizing $110,000 from contingency reserve to fund extended dual-run DB2 mainframe MIPS during HSM delay (Decision Maker: Suresh Gowda & CFO Office, Deadline: 2026-11-24).
 - Decision 2 (DEC-004): Pending decision on waiving legacy batch cutover grace window from 21 days to 14 days for Wave 2 cohorts (Decision Maker: Operations Director, Deadline: 2026-11-28).
 
 ## Stakeholder Sign-Off & Feedback

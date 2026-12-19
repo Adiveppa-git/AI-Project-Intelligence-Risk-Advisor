@@ -1,11 +1,11 @@
 # Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
-- Prepared By: Elena Voronova (Principal Cloud & IAM Engineer)
+- Prepared By: Madhuri Iyer (Principal Cloud & IAM Engineer)
 - Assessment Date: 2026-11-17
 - Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
 
 ## Current Blockers
-- Blocker 1 (BLK-001): Three legacy finance tax batch containers fail strict Istio SPIFFE mTLS ALPN handshakes, halting cluster-wide default-deny enforcement and MS-2 (Owner: Tariq Vance, Severity: Critical).
-- Blocker 2 (BLK-002): Cloud EDR vendor posture verification webhook times out at 09:00 login peaks, locking out 4% of authorized laptops intermittently (Owner: Elena Voronova, Severity: High).
+- Blocker 1 (BLK-001): Three legacy finance tax batch containers fail strict Istio SPIFFE mTLS ALPN handshakes, halting cluster-wide default-deny enforcement and MS-2 (Owner: Sameer Deshpande, Severity: Critical).
+- Blocker 2 (BLK-002): Cloud EDR vendor posture verification webhook times out at 09:00 login peaks, locking out 4% of authorized laptops intermittently (Owner: Madhuri Iyer, Severity: High).
 - Blocker 3 (BLK-003): Cloud storage bucket compliance scanner emits missing region tags on 12 legacy archive accounts (Owner: Unassigned, Severity: Medium).
 
 ## Unresolved Issues
@@ -21,7 +21,7 @@
 - External EDR SaaS Vendor -> API burst SLA remediation / posture cache validation.
 
 ## Action Items
-- Action Item 1 (ACT-003): Tariq Vance to deploy isolated L4 Envoy mTLS sidecar wrapper for the 3 legacy batch pods pending DEC-003 by 2026-11-23 (Priority: Critical).
-- Action Item 2 (ACT-004): Elena Voronova to implement 10-minute signed local posture cache + circuit breaker in ZTNA proxy by 2026-11-21 (Priority: High).
+- Action Item 1 (ACT-003): Sameer Deshpande to deploy isolated L4 Envoy mTLS sidecar wrapper for the 3 legacy batch pods pending DEC-003 by 2026-11-23 (Priority: Critical).
+- Action Item 2 (ACT-004): Madhuri Iyer to implement 10-minute signed local posture cache + circuit breaker in ZTNA proxy by 2026-11-21 (Priority: High).
 - Action Item 3 (ACT-005): Tag and baseline 12 legacy archive S3/Blob storage accounts in compliance scanner (Assigned to: Unassigned, Deadline: 2026-11-24, Priority: Medium).
-- Action Item 4 (ACT-006): Derrick Brooks to run live defensive ransomware containment tabletop drill verifying <15m MTTR by 2026-11-26 (Priority: High).
+- Action Item 4 (ACT-006): Yashwant Chauhan to run live defensive ransomware containment tabletop drill verifying <15m MTTR by 2026-11-26 (Priority: High).

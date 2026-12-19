@@ -1,5 +1,5 @@
 Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
-CC-301,Storefront & Search,210000,205000,210000,0,Ryan Cooper,On budget
-CC-302,"OMS, Inventory & Dual-PSP",290000,278000,312000,-22000,Sonia Alvarez,Micro-batch refactor overhead
-CC-303,Cloud Peak Load Infra & SRE,170000,162000,190000,-20000,Liam O'Connor,8x k6 cluster scale tests
+CC-301,Storefront & Search,210000,205000,210000,0,Pranav Kulkarni,On budget
+CC-302,"OMS, Inventory & Dual-PSP",290000,278000,312000,-22000,Swati Joshi,Micro-batch refactor overhead
+CC-303,Cloud Peak Load Infra & SRE,170000,162000,190000,-20000,Gaurav Mishra,8x k6 cluster scale tests
 CC-304,Customer Analytics Lakehouse,150000,100000,150000,0,Maya Sharma,Tracking cleanly

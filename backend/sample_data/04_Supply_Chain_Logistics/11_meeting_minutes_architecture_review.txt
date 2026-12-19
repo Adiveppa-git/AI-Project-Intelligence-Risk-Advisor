@@ -1,8 +1,8 @@
 # Meeting Minutes: Carrier EDI Compliance & Weather API Budget Sync
 - Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
 - Date: 2026-10-26
-- Note Taker: Derek Wallace (Regional Fleet & Warehouse Operations Manager)
-- Attendees: Derek Wallace, Anita Deshmukh, Martin Becker, Trevor Donovan
+- Note Taker: Ashok Chawla (Regional Fleet & Warehouse Operations Manager)
+- Attendees: Ashok Chawla, Anita Deshmukh, Harish Menon, Manish Tiwari
 
 ## Agenda & Technical Discussions
 - Reviewed 2 remaining non-compliant Tier-1 suppliers still missing SSCC barcodes.

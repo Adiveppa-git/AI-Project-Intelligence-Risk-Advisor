@@ -269,7 +269,7 @@ def test_indexed_single_and_multi_document_rag_and_csv_completed_work(
     tsk_101 = next((item for item in completed_work if item["item_id"] == "TSK-101"), None)
     assert tsk_101 is not None
     assert tsk_101["title"] == "Deploy Kafka Ingestion Brokers"
-    assert tsk_101["owner"] == "Alice Chen"
+    assert tsk_101["owner"] == "Priya Nair"
     assert tsk_101["completed_or_target_date"] == "2026-08-10"
     assert any(ev["filename"] == "task_list.csv" for ev in tsk_101["evidence"])
     assert not any(item["item_id"] == "TSK-102" for item in completed_work)

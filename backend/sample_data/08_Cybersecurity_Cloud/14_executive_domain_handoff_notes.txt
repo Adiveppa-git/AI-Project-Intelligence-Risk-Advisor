@@ -1,6 +1,6 @@
 # Executive Operations & Budget Handover — Enterprise Cloud Security and Zero Trust Modernization Platform
 - Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
-- Prepared By: Samuel Cho (GRC Compliance Officer)
+- Prepared By: Vivek Subramanian (GRC Compliance Officer)
 - Review Date: 2026-11-17
 
 ## Budget Variance & Cost Forecast Summary

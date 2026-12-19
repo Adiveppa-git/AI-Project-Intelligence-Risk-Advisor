@@ -82,7 +82,7 @@ Across each project, documents originate from collaborating specialists includin
 - **Summary:** Streams 15-second OpenConfig gNMI/VES RAN telemetry and SNMPv3 backhaul metrics into Flink/Neo4j topology fault correlation and ClickHouse KPI stores for B2B 5G network slice SLAs and PRB capacity planning.
 - **Suggested Questions:**
   - *"Why does Neo4j alarm compression remain capped at 52% under BLK-001?"*
-  - *"What workaround did Kenji Takahashi propose for Vendor-B optical topology?"*
+  - *"What workaround did Raghavendra Rao propose for Vendor-B optical topology?"*
   - *"Which 5G cell sectors show PRB congestion above 85%?"*
 
 ### 6. `06_Manufacturing_Industry` — Smart Manufacturing and Industrial IoT Monitoring Platform

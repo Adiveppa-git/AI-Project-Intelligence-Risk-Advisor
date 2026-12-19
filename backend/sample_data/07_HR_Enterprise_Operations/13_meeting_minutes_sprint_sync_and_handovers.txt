@@ -1,8 +1,8 @@
 # Meeting Minutes: Department Shift Attendance & California Break-Penalty Sync
 - Project Title: Enterprise Workforce and Human Capital Management Platform
 - Date: 2026-11-16
-- Note Taker: Miriam Gallagher (HR Transformation Program Manager)
-- Attendees: Miriam Gallagher, Devika Sen, Tariq Al-Mansoor, Lauren Kim
+- Note Taker: Sunita Bhattacharya (HR Transformation Program Manager)
+- Attendees: Sunita Bhattacharya, Devika Sen, Faisal Khan, Anjali Menon
 
 ## Team Status & Handover Checkpoints
 - Confirmed Manufacturing clock DST timezone offset mapping fix.

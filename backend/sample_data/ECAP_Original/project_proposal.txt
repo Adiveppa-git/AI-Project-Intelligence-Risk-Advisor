@@ -24,26 +24,26 @@
 - Target End Date: 2026-12-15
 
 ## Expected Deliverables
-- Deliverable 1: Cloud Telemetry Ingestion Pipeline (Owner: Alice Chen, Deadline: 2026-08-15, Status: In progress)
-- Deliverable 2: Unified RBAC Security Gateway (Owner: Bob Martinez, Deadline: 2026-09-30, Status: Pending)
-- Deliverable 3: Real-Time Executive Dashboard (Owner: Carol Vance, Deadline: 2026-11-20, Status: Pending)
-- Deliverable 4: Automated Data Warehouse Sync (Owner: David Kim, Deadline: 2026-12-01, Status: Pending)
+- Deliverable 1: Cloud Telemetry Ingestion Pipeline (Owner: Priya Nair, Deadline: 2026-08-15, Status: In progress)
+- Deliverable 2: Unified RBAC Security Gateway (Owner: Arjun Reddy, Deadline: 2026-09-30, Status: Pending)
+- Deliverable 3: Real-Time Executive Dashboard (Owner: Sneha Kulkarni, Deadline: 2026-11-20, Status: Pending)
+- Deliverable 4: Automated Data Warehouse Sync (Owner: Rahul Sharma, Deadline: 2026-12-01, Status: Pending)
 
 ## Project Milestones
-- Milestone 1: Architectural Foundation & Cloud Ingestion - Target Date: 2026-08-30 (Owner: Alice Chen)
-- Milestone 2: Security Sign-off & Warehouse Integration - Target Date: 2026-10-15 (Owner: Bob Martinez)
-- Milestone 3: Production Rollout & User Acceptance - Target Date: 2026-12-10 (Owner: David Kim)
+- Milestone 1: Architectural Foundation & Cloud Ingestion - Target Date: 2026-08-30 (Owner: Priya Nair)
+- Milestone 2: Security Sign-off & Warehouse Integration - Target Date: 2026-10-15 (Owner: Arjun Reddy)
+- Milestone 3: Production Rollout & User Acceptance - Target Date: 2026-12-10 (Owner: Rahul Sharma)
 
 ## Important Deadlines
-- Infrastructure Freeze Deadline is 2026-10-01 (Owner: David Kim)
-- Security Compliance Audit Deadline is 2026-10-15 (Owner: Bob Martinez)
-- User Acceptance Testing Deadline is 2026-11-25 (Owner: Carol Vance)
+- Infrastructure Freeze Deadline is 2026-10-01 (Owner: Rahul Sharma)
+- Security Compliance Audit Deadline is 2026-10-15 (Owner: Arjun Reddy)
+- User Acceptance Testing Deadline is 2026-11-25 (Owner: Sneha Kulkarni)
 
 ## Team Responsibilities
-- Alice Chen is responsible for ingestion pipeline and streaming architecture.
-- Bob Martinez is responsible for security gateway and access control.
-- Carol Vance is responsible for dashboard UI and frontend visualizations.
-- David Kim is responsible for DevOps infrastructure and deployment pipelines.
+- Priya Nair is responsible for ingestion pipeline and streaming architecture.
+- Arjun Reddy is responsible for security gateway and access control.
+- Sneha Kulkarni is responsible for dashboard UI and frontend visualizations.
+- Rahul Sharma is responsible for DevOps infrastructure and deployment pipelines.
 
 ## Financial Information
 - Approved Initial Budget Allocation: $250,000.

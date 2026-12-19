@@ -2,7 +2,7 @@
 - Project Title: 5G Network Operations and Service Assurance Platform
 - Date: 2026-11-12
 - Note Taker: Sanjay Verma (National NOC Operations Lead)
-- Attendees: Sanjay Verma, Farah Siddiqui, Tara Jenkins, Gavin Mercer
+- Attendees: Sanjay Verma, Farah Siddiqui, Pallavi Gokhale, Ramesh Shetty
 
 ## Team Status & Handover Checkpoints
 - NOC Ops pushed back on premature ITSM auto-ticketing before rain-fade hysteresis tunes.

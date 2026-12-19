@@ -1,11 +1,11 @@
 # Project Title: Omnichannel Retail Intelligence and Order Management Platform
-- Prepared By: Sonia Alvarez (Backend & Payments Developer)
+- Prepared By: Swati Joshi (Backend & Payments Developer)
 - Assessment Date: 2026-11-05
 - Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
 
 ## Current Blockers
-- Blocker 1 (BLK-001): Store POS sync middleware crashes when batch SKU updates exceed 150 items, halting real-time BOPIS stock parity and MS-2 (Owner: Sonia Alvarez, Severity: Critical).
-- Blocker 2 (BLK-002): Secondary PSP failover webhook HMAC verification fails in pre-prod due to mismatched sandbox signing key (Owner: Liam O'Connor, Severity: High).
+- Blocker 1 (BLK-001): Store POS sync middleware crashes when batch SKU updates exceed 150 items, halting real-time BOPIS stock parity and MS-2 (Owner: Swati Joshi, Severity: Critical).
+- Blocker 2 (BLK-002): Secondary PSP failover webhook HMAC verification fails in pre-prod due to mismatched sandbox signing key (Owner: Gaurav Mishra, Severity: High).
 - Blocker 3 (BLK-003): Cart soft-lock TTL cleanup job lags during 2,400 checkouts/min flash-sale spikes (Owner: Unassigned, Severity: High).
 
 ## Unresolved Issues
@@ -21,7 +21,7 @@
 - PSP-Beta Sandbox Operations -> Signing certificate synchronization.
 
 ## Action Items
-- Action Item 1 (ACT-003): Sonia Alvarez to chunk POS delta payloads into 100-SKU micro-batches as workaround for BLK-001 by 2026-11-10 (Priority: Critical).
-- Action Item 2 (ACT-004): Liam O'Connor to rotate PSP-Beta HMAC key in Kubernetes secrets and re-verify QA failover by 2026-11-09 (Priority: High).
+- Action Item 1 (ACT-003): Swati Joshi to chunk POS delta payloads into 100-SKU micro-batches as workaround for BLK-001 by 2026-11-10 (Priority: Critical).
+- Action Item 2 (ACT-004): Gaurav Mishra to rotate PSP-Beta HMAC key in Kubernetes secrets and re-verify QA failover by 2026-11-09 (Priority: High).
 - Action Item 3 (ACT-005): Benchmark Redis keyspace eviction & Lua expiry under 8x load (Assigned to: Unassigned, Deadline: 2026-11-12, Priority: High).
-- Action Item 4 (ACT-006): Ryan Cooper to resolve mobile Safari cart drawer CSS overflow bug by 2026-11-11 (Priority: Medium).
+- Action Item 4 (ACT-006): Pranav Kulkarni to resolve mobile Safari cart drawer CSS overflow bug by 2026-11-11 (Priority: Medium).

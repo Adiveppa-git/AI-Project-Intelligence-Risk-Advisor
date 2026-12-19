@@ -1,11 +1,11 @@
 # Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
-- Prepared By: Carlos Mendez (Backend Systems Developer)
+- Prepared By: Deepak Nair (Backend Systems Developer)
 - Assessment Date: 2026-11-10
 - Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
 
 ## Current Blockers
 - Blocker 1 (BLK-001): Two remaining Tier-1 suppliers emit X12 4010 ASN documents missing pallet SSCC identifiers, blocking automated warehouse dock receiving and MS-2 completion (Owner: Anita Deshmukh, Severity: Critical).
-- Blocker 2 (BLK-002): Third-party Weather/Traffic routing enrichment API exceeded quota limits, stalling dynamic ETA recalculation QA tests (Owner: Martin Becker, Severity: High).
+- Blocker 2 (BLK-002): Third-party Weather/Traffic routing enrichment API exceeded quota limits, stalling dynamic ETA recalculation QA tests (Owner: Harish Menon, Severity: High).
 - Blocker 3 (BLK-003): 40 leased refrigerated trailers report intermittent sensor dropouts on rural corridors (Owner: Unassigned, Severity: Medium).
 
 ## Unresolved Issues
@@ -22,6 +22,6 @@
 
 ## Action Items
 - Action Item 1 (ACT-003): Anita Deshmukh to onboard remaining 2 Tier-1 suppliers onto interim CSV ASN portal or validate patched 856 feed by 2026-11-15 (Priority: Critical).
-- Action Item 2 (ACT-004): Martin Becker to finalize DEC-003 API quota upgrade or local tile caching fallback by 2026-11-16 (Priority: High).
+- Action Item 2 (ACT-004): Harish Menon to finalize DEC-003 API quota upgrade or local tile caching fallback by 2026-11-16 (Priority: High).
 - Action Item 3 (ACT-005): Audit 40 leased cold-chain trailer BLE gateways and assign field maintenance schedule (Assigned to: Unassigned, Deadline: 2026-11-19, Priority: Medium).
-- Action Item 4 (ACT-006): Chloe Martin to enable WebGL/Supercluster map marker clustering for >650 trailers by 2026-11-17 (Priority: Medium).
+- Action Item 4 (ACT-006): Tanvi Patwardhan to enable WebGL/Supercluster map marker clustering for >650 trailers by 2026-11-17 (Priority: Medium).

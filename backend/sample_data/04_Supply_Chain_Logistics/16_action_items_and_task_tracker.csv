@@ -1,7 +1,7 @@
 Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
 ACT-001,Deploy CSV ASN fallback portal per DEC-001,DEL-3,Anita Deshmukh,High,Completed,2026-08-28,DEC-001,Active for 18 regional carriers
-ACT-002,Clean historical expedite codes & validate 13.4% MAPE,DEL-4,Lydia Vance,High,Completed,2026-11-02,None,Signed off by Merchandising
+ACT-002,Clean historical expedite codes & validate 13.4% MAPE,DEL-4,Nandini Krishnan,High,Completed,2026-11-02,None,Signed off by Merchandising
 ACT-003,Certify final 2 Tier-1 carriers on EDI 856/CSV,DEL-3,Anita Deshmukh,Critical,In progress,2026-11-15,BLK-001,Required for MS-2 closure
-ACT-004,Resolve weather/traffic ETA API quota (DEC-003),DEL-2,Martin Becker,High,Pending,2026-11-16,BLK-002,Awaiting budget decision
+ACT-004,Resolve weather/traffic ETA API quota (DEC-003),DEL-2,Harish Menon,High,Pending,2026-11-16,BLK-002,Awaiting budget decision
 ACT-005,Audit 40 leased reefer trailer BLE gateways,DEL-2,Unassigned,Medium,Pending,2026-11-19,BLK-003,Field ops owner needed
-ACT-006,Enable Supercluster map markers for 650 trucks,DEL-5,Chloe Martin,Medium,In progress,2026-11-17,None,UI performance optimization
+ACT-006,Enable Supercluster map markers for 650 trucks,DEL-5,Tanvi Patwardhan,Medium,In progress,2026-11-17,None,UI performance optimization

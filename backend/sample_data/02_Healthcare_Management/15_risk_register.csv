@@ -1,6 +1,6 @@
 Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
-RSK-001,Delivery,Critical,0.80,0.95,Victor Alvarez,Open,BLK-001 / MS-2,LIS vendor non-standard HL7 OBX-5 unit parsing drops abnormal lab flags,Hold DEL-3 rollout; enforce 100% synthetic replay pass before cutover
-RSK-002,Schedule,High,0.75,0.85,Claire Bennett,Open,MS-2 / MS-4,28-day MS-2 delay compresses hospital parallel shadow week prior to Dec 10,Decouple Clinic 1 scheduling launch or shift inpatient lab go-live by 2 weeks
-RSK-003,Security,High,0.60,0.80,Aisha Grant,Open,BLK-002,Expired ADFS PACS certificate delays integrated radiology SSO testing,Expedite hospital AD certificate issuance by Nov 19
+RSK-001,Delivery,Critical,0.80,0.95,Rohan Deshmukh,Open,BLK-001 / MS-2,LIS vendor non-standard HL7 OBX-5 unit parsing drops abnormal lab flags,Hold DEL-3 rollout; enforce 100% synthetic replay pass before cutover
+RSK-002,Schedule,High,0.75,0.85,Meenakshi Sundaram,Open,MS-2 / MS-4,28-day MS-2 delay compresses hospital parallel shadow week prior to Dec 10,Decouple Clinic 1 scheduling launch or shift inpatient lab go-live by 2 weeks
+RSK-003,Security,High,0.60,0.80,Neha Patil,Open,BLK-002,Expired ADFS PACS certificate delays integrated radiology SSO testing,Expedite hospital AD certificate issuance by Nov 19
 RSK-004,Technical,Medium,0.65,0.60,Unassigned,Open,BLK-003 / ACT-006,"Clinician tablet offline cache stalls above 1,500 synthetic charts",Batch IndexedDB sync into 250-record chunks
-RSK-005,Budget,Medium,0.55,0.50,Claire Bennett,Open,CC-202,"Extra vendor HL7 testing weeks projected +$52,000 over approved baseline","Draw from $95,000 Clinical Safety Contingency Reserve"
+RSK-005,Budget,Medium,0.55,0.50,Meenakshi Sundaram,Open,CC-202,"Extra vendor HL7 testing weeks projected +$52,000 over approved baseline","Draw from $95,000 Clinical Safety Contingency Reserve"

@@ -1,6 +1,6 @@
 # Executive Operations & Budget Handover — Hospital Management and Patient Data Integration Platform
 - Project Title: Hospital Management and Patient Data Integration Platform
-- Prepared By: Grace Lin (Hospital Operations Manager)
+- Prepared By: Shreya Bose (Hospital Operations Manager)
 - Review Date: 2026-11-12
 
 ## Budget Variance & Cost Forecast Summary

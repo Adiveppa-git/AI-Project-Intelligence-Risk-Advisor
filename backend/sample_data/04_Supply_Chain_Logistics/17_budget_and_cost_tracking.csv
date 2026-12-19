@@ -1,5 +1,5 @@
 Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
-CC-401,Warehouse Dock & Yard Hub,310000,301000,306000,4000,Carlos Mendez,Completed on budget
+CC-401,Warehouse Dock & Yard Hub,310000,301000,306000,4000,Deepak Nair,Completed on budget
 CC-402,EDI Gateway & Carrier Onboarding,280000,265000,310000,-30000,Anita Deshmukh,Extra Tier-1 mapping effort
-CC-403,"Telematics, Maps & Weather API",290000,242000,296000,-6000,Martin Becker,Pending DEC-003 upgrade
-CC-404,Demand Forecasting & QA,240000,157000,236000,4000,Lydia Vance,Tracking cleanly
+CC-403,"Telematics, Maps & Weather API",290000,242000,296000,-6000,Harish Menon,Pending DEC-003 upgrade
+CC-404,Demand Forecasting & QA,240000,157000,236000,4000,Nandini Krishnan,Tracking cleanly

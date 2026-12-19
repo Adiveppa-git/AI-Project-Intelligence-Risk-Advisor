@@ -4,7 +4,7 @@
 - Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
 
 ## Current Blockers
-- Blocker 1 (BLK-001): RAN Vendor-B EMS topology feed omits optical ring parent-child links, capping alarm compression at 52% and blocking MS-2 (Owner: Kenji Takahashi, Severity: Critical).
+- Blocker 1 (BLK-001): RAN Vendor-B EMS topology feed omits optical ring parent-child links, capping alarm compression at 52% and blocking MS-2 (Owner: Raghavendra Rao, Severity: Critical).
 - Blocker 2 (BLK-002): Transport router OS patch changed SNMPv3 AES-256 defaults on 90 metro aggregation nodes, breaking telemetry polling (Owner: Sanjay Verma, Severity: High).
 - Blocker 3 (BLK-003): ITSM bidirectional ticket auto-close webhook fails authentication cleanly after ServiceNow staging password rotation (Owner: Unassigned, Severity: Medium).
 
@@ -21,7 +21,7 @@
 - ITSM Platform Team -> Staging OAuth secret restoration (ACT-005).
 
 ## Action Items
-- Action Item 1 (ACT-003): Kenji Takahashi to ingest optical DWDM spreadsheet export directly into Neo4j to infer Vendor-B parent links by 2026-11-21 (Priority: Critical).
+- Action Item 1 (ACT-003): Raghavendra Rao to ingest optical DWDM spreadsheet export directly into Neo4j to infer Vendor-B parent links by 2026-11-21 (Priority: Critical).
 - Action Item 2 (ACT-004): Sanjay Verma to roll out updated SNMPv3 AES-128/SHA-256 poller profile to 90 routers by 2026-11-20 (Priority: High).
 - Action Item 3 (ACT-005): Reconcile ITSM OAuth webhook service account credentials in Kubernetes vault (Assigned to: Unassigned, Deadline: 2026-11-19, Priority: High).
 - Action Item 4 (ACT-006): Farah Siddiqui to calibrate 3-interval hysteresis filter for rain-fade microwave false alarms by 2026-11-23 (Priority: Medium).

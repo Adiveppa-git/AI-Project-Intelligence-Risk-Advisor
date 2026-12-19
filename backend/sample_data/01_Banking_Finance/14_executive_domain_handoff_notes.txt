@@ -1,6 +1,6 @@
 # Executive Operations & Budget Handover — Enterprise Digital Banking Modernization Platform
 - Project Title: Enterprise Digital Banking Modernization Platform
-- Prepared By: Arthur Pendelton (IT Finance Analyst)
+- Prepared By: Suresh Gowda (IT Finance Analyst)
 - Review Date: 2026-11-18
 
 ## Budget Variance & Cost Forecast Summary

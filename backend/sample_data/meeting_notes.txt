@@ -1,32 +1,32 @@
 # Meeting Notes: Sprint 14 Technical Sync and Risk Review
 Project: Enterprise Cloud Analytics Platform (ECAP)
 Date: 2026-09-18
-Attendees: Alice Chen, Bob Martinez, Carol Vance, David Kim
+Attendees: Priya Nair, Arjun Reddy, Sneha Kulkarni, Rahul Sharma
 Illustrative Scoring Scale (1-5): 1=Very Low, 2=Low, 3=Medium, 4=High, 5=Very High
 
 ## Current Blockers
-- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Bob Martinez; Risk ID: RSK-002; Probability: 5; Impact: 5; Risk Level: Critical).
+- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Arjun Reddy; Risk ID: RSK-002; Probability: 5; Impact: 5; Risk Level: Critical).
 - Blocker 2: Database migration scripts failing on staging cluster due to schema mismatch with legacy tables (Owner: Unassigned; Risk ID: RSK-007; Probability: 5; Impact: 4; Risk Level: Critical).
-- Blocker 3: Staging cluster environment is experiencing frequent memory out-of-bounds crashes, halting integration tests (Owner: David Kim; Risk ID: RSK-008; Probability: 5; Impact: 4; Risk Level: Critical).
+- Blocker 3: Staging cluster environment is experiencing frequent memory out-of-bounds crashes, halting integration tests (Owner: Rahul Sharma; Risk ID: RSK-008; Probability: 5; Impact: 4; Risk Level: Critical).
 
 ## Pending Decisions
-- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: David Kim, Deadline: 2026-09-25).
-- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Alice Chen, Deadline: 2026-09-28).
+- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: Rahul Sharma, Deadline: 2026-09-25).
+- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Priya Nair, Deadline: 2026-09-28).
 
 ## Unresolved Issues
-- Issue: Intermittent network latency spikes exceeding 1200ms when querying cross-region replicas (Owner: Alice Chen; Risk ID: RSK-009; Probability: 3; Impact: 4; Risk Level: High).
-- Issue: Incomplete test coverage on token refresh failure modes due to missing negative automated suites (Owner: Bob Martinez; Risk ID: RSK-010; Probability: 3; Impact: 4; Risk Level: High).
-- Issue: Flaky integration tests in the continuous delivery pipeline due to unstable staging fixtures (Owner: David Kim; Risk ID: RSK-011; Probability: 4; Impact: 3; Risk Level: High).
-- Issue: Legacy Snowflake connector batch schema documentation audit lagging minor updates (Owner: Alice Chen; Risk ID: RSK-014; Probability: 1; Impact: 2; Risk Level: Low).
+- Issue: Intermittent network latency spikes exceeding 1200ms when querying cross-region replicas (Owner: Priya Nair; Risk ID: RSK-009; Probability: 3; Impact: 4; Risk Level: High).
+- Issue: Incomplete test coverage on token refresh failure modes due to missing negative automated suites (Owner: Arjun Reddy; Risk ID: RSK-010; Probability: 3; Impact: 4; Risk Level: High).
+- Issue: Flaky integration tests in the continuous delivery pipeline due to unstable staging fixtures (Owner: Rahul Sharma; Risk ID: RSK-011; Probability: 4; Impact: 3; Risk Level: High).
+- Issue: Legacy Snowflake connector batch schema documentation audit lagging minor updates (Owner: Priya Nair; Risk ID: RSK-014; Probability: 1; Impact: 2; Risk Level: Low).
 
 ## Delayed Activities
 - Activity: Database migration staging run is delayed by 10 days due to schema syntax incompatibilities (Risk ID: RSK-007; Probability: 5; Impact: 4).
 - Activity: Frontend telemetry chart rendering is behind schedule due to missing API specification (Risk ID: RSK-012; Probability: 4; Impact: 3).
 
 ## Action Items
-- Action Item 1: Bob Martinez to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
-- Action Item 2: Alice Chen to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
+- Action Item 1: Arjun Reddy to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
+- Action Item 2: Priya Nair to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
 - Action Item 3: Investigate failing database migration scripts on staging (Assigned to: Unassigned, Deadline: 2026-09-22, Priority: High)
-- Action Item 4: Carol Vance to mock dashboard response models by 2026-09-28 (Priority: Medium)
-- Action Item 5: David Kim to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
+- Action Item 4: Sneha Kulkarni to mock dashboard response models by 2026-09-28 (Priority: Medium)
+- Action Item 5: Rahul Sharma to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
 - Action Item 6: Clean up stale test accounts in staging database (Assigned to: Unassigned, Deadline: 2026-09-30, Priority: Low)

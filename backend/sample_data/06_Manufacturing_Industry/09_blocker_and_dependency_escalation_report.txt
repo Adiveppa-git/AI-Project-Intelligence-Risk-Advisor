@@ -1,10 +1,10 @@
 # Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
-- Prepared By: Hector Ruiz (OT/IoT Edge Architect)
+- Prepared By: Venkatesh Murthy (OT/IoT Edge Architect)
 - Assessment Date: 2026-11-14
 - Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
 
 ## Current Blockers
-- Blocker 1 (BLK-001): Custom vibration accelerometers for 18 Plant 3 stamping presses remain stalled in supplier customs, leaving Line 3 predictive models uncalibrated and blocking MS-2 (Owner: Kendra Brooks, Severity: Critical).
+- Blocker 1 (BLK-001): Custom vibration accelerometers for 18 Plant 3 stamping presses remain stalled in supplier customs, leaving Line 3 predictive models uncalibrated and blocking MS-2 (Owner: Supriya Hegde, Severity: Critical).
 - Blocker 2 (BLK-002): Plant CMMS vendor API license key is unprovisioned, blocking automated maintenance work-order dispatch integration testing (Owner: Meera Krishnan, Severity: High).
 - Blocker 3 (BLK-003): Wireless Bluetooth calipers drop pairing after 4 hours of shift inactivity at Quality SPC bench 4 (Owner: Unassigned, Severity: Medium).
 
@@ -21,7 +21,7 @@
 - CMMS ERP Vendor Licensing -> Automated work-order webhook QA.
 
 ## Action Items
-- Action Item 1 (ACT-003): Kendra Brooks to confirm Plant 3 accelerometer weekend install crew immediately upon customs clearance expected 2026-11-20 (Priority: Critical).
+- Action Item 1 (ACT-003): Supriya Hegde to confirm Plant 3 accelerometer weekend install crew immediately upon customs clearance expected 2026-11-20 (Priority: Critical).
 - Action Item 2 (ACT-004): Meera Krishnan to obtain temporary CMMS sandbox API token from IT Purchasing by 2026-11-18 (Priority: High).
 - Action Item 3 (ACT-005): Replace Bluetooth SPC bench calipers or configure USB-serial cradle failover (Assigned to: Unassigned, Deadline: 2026-11-21, Priority: High).
-- Action Item 4 (ACT-006): Hector Ruiz to apply NTP monotonic clamp on Plant 4 PLC ingestor by 2026-11-19 (Priority: Medium).
+- Action Item 4 (ACT-006): Venkatesh Murthy to apply NTP monotonic clamp on Plant 4 PLC ingestor by 2026-11-19 (Priority: Medium).

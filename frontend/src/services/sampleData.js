@@ -24,20 +24,20 @@ The Enterprise Cloud Analytics Platform (ECAP) modernizes telemetry data collect
 - Enable automated streaming synchronization into Snowflake warehouse.
 
 3. Key Expected Deliverables and Milestones
-- Deliverable 1: Cloud Telemetry Pipeline (Owner: Alice Chen, Deadline: 2026-08-15)
-- Deliverable 2: Unified RBAC Gateway (Owner: Bob Martinez, Deadline: 2026-09-30)
-- Deliverable 3: Real-Time Dashboard (Owner: Carol Vance, Deadline: 2026-11-20)
-- Deliverable 4: Data Warehouse Sync (Owner: David Kim, Deadline: 2026-12-01)
-- Milestone 1: Architectural Foundation (Target Date: 2026-08-30, Owner: Alice Chen)
-- Milestone 2: Security Sign-off (Target Date: 2026-10-15, Owner: Bob Martinez)
-- Milestone 3: Production Rollout (Target Date: 2026-12-10, Owner: David Kim)
+- Deliverable 1: Cloud Telemetry Pipeline (Owner: Priya Nair, Deadline: 2026-08-15)
+- Deliverable 2: Unified RBAC Gateway (Owner: Arjun Reddy, Deadline: 2026-09-30)
+- Deliverable 3: Real-Time Dashboard (Owner: Sneha Kulkarni, Deadline: 2026-11-20)
+- Deliverable 4: Data Warehouse Sync (Owner: Rahul Sharma, Deadline: 2026-12-01)
+- Milestone 1: Architectural Foundation (Target Date: 2026-08-30, Owner: Priya Nair)
+- Milestone 2: Security Sign-off (Target Date: 2026-10-15, Owner: Arjun Reddy)
+- Milestone 3: Production Rollout (Target Date: 2026-12-10, Owner: Rahul Sharma)
 
 4. Scope Boundaries
 In-Scope: Kubernetes clusters, Kafka streaming, OAuth2 RBAC gateway, Snowflake synchronization.
 Out-of-Scope: Legacy mainframe hardware, native mobile applications, public third-party endpoints.
 
 5. Project Governance and Approvals
-Project Lead: Alice Chen. Security Lead: Bob Martinez. Frontend Lead: Carol Vance. DevOps Lead: David Kim.
+Project Lead: Priya Nair. Security Lead: Arjun Reddy. Frontend Lead: Sneha Kulkarni. DevOps Lead: Rahul Sharma.
 Approved Initial Budget Allocation: $250,000.`,
   },
   {
@@ -50,16 +50,16 @@ Approved Initial Budget Allocation: $250,000.`,
     description: 'Sprint 14 technical sync containing active blockers, pending decisions, and action items.',
     text: `# Meeting Notes: Sprint 14 Technical Sync and Risk Review
 Date: 2026-09-18
-Attendees: Alice Chen, Bob Martinez, Carol Vance, David Kim
+Attendees: Priya Nair, Arjun Reddy, Sneha Kulkarni, Rahul Sharma
 
 ## Current Blockers
-- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Bob Martinez).
+- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Arjun Reddy).
 - Blocker 2: Database migration scripts failing on staging cluster due to schema mismatch with legacy tables.
 - Blocker 3: Staging cluster environment is experiencing frequent memory out-of-bounds crashes, halting integration tests.
 
 ## Pending Decisions
-- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: David Kim, Deadline: 2026-09-25).
-- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Alice Chen, Deadline: 2026-09-28).
+- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: Rahul Sharma, Deadline: 2026-09-25).
+- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Priya Nair, Deadline: 2026-09-28).
 
 ## Unresolved Issues
 - Issue: Intermittent network latency spikes exceeding 1200ms when querying cross-region replicas.
@@ -71,11 +71,11 @@ Attendees: Alice Chen, Bob Martinez, Carol Vance, David Kim
 - Activity: Frontend telemetry chart rendering is behind schedule due to missing API specification.
 
 ## Action Items
-- Action Item 1: Bob Martinez to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
-- Action Item 2: Alice Chen to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
+- Action Item 1: Arjun Reddy to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
+- Action Item 2: Priya Nair to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
 - Action Item 3: Investigate failing database migration scripts on staging (Assigned to: Unassigned, Deadline: 2026-09-22, Priority: High)
-- Action Item 4: Carol Vance to mock dashboard response models by 2026-09-28 (Priority: Medium)
-- Action Item 5: David Kim to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
+- Action Item 4: Sneha Kulkarni to mock dashboard response models by 2026-09-28 (Priority: Medium)
+- Action Item 5: Rahul Sharma to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
 - Action Item 6: Clean up stale test accounts in staging database (Assigned to: Unassigned, Deadline: 2026-09-30, Priority: Low)`,
   },
   {
@@ -116,12 +116,12 @@ The Enterprise Cloud Analytics Platform (ECAP) aims to build a modern telemetry 
     filename: 'task_matrix_sprint14.csv',
     description: 'Operational task list tracking IDs, owners, priorities, statuses, deadlines, and blocker notes.',
     text: `Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
-TSK-101,Deploy Kafka Ingestion Brokers,Cloud Telemetry Ingestion Pipeline,Alice Chen,High,Completed,2026-08-10,None,Deployed to Kubernetes cluster successfully
-TSK-102,Configure RBAC OAuth Gateway,Unified RBAC Security Gateway,Bob Martinez,Critical,In progress,2026-09-28,SecOps Approval,Blocked by security compliance review
-TSK-103,Design Executive Chart Components,Real-Time Executive Dashboard,Carol Vance,Medium,In progress,2026-10-15,None,UI mockups approved by stakeholders
+TSK-101,Deploy Kafka Ingestion Brokers,Cloud Telemetry Ingestion Pipeline,Priya Nair,High,Completed,2026-08-10,None,Deployed to Kubernetes cluster successfully
+TSK-102,Configure RBAC OAuth Gateway,Unified RBAC Security Gateway,Arjun Reddy,Critical,In progress,2026-09-28,SecOps Approval,Blocked by security compliance review
+TSK-103,Design Executive Chart Components,Real-Time Executive Dashboard,Sneha Kulkarni,Medium,In progress,2026-10-15,None,UI mockups approved by stakeholders
 TSK-104,Execute Staging Database Migration,Automated Data Warehouse Sync,Unassigned,High,Pending,2026-09-30,Kafka Pipeline,Migration tests failing on staging
-TSK-105,Cloud Cost Containment Audit,Budget Optimization,David Kim,High,Pending,2026-10-05,None,Cloud spend exceeded budget by 22%
-TSK-106,Automate Multi-Region Failover,Cloud Infrastructure,David Kim,Medium,Pending,2026-11-15,Kubernetes Clusters,Pending secondary cloud provider account setup
+TSK-105,Cloud Cost Containment Audit,Budget Optimization,Rahul Sharma,High,Pending,2026-10-05,None,Cloud spend exceeded budget by 22%
+TSK-106,Automate Multi-Region Failover,Cloud Infrastructure,Rahul Sharma,Medium,Pending,2026-11-15,Kubernetes Clusters,Pending secondary cloud provider account setup
 TSK-107,Perform Load and Stress Testing,System Reliability,Unassigned,Medium,Pending,2026-11-01,Staging Database Migration,Requires stable staging environment`,
   },
   {
@@ -147,34 +147,34 @@ The Enterprise Cloud Analytics Platform (ECAP) modernizes telemetry data collect
 - Enable automated streaming synchronization into Snowflake warehouse.
 
 3. Key Expected Deliverables and Milestones
-- Deliverable 1: Cloud Telemetry Pipeline (Owner: Alice Chen, Deadline: 2026-08-15)
-- Deliverable 2: Unified RBAC Gateway (Owner: Bob Martinez, Deadline: 2026-09-30)
-- Deliverable 3: Real-Time Dashboard (Owner: Carol Vance, Deadline: 2026-11-20)
-- Deliverable 4: Data Warehouse Sync (Owner: David Kim, Deadline: 2026-12-01)
-- Milestone 1: Architectural Foundation (Target Date: 2026-08-30, Owner: Alice Chen)
-- Milestone 2: Security Sign-off (Target Date: 2026-10-15, Owner: Bob Martinez)
-- Milestone 3: Production Rollout (Target Date: 2026-12-10, Owner: David Kim)
+- Deliverable 1: Cloud Telemetry Pipeline (Owner: Priya Nair, Deadline: 2026-08-15)
+- Deliverable 2: Unified RBAC Gateway (Owner: Arjun Reddy, Deadline: 2026-09-30)
+- Deliverable 3: Real-Time Dashboard (Owner: Sneha Kulkarni, Deadline: 2026-11-20)
+- Deliverable 4: Data Warehouse Sync (Owner: Rahul Sharma, Deadline: 2026-12-01)
+- Milestone 1: Architectural Foundation (Target Date: 2026-08-30, Owner: Priya Nair)
+- Milestone 2: Security Sign-off (Target Date: 2026-10-15, Owner: Arjun Reddy)
+- Milestone 3: Production Rollout (Target Date: 2026-12-10, Owner: Rahul Sharma)
 
 4. Scope Boundaries
 In-Scope: Kubernetes clusters, Kafka streaming, OAuth2 RBAC gateway, Snowflake synchronization.
 Out-of-Scope: Legacy mainframe hardware, native mobile applications, public third-party endpoints.
 
 5. Project Governance and Approvals
-Project Lead: Alice Chen. Security Lead: Bob Martinez. Frontend Lead: Carol Vance. DevOps Lead: David Kim.
+Project Lead: Priya Nair. Security Lead: Arjun Reddy. Frontend Lead: Sneha Kulkarni. DevOps Lead: Rahul Sharma.
 Approved Initial Budget Allocation: $250,000.
 
 # Meeting Notes: Sprint 14 Technical Sync and Risk Review
 Date: 2026-09-18
-Attendees: Alice Chen, Bob Martinez, Carol Vance, David Kim
+Attendees: Priya Nair, Arjun Reddy, Sneha Kulkarni, Rahul Sharma
 
 ## Current Blockers
-- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Bob Martinez).
+- Blocker 1: Ingestion pipeline blocked by SecOps approval for external OAuth token exchange (Owner: Arjun Reddy).
 - Blocker 2: Database migration scripts failing on staging cluster due to schema mismatch with legacy tables.
 - Blocker 3: Staging cluster environment is experiencing frequent memory out-of-bounds crashes, halting integration tests.
 
 ## Pending Decisions
-- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: David Kim, Deadline: 2026-09-25).
-- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Alice Chen, Deadline: 2026-09-28).
+- Decision 1: Pending decision on selecting ClickHouse vs Snowflake for warm telemetry storage tier (Decision Maker: Rahul Sharma, Deadline: 2026-09-25).
+- Decision 2: Pending decision regarding Kafka partition sizing and retention policy sign-off (Decision Maker: Priya Nair, Deadline: 2026-09-28).
 
 ## Unresolved Issues
 - Issue: Intermittent network latency spikes exceeding 1200ms when querying cross-region replicas.
@@ -186,11 +186,11 @@ Attendees: Alice Chen, Bob Martinez, Carol Vance, David Kim
 - Activity: Frontend telemetry chart rendering is behind schedule due to missing API specification.
 
 ## Action Items
-- Action Item 1: Bob Martinez to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
-- Action Item 2: Alice Chen to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
+- Action Item 1: Arjun Reddy to submit SecOps compliance exception ticket by 2026-09-20 (Priority: Critical)
+- Action Item 2: Priya Nair to profile memory usage in telemetry worker pods by 2026-09-24 (Priority: High)
 - Action Item 3: Investigate failing database migration scripts on staging (Assigned to: Unassigned, Deadline: 2026-09-22, Priority: High)
-- Action Item 4: Carol Vance to mock dashboard response models by 2026-09-28 (Priority: Medium)
-- Action Item 5: David Kim to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
+- Action Item 4: Sneha Kulkarni to mock dashboard response models by 2026-09-28 (Priority: Medium)
+- Action Item 5: Rahul Sharma to configure automated pod restart policies by 2026-09-26 (Priority: Medium)
 - Action Item 6: Clean up stale test accounts in staging database (Assigned to: Unassigned, Deadline: 2026-09-30, Priority: Low)
 
 Enterprise Cloud Analytics Platform - Monthly Progress Report
@@ -215,12 +215,12 @@ The Enterprise Cloud Analytics Platform (ECAP) aims to build a modern telemetry 
 - Technical bottleneck: High memory consumption in worker pods and intermittent cross-region network latency spikes exceeding 1200ms.
 
 Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
-TSK-101,Deploy Kafka Ingestion Brokers,Cloud Telemetry Ingestion Pipeline,Alice Chen,High,Completed,2026-08-10,None,Deployed to Kubernetes cluster successfully
-TSK-102,Configure RBAC OAuth Gateway,Unified RBAC Security Gateway,Bob Martinez,Critical,In progress,2026-09-28,SecOps Approval,Blocked by security compliance review
-TSK-103,Design Executive Chart Components,Real-Time Executive Dashboard,Carol Vance,Medium,In progress,2026-10-15,None,UI mockups approved by stakeholders
+TSK-101,Deploy Kafka Ingestion Brokers,Cloud Telemetry Ingestion Pipeline,Priya Nair,High,Completed,2026-08-10,None,Deployed to Kubernetes cluster successfully
+TSK-102,Configure RBAC OAuth Gateway,Unified RBAC Security Gateway,Arjun Reddy,Critical,In progress,2026-09-28,SecOps Approval,Blocked by security compliance review
+TSK-103,Design Executive Chart Components,Real-Time Executive Dashboard,Sneha Kulkarni,Medium,In progress,2026-10-15,None,UI mockups approved by stakeholders
 TSK-104,Execute Staging Database Migration,Automated Data Warehouse Sync,Unassigned,High,Pending,2026-09-30,Kafka Pipeline,Migration tests failing on staging
-TSK-105,Cloud Cost Containment Audit,Budget Optimization,David Kim,High,Pending,2026-10-05,None,Cloud spend exceeded budget by 22%
-TSK-106,Automate Multi-Region Failover,Cloud Infrastructure,David Kim,Medium,Pending,2026-11-15,Kubernetes Clusters,Pending secondary cloud provider account setup
+TSK-105,Cloud Cost Containment Audit,Budget Optimization,Rahul Sharma,High,Pending,2026-10-05,None,Cloud spend exceeded budget by 22%
+TSK-106,Automate Multi-Region Failover,Cloud Infrastructure,Rahul Sharma,Medium,Pending,2026-11-15,Kubernetes Clusters,Pending secondary cloud provider account setup
 TSK-107,Perform Load and Stress Testing,System Reliability,Unassigned,Medium,Pending,2026-11-01,Staging Database Migration,Requires stable staging environment`,
   },
 ];

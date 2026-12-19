@@ -4,7 +4,7 @@
 - Log Period: 2026-04-15 to 2026-11-12
 
 ## Competing Stakeholder Priorities & Trade-Off Debates
-- Hospital Operations (Grace Lin) wanted auto-merging of probable duplicate patient charts to save front-desk minutes; Clinical Compliance (Evelyn Hayes) strictly vetoed auto-merge below 0.92 confidence for safety.
+- Hospital Operations (Shreya Bose) wanted auto-merging of probable duplicate patient charts to save front-desk minutes; Clinical Compliance (Lakshmi Narayanan) strictly vetoed auto-merge below 0.92 confidence for safety.
 - Lab Director requested keeping legacy paper requisitions active through Q1 2027, creating dual-entry workload concerns for nurses.
 
 ## Resolved Architecture & Scope Decisions (Reflected in Later Sprints)
@@ -12,8 +12,8 @@
 - DEC-002 (Resolved 2026-09-10 by Architecture Board): Standardized abnormal lab indicators strictly on canonical LOINC codes.
 
 ## Pending Decisions
-- Decision 1 (DEC-003): Pending decision on retiring duplicate paper lab requisitions during Dec 10 cutover or keeping 30-day paper backup (Decision Maker: Grace Lin & CMIO, Deadline: 2026-11-20).
-- Decision 2 (DEC-004): Pending decision on extending break-glass alert escalation SMS to on-call Privacy Officer on weekends (Decision Maker: Evelyn Hayes, Deadline: 2026-11-22).
+- Decision 1 (DEC-003): Pending decision on retiring duplicate paper lab requisitions during Dec 10 cutover or keeping 30-day paper backup (Decision Maker: Shreya Bose & CMIO, Deadline: 2026-11-20).
+- Decision 2 (DEC-004): Pending decision on extending break-glass alert escalation SMS to on-call Privacy Officer on weekends (Decision Maker: Lakshmi Narayanan, Deadline: 2026-11-22).
 
 ## Stakeholder Sign-Off & Feedback
 - Outpatient physicians praised single-pane vitals + recent labs banner during UAT walkthrough.

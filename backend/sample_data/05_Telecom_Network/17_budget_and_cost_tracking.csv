@@ -1,5 +1,5 @@
 Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
-CC-501,Telemetry Streaming & ClickHouse,540000,525000,540000,0,Omar Haddad,Completed on budget
-CC-502,Neo4j Correlation & DWDM Bridge,460000,445000,510000,-50000,Kenji Takahashi,Custom optical parser overrun
-CC-503,NOC Console & ITSM Slice SLA,390000,290000,395000,-5000,Tara Jenkins,Tracking steadily
-CC-504,Capacity ML & Fault Injection QA,290000,160000,290000,0,Helena Novak,Within target
+CC-501,Telemetry Streaming & ClickHouse,540000,525000,540000,0,Naveen Choudhary,Completed on budget
+CC-502,Neo4j Correlation & DWDM Bridge,460000,445000,510000,-50000,Raghavendra Rao,Custom optical parser overrun
+CC-503,NOC Console & ITSM Slice SLA,390000,290000,395000,-5000,Pallavi Gokhale,Tracking steadily
+CC-504,Capacity ML & Fault Injection QA,290000,160000,290000,0,Shalini Saxena,Within target

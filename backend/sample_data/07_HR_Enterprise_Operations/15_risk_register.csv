@@ -1,6 +1,6 @@
 Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
-RSK-001,Schedule,Critical,0.80,0.95,Miriam Gallagher,Open,BLK-001 / MS-4,Delayed Parallel Payroll parity threatens immovable Jan-1 tax-year cutover forcing 12-month slip,Lock vendor tax snapshot ACT-003 and execute Parallel Run #2 by Dec 7
-RSK-002,Compliance,High,0.70,0.85,Patricia Holloway,Open,BLK-001 / DEC-003,Unversioned vendor municipal tax tables produce penny mismatches across multi-state checks,Pin schema checksums and decide $0.02 tolerance policy DEC-003
-RSK-003,Technical,High,0.65,0.75,Tariq Al-Mansoor,Open,BLK-002 / ACT-004,Naive DST badge exports corrupt overnight Manufacturing overtime calculations,Inject plant timezone offset mapper ACT-004
+RSK-001,Schedule,Critical,0.80,0.95,Sunita Bhattacharya,Open,BLK-001 / MS-4,Delayed Parallel Payroll parity threatens immovable Jan-1 tax-year cutover forcing 12-month slip,Lock vendor tax snapshot ACT-003 and execute Parallel Run #2 by Dec 7
+RSK-002,Compliance,High,0.70,0.85,Rekha Srinivasan,Open,BLK-001 / DEC-003,Unversioned vendor municipal tax tables produce penny mismatches across multi-state checks,Pin schema checksums and decide $0.02 tolerance policy DEC-003
+RSK-003,Technical,High,0.65,0.75,Faisal Khan,Open,BLK-002 / ACT-004,Naive DST badge exports corrupt overnight Manufacturing overtime calculations,Inject plant timezone offset mapper ACT-004
 RSK-004,Regulatory,Medium,0.55,0.80,Unassigned,Open,BLK-003 / ACT-005,Missing California meal-break penalty modal exposes statutory wage compliance risk,Assign frontend/BA resource to ACT-005 immediately
-RSK-005,Budget,Low,0.50,0.45,Patricia Holloway,Open,CC-703,"Extra parallel verification cycles projected +$32,000 over baseline","Absorb via $70,000 contingency"
+RSK-005,Budget,Low,0.50,0.45,Rekha Srinivasan,Open,CC-703,"Extra parallel verification cycles projected +$32,000 over baseline","Absorb via $70,000 contingency"

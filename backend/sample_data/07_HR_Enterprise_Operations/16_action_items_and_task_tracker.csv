@@ -1,7 +1,7 @@
 Task ID,Task Name,Deliverable,Owner,Priority,Status,Deadline,Dependencies,Notes
-ACT-001,Enforce k>=5 anonymity across Workforce Analytics,DEL-5,Victor Chang,High,Completed,2026-10-08,DEC-001,Privacy compliance certified
-ACT-002,Reconcile initial 264 municipal payroll mismatches,DEL-4,Patricia Holloway,Critical,Completed,2026-11-12,BLK-001,Reduced failures from 312 to 48
-ACT-003,Pin vendor tax snapshot & close final 48 cases,DEL-4,Patricia Holloway,Critical,In progress,2026-11-23,BLK-001,Gates MS-2 closure
-ACT-004,Apply plant timezone mapper to naive badge CSVs,DEL-3,Tariq Al-Mansoor,High,In progress,2026-11-22,BLK-002,Unit tests passing in staging
+ACT-001,Enforce k>=5 anonymity across Workforce Analytics,DEL-5,Tarun Bhatia,High,Completed,2026-10-08,DEC-001,Privacy compliance certified
+ACT-002,Reconcile initial 264 municipal payroll mismatches,DEL-4,Rekha Srinivasan,Critical,Completed,2026-11-12,BLK-001,Reduced failures from 312 to 48
+ACT-003,Pin vendor tax snapshot & close final 48 cases,DEL-4,Rekha Srinivasan,Critical,In progress,2026-11-23,BLK-001,Gates MS-2 closure
+ACT-004,Apply plant timezone mapper to naive badge CSVs,DEL-3,Faisal Khan,High,In progress,2026-11-22,BLK-002,Unit tests passing in staging
 ACT-005,Build California meal-period supervisor modal,DEL-3,Unassigned,High,Pending,2026-11-26,BLK-003,Needs owner assignment
-ACT-006,Fix PDF pay-stub municipal deduction wrapping,DEL-5,Lauren Kim,Low,Pending,2026-11-25,None,Minor UI polish
+ACT-006,Fix PDF pay-stub municipal deduction wrapping,DEL-5,Anjali Menon,Low,Pending,2026-11-25,None,Minor UI polish

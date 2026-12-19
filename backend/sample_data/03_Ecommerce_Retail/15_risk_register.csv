@@ -1,6 +1,6 @@
 Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
-RSK-001,Dependency,Critical,0.80,0.90,Sonia Alvarez,Open,BLK-001 / MS-2,Legacy POS crashes above 150 SKU deltas forcing oversell risk during holiday promo,Implement 100-SKU micro-batching ACT-003 or phase 20-store rollout
-RSK-002,Schedule,High,0.75,0.85,Natalie Brooks,Open,MS-4 / DEC-003,Nov 28 pre-holiday launch deadline immovable; 26-day MS-2 slip compresses full load testing,Execute pilot cohort fallback DEC-003 if full soak misses Nov 18
+RSK-001,Dependency,Critical,0.80,0.90,Swati Joshi,Open,BLK-001 / MS-2,Legacy POS crashes above 150 SKU deltas forcing oversell risk during holiday promo,Implement 100-SKU micro-batching ACT-003 or phase 20-store rollout
+RSK-002,Schedule,High,0.75,0.85,Aditi Sengupta,Open,MS-4 / DEC-003,Nov 28 pre-holiday launch deadline immovable; 26-day MS-2 slip compresses full load testing,Execute pilot cohort fallback DEC-003 if full soak misses Nov 18
 RSK-003,Technical,High,0.60,0.75,Unassigned,Open,BLK-003 / ACT-005,Redis soft-lock expiry lags under 8x spike risking stuck inventory,Assign SRE to benchmark Lua TTL cleanup ACT-005
-RSK-004,Security,High,0.50,0.80,Liam O'Connor,Open,BLK-002,PSP-Beta webhook signature mismatch disables automated failover confidence,Rotate HMAC secret and verify automated QA-ECM-03
-RSK-005,Budget,Medium,0.60,0.50,Natalie Brooks,Open,CC-303,"Extra peak load Kubernetes nodes forecast +$42,000 variance","Cover from $75,000 contingency reserve"
+RSK-004,Security,High,0.50,0.80,Gaurav Mishra,Open,BLK-002,PSP-Beta webhook signature mismatch disables automated failover confidence,Rotate HMAC secret and verify automated QA-ECM-03
+RSK-005,Budget,Medium,0.60,0.50,Aditi Sengupta,Open,CC-303,"Extra peak load Kubernetes nodes forecast +$42,000 variance","Cover from $75,000 contingency reserve"

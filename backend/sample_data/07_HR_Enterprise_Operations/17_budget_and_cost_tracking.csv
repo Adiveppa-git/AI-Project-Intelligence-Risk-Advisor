@@ -1,5 +1,5 @@
 Cost Center,Workstream,Approved Budget (USD),Actual Spend (USD),Forecast Final (USD),Variance (USD),Owner,Notes
 CC-701,ATS & SCIM Identity Hub,190000,186000,190000,0,Devika Sen,Completed on budget
-CC-702,Attendance & Leave Engine,185000,162000,194000,-9000,Tariq Al-Mansoor,DST timezone patch
-CC-703,Payroll Parallel Parity Adapter,225000,185000,248000,-23000,Patricia Holloway,Extra QA tax reconciliation
-CC-704,People Analytics & Portal UI,160000,115000,160000,0,Victor Chang,Tracking cleanly
+CC-702,Attendance & Leave Engine,185000,162000,194000,-9000,Faisal Khan,DST timezone patch
+CC-703,Payroll Parallel Parity Adapter,225000,185000,248000,-23000,Rekha Srinivasan,Extra QA tax reconciliation
+CC-704,People Analytics & Portal UI,160000,115000,160000,0,Tarun Bhatia,Tracking cleanly

@@ -1,8 +1,8 @@
 # Meeting Minutes: Control Tower Performance & Forecast Accuracy Review
 - Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
 - Date: 2026-11-04
-- Note Taker: Lydia Vance (Senior Data & Forecasting Engineer)
-- Attendees: Lydia Vance, Chloe Martin, Neha Kapoor, Derek Wallace
+- Note Taker: Nandini Krishnan (Senior Data & Forecasting Engineer)
+- Attendees: Nandini Krishnan, Tanvi Patwardhan, Neha Kapoor, Ashok Chawla
 
 ## Team Status & Handover Checkpoints
 - Validated 13.4% MAPE on A-class SKUs against target 14%.
@@ -12,4 +12,4 @@
 - Approved 150-meter yard hysteresis buffer to stop duplicate ELD detention triggers.
 
 ## Action Items
-- Chloe Martin to deploy Supercluster pin rendering by Nov 17.
+- Tanvi Patwardhan to deploy Supercluster pin rendering by Nov 17.

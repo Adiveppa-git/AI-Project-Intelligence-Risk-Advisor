@@ -118,7 +118,7 @@ def test_conversational_assistant_answers_status_risks_blockers_milestones_and_f
     f_data = r_followup.json()
     assert f_data["intent"] == "blockers"
     assert f_data["has_sufficient_evidence"] is True
-    assert "Bob Martinez" in f_data["answer"]
+    assert "Arjun Reddy" in f_data["answer"]
     assert "context:" in f_data["resolved_query"]
 
     # 4. Milestones & Deadlines

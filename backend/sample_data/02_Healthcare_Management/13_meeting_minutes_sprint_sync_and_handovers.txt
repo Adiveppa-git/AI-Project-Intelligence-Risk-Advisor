@@ -1,8 +1,8 @@
 # Meeting Minutes: Privacy, Consent & Front-Desk Cutover Alignment
 - Project Title: Hospital Management and Patient Data Integration Platform
 - Date: 2026-11-08
-- Note Taker: Grace Lin (Hospital Operations Manager)
-- Attendees: Grace Lin, Aisha Grant, Lucas Reid, Nadia Petrova, Evelyn Hayes
+- Note Taker: Shreya Bose (Hospital Operations Manager)
+- Attendees: Shreya Bose, Neha Patil, Akash Shetty, Pooja Joshi, Lakshmi Narayanan
 
 ## Team Status & Handover Checkpoints
 - Discussed registrar turnaround time for 0.78–0.92 EMPI duplicate candidates.

@@ -1,8 +1,8 @@
 # Meeting Minutes: Payroll Variance Triage & Year-End Boundary Review
 - Project Title: Enterprise Workforce and Human Capital Management Platform
 - Date: 2026-11-12
-- Note Taker: Patricia Holloway (Compensation & Payroll Finance Lead)
-- Attendees: Patricia Holloway, Miriam Gallagher, Nathaniel Brooks, Tariq Al-Mansoor, Gabe Torres
+- Note Taker: Rekha Srinivasan (Compensation & Payroll Finance Lead)
+- Attendees: Rekha Srinivasan, Sunita Bhattacharya, Abhishek Khanna, Faisal Khan, Sandeep Kulkarni
 
 ## Agenda & Technical Discussions
 - Reviewed drop in tax variances from 312 to 48 records and root cause of unversioned vendor tax schema updates.
@@ -12,4 +12,4 @@
 - Mandated pinning vendor tax table snapshot checksums prior to every payroll simulation run.
 
 ## Action Items Assigned
-- Nathaniel Brooks & Patricia Holloway to close final 48 cases by Nov 23.
+- Abhishek Khanna & Rekha Srinivasan to close final 48 cases by Nov 23.

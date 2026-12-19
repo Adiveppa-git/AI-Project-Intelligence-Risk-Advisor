@@ -1,6 +1,6 @@
 Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
-RSK-001,Dependency,Critical,0.80,0.85,Kendra Brooks,Open,BLK-001 / MS-2,Customs hold on Plant 3 vibration sensors stalls stamping press predictive training,Execute weekend mount ACT-003 or phase Plant 3 under DEC-003
+RSK-001,Dependency,Critical,0.80,0.85,Supriya Hegde,Open,BLK-001 / MS-2,Customs hold on Plant 3 vibration sensors stalls stamping press predictive training,Execute weekend mount ACT-003 or phase Plant 3 under DEC-003
 RSK-002,Integration,High,0.75,0.80,Meera Krishnan,Open,BLK-002,Missing CMMS vendor API license halts automated maintenance ticket creation,Obtain interim vendor dev/prod token ACT-004
-RSK-003,Schedule,High,0.70,0.75,Brandon Miller,Open,MS-2 / MS-4,20-day MS-2 delay compresses December multi-plant go-live UAT window,Decouple Plant 3 ML models via DEC-003
+RSK-003,Schedule,High,0.70,0.75,Rajendra Kulkarni,Open,MS-2 / MS-4,20-day MS-2 delay compresses December multi-plant go-live UAT window,Decouple Plant 3 ML models via DEC-003
 RSK-004,Quality,Medium,0.60,0.65,Unassigned,Open,BLK-003 / ACT-005,Bluetooth caliper disconnects risk missing 3-sigma SPC dimensional alerts,Deploy USB wired cradle fallback ACT-005
-RSK-005,Technical,Low,0.40,0.50,Hector Ruiz,Open,ACT-006,PLC midnight NTP timestamp glitch skews Plant 4 daily OEE boundary,Clamp negative deltas in edge normalizer ACT-006
+RSK-005,Technical,Low,0.40,0.50,Venkatesh Murthy,Open,ACT-006,PLC midnight NTP timestamp glitch skews Plant 4 daily OEE boundary,Clamp negative deltas in edge normalizer ACT-006

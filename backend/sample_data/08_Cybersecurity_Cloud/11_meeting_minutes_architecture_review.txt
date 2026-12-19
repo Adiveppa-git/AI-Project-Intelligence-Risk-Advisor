@@ -1,8 +1,8 @@
 # Meeting Minutes: Zero Trust Architecture Board — Legacy mTLS Wrapper & EDR Timeout
 - Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
 - Date: 2026-11-05
-- Note Taker: Tariq Vance (Lead Zero Trust Security Architect)
-- Attendees: Tariq Vance, Elena Voronova, Samuel Cho, Owen Mercer, Morgan Reid
+- Note Taker: Sameer Deshpande (Lead Zero Trust Security Architect)
+- Attendees: Sameer Deshpande, Madhuri Iyer, Vivek Subramanian, Chetan Hegde, Alok Sengupta
 
 ## Agenda & Technical Discussions
 - Verified why 3 legacy batch containers break Istio HTTP/ALPN negotiation under strict mTLS.
@@ -12,4 +12,4 @@
 - Approved 10-minute short-lived posture assertion cache + instant SIEM webhook revocation (ACT-004).
 
 ## Action Items Assigned
-- Samuel Cho & Tariq Vance to finalize DEC-003 L4 Envoy wrapper risk acceptance by Nov 21.
+- Vivek Subramanian & Sameer Deshpande to finalize DEC-003 L4 Envoy wrapper risk acceptance by Nov 21.

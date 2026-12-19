@@ -1,11 +1,11 @@
 # Project Title: Enterprise Workforce and Human Capital Management Platform
-- Prepared By: Tariq Al-Mansoor (HRIS Backend Developer)
+- Prepared By: Faisal Khan (HRIS Backend Developer)
 - Assessment Date: 2026-11-19
 - Status Scope: Active blockers, external dependencies, and unassigned remediation gaps
 
 ## Current Blockers
-- Blocker 1 (BLK-001): Payroll tax vendor unversioned municipal table schema still creates $0.01-$1.45 net pay variance on 48 synthetic employee records, blocking MS-2 Parallel Run #1 sign-off (Owner: Patricia Holloway, Severity: Critical).
-- Blocker 2 (BLK-002): Regional Manufacturing badge clocks export naive timestamps lacking UTC/DST timezone offsets, distorting overnight shift overtime hours (Owner: Tariq Al-Mansoor, Severity: High).
+- Blocker 1 (BLK-001): Payroll tax vendor unversioned municipal table schema still creates $0.01-$1.45 net pay variance on 48 synthetic employee records, blocking MS-2 Parallel Run #1 sign-off (Owner: Rekha Srinivasan, Severity: Critical).
+- Blocker 2 (BLK-002): Regional Manufacturing badge clocks export naive timestamps lacking UTC/DST timezone offsets, distorting overnight shift overtime hours (Owner: Faisal Khan, Severity: High).
 - Blocker 3 (BLK-003): California break-penalty rule UI acknowledgment prompt not yet implemented in supervisor approval modal (Owner: Unassigned, Severity: Medium).
 
 ## Unresolved Issues
@@ -21,7 +21,7 @@
 - Corporate IdP Team -> SCIM attribute extensions for cost-center swaps.
 
 ## Action Items
-- Action Item 1 (ACT-003): Patricia Holloway & Nathaniel Brooks to pin vendor tax table snapshot v2026.11 and reconcile final 48 cases by 2026-11-23 (Priority: Critical).
-- Action Item 2 (ACT-004): Tariq Al-Mansoor to map plant site timezone metadata onto naive badge CSV imports by 2026-11-22 (Priority: High).
+- Action Item 1 (ACT-003): Rekha Srinivasan & Abhishek Khanna to pin vendor tax table snapshot v2026.11 and reconcile final 48 cases by 2026-11-23 (Priority: Critical).
+- Action Item 2 (ACT-004): Faisal Khan to map plant site timezone metadata onto naive badge CSV imports by 2026-11-22 (Priority: High).
 - Action Item 3 (ACT-005): Implement California meal-period break penalty flag in supervisor modal (Assigned to: Unassigned, Deadline: 2026-11-26, Priority: High).
-- Action Item 4 (ACT-006): Lauren Kim to fix long municipal label wrapping on pay-stub preview PDF by 2026-11-25 (Priority: Low).
+- Action Item 4 (ACT-006): Anjali Menon to fix long municipal label wrapping on pay-stub preview PDF by 2026-11-25 (Priority: Low).

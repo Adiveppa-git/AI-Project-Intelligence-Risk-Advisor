@@ -1,8 +1,8 @@
 # Meeting Minutes: Defensive SOC Tabletop & SOC-2 Compliance Readiness Sync
 - Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
 - Date: 2026-11-13
-- Note Taker: Derrick Brooks (Defensive SOC & Incident Response Lead)
-- Attendees: Derrick Brooks, Linnea Berg, Samuel Cho, Nadia Osei
+- Note Taker: Yashwant Chauhan (Defensive SOC & Incident Response Lead)
+- Attendees: Yashwant Chauhan, Kirti Shenoy, Vivek Subramanian, Aparna Gokhale
 
 ## Team Status & Handover Checkpoints
 - Confirmed zero Critical CVEs older than 7 days across production containers via DEL-3.
