@@ -85,7 +85,7 @@ export default function ArchitectureOverview() {
                 <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs">1</span>
                 <h4 className="font-bold text-blue-900">Document Ingestion</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  PDF (PyMuPDF), DOCX (python-docx), CSV (csv reader), TXT. Cleans text and counts words/chars/lines.
+                  PDF (PyMuPDF), DOCX (python-docx), CSV (csv.reader), TXT. Extracts normalized text, SHA-256 hash, size, char count, and metadata.
                 </p>
               </div>
 
@@ -99,9 +99,9 @@ export default function ArchitectureOverview() {
 
               <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/40 text-xs space-y-2">
                 <span className="w-6 h-6 rounded-full bg-purple-600 text-white font-bold flex items-center justify-center text-xs">3</span>
-                <h4 className="font-bold text-purple-900">Parallel Agent Analysis</h4>
+                <h4 className="font-bold text-purple-900">Orchestrated Agent Analysis</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  Scope Agent, Risk Agent, and Blocker Agent execute concurrently using ThreadPoolExecutor with fallbacks.
+                  Scope, Blocker, and Risk (with scope context) agents run in sequence with per-agent failure isolation and fallbacks.
                 </p>
               </div>
 
@@ -109,7 +109,7 @@ export default function ArchitectureOverview() {
                 <span className="w-6 h-6 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs">4</span>
                 <h4 className="font-bold text-emerald-900">Synthesis & Dashboard</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  Health scoring (0-100), executive summary, prioritized recommendations, and interactive React UI.
+                  Weighted health scoring (10–99), executive summary, prioritized recommendations, and interactive React UI.
                 </p>
               </div>
             </div>
@@ -141,11 +141,11 @@ export default function ArchitectureOverview() {
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                 <h4 className="font-bold text-slate-800">Vector Embeddings (all-MiniLM-L6-v2)</h4>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  384-dimensional dense vectors produced by HuggingFace SentenceTransformers. Cosine similarity queries rank chunks against agent queries to retrieve the highest relevance excerpts.
+                  384-dimensional normalized vectors produced on CPU by <code>sentence-transformers/all-MiniLM-L6-v2</code>. Cosine distance queries rank indexed chunks against user and agent queries.
                 </p>
                 <div className="font-mono text-[10px] bg-slate-200/70 p-2 rounded text-slate-700">
-                  cosine_sim(u, v) = (u • v) / (||u|| * ||v||)<br />
-                  Chroma distance = 1 - cosine_similarity
+                  hnsw:space = "cosine" | dim = 384 (normalized)<br />
+                  similarity = clamp(1.0 - distance, -1.0, 1.0)
                 </div>
               </div>
             </div>
@@ -176,10 +176,10 @@ export default function ArchitectureOverview() {
               <div className="p-4 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5">
                 <div className="flex items-center justify-between font-bold text-slate-800">
                   <span>2. Risk Detection & Delivery Forecasting Agent</span>
-                  <Badge variant="medium" size="xs">5-Category Classifier</Badge>
+                  <Badge variant="medium" size="xs">6-Category Classifier</Badge>
                 </div>
                 <p className="text-slate-600 text-[11px]">
-                  Classifies individual risks into Schedule, Budget, Dependency, Resource, or Delivery categories. Computes delivery forecasts and identifies potential resource bottlenecks.
+                  Classifies individual risks into Schedule, Budget, Dependency, Resource, Bottleneck, or Delivery categories. Extracts Probability × Impact scores when present and generates schedule delivery forecasts.
                 </p>
               </div>
 
@@ -196,10 +196,10 @@ export default function ArchitectureOverview() {
               <div className="p-4 rounded-lg border border-purple-200 bg-purple-50/50 space-y-1.5">
                 <div className="flex items-center justify-between font-bold text-purple-900">
                   <span>4. Multi-Agent Orchestrator & Health Calculator</span>
-                  <Badge variant="low" size="xs">ThreadPoolExecutor</Badge>
+                  <Badge variant="low" size="xs">Failure Isolation & Scoring</Badge>
                 </div>
                 <p className="text-slate-700 text-[11px]">
-                  Dispatches requests across the agents simultaneously. If an individual agent throws an exception, the orchestrator catches it, populates fallback structures, marks <code>has_partial_failures = True</code>, and calculates the overall health score.
+                  Runs Scope, Blocker, and Risk (with scope context) agents with per-agent <code>try/except</code> failure isolation; on exception, populates fallback structures and sets <code>has_partial_failures = True</code>. Calculates weighted health (20% Scope Clarity, 40% Timeline Risk, 40% Blocker Impact; zero-floor clamped per dimension, rounded and clamped to [10, 99]).
                 </p>
               </div>
             </div>
@@ -213,7 +213,7 @@ export default function ArchitectureOverview() {
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
             <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
               <Code className="w-4 h-4 text-emerald-600" />
-              Pydantic Schemas & REST API Endpoints
+              API Endpoints &amp; Request/Response Contracts
             </h3>
 
             <div className="overflow-x-auto text-xs">
@@ -222,8 +222,8 @@ export default function ArchitectureOverview() {
                   <tr className="border-b border-slate-200 text-slate-400 font-semibold uppercase text-[10px]">
                     <th className="py-2 px-3">Method</th>
                     <th className="py-2 px-3">Endpoint Route</th>
-                    <th className="py-2 px-3">Request Schema</th>
-                    <th className="py-2 px-3">Response Schema</th>
+                    <th className="py-2 px-3">Request Contract</th>
+                    <th className="py-2 px-3">Response Contract</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
@@ -231,49 +231,91 @@ export default function ArchitectureOverview() {
                     <td className="py-2 px-3 text-emerald-600 font-bold">GET</td>
                     <td className="py-2 px-3">/health</td>
                     <td className="py-2 px-3 text-slate-400">-</td>
-                    <td className="py-2 px-3 text-slate-700">HealthResponse</td>
+                    <td className="py-2 px-3 text-slate-700">JSON (status, embedding_model_loaded, vector_store_initialized)</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/documents/upload</td>
-                    <td className="py-2 px-3 text-slate-700">FormData (file)</td>
-                    <td className="py-2 px-3 text-slate-700">DocumentUploadResponse</td>
+                    <td className="py-2 px-3 text-slate-700">FormData (file: UploadFile)</td>
+                    <td className="py-2 px-3 text-slate-700">IngestedDocument</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-emerald-600 font-bold">GET</td>
+                    <td className="py-2 px-3">/api/documents</td>
+                    <td className="py-2 px-3 text-slate-400">-</td>
+                    <td className="py-2 px-3 text-slate-700">UploadedDocumentsResponse</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-rose-600 font-bold">DELETE</td>
+                    <td className="py-2 px-3">/api/documents/all</td>
+                    <td className="py-2 px-3 text-slate-400">-</td>
+                    <td className="py-2 px-3 text-slate-700">JSON (deleted, partial_failure, deleted_count, ...)</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-rose-600 font-bold">DELETE</td>
+                    <td className="py-2 px-3">/api/documents/&#123;document_id&#125;</td>
+                    <td className="py-2 px-3 text-slate-400">Path Param (document_id)</td>
+                    <td className="py-2 px-3 text-slate-700">JSON (document_id, deleted, deleted_chunks)</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/rag/index</td>
-                    <td className="py-2 px-3 text-slate-700">FormData (file)</td>
-                    <td className="py-2 px-3 text-slate-700">RAGIndexResponse</td>
+                    <td className="py-2 px-3 text-slate-700">FormData (file: UploadFile)</td>
+                    <td className="py-2 px-3 text-slate-700">IndexDocumentResponse</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/rag/search</td>
-                    <td className="py-2 px-3 text-slate-700">RAGSearchRequest</td>
-                    <td className="py-2 px-3 text-slate-700">RAGSearchResponse</td>
+                    <td className="py-2 px-3 text-slate-700">SearchRequest</td>
+                    <td className="py-2 px-3 text-slate-700">SearchResponse</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-emerald-600 font-bold">GET</td>
+                    <td className="py-2 px-3">/api/rag/status</td>
+                    <td className="py-2 px-3 text-slate-400">-</td>
+                    <td className="py-2 px-3 text-slate-700">RAGStatusResponse</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-emerald-600 font-bold">GET</td>
+                    <td className="py-2 px-3">/api/rag/documents</td>
+                    <td className="py-2 px-3 text-slate-400">-</td>
+                    <td className="py-2 px-3 text-slate-700">UploadedDocumentsResponse</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-rose-600 font-bold">DELETE</td>
+                    <td className="py-2 px-3">/api/rag/documents/&#123;document_id&#125;</td>
+                    <td className="py-2 px-3 text-slate-400">Path Param (document_id)</td>
+                    <td className="py-2 px-3 text-slate-700">JSON (document_id, deleted, deleted_chunks)</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/agents/analyze-scope</td>
                     <td className="py-2 px-3 text-slate-700">AgentAnalysisRequest</td>
-                    <td className="py-2 px-3 text-slate-700">ScopeExtractionResponse</td>
+                    <td className="py-2 px-3 text-slate-700">ScopeAnalysisResult</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/agents/detect-risks</td>
                     <td className="py-2 px-3 text-slate-700">AgentAnalysisRequest</td>
-                    <td className="py-2 px-3 text-slate-700">RiskAnalysisResponse</td>
+                    <td className="py-2 px-3 text-slate-700">RiskAnalysisResult</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/agents/identify-blockers</td>
                     <td className="py-2 px-3 text-slate-700">AgentAnalysisRequest</td>
-                    <td className="py-2 px-3 text-slate-700">BlockerAnalysisResponse</td>
+                    <td className="py-2 px-3 text-slate-700">BlockerAnalysisResult</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
                     <td className="py-2 px-3">/api/agents/analyze-project</td>
                     <td className="py-2 px-3 text-slate-700">MultiAgentAnalysisRequest</td>
                     <td className="py-2 px-3 text-slate-700">ProjectIntelligenceReport</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-emerald-600 font-bold">GET</td>
+                    <td className="py-2 px-3">/api/agents/latest-report</td>
+                    <td className="py-2 px-3 text-slate-400">-</td>
+                    <td className="py-2 px-3 text-slate-700">ProjectIntelligenceReport | null</td>
                   </tr>
                   <tr>
                     <td className="py-2 px-3 text-blue-600 font-bold">POST</td>
@@ -288,10 +330,10 @@ export default function ArchitectureOverview() {
                     <td className="py-2 px-3 text-slate-700">ProjectChatResponse</td>
                   </tr>
                   <tr>
-                    <td className="py-2 px-3 text-rose-600 font-bold">DELETE</td>
-                    <td className="py-2 px-3">/api/documents/&#123;document_id&#125;</td>
-                    <td className="py-2 px-3 text-slate-400">Path Param</td>
-                    <td className="py-2 px-3 text-slate-700">DeleteDocumentResponse</td>
+                    <td className="py-2 px-3 text-emerald-600 font-bold">GET</td>
+                    <td className="py-2 px-3">/api/agents/status</td>
+                    <td className="py-2 px-3 text-slate-400">-</td>
+                    <td className="py-2 px-3 text-slate-700">AgentStatusResponse</td>
                   </tr>
                 </tbody>
               </table>

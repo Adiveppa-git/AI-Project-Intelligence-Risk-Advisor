@@ -4,8 +4,13 @@ import pytest
 
 from app.models.agent_models import (
     AgentAnalysisRequest,
+    BlockerAnalysisResult,
+    DelayedMilestoneForecast,
     MultiAgentAnalysisRequest,
     ProjectIntelligenceReport,
+    RiskAnalysisResult,
+    RiskItem,
+    ScopeAnalysisResult,
 )
 from app.services.agent_orchestrator import AgentOrchestratorService
 
@@ -323,7 +328,7 @@ Schedule and Delivery Risks
 
     # Consistency between executive summary numbers and structured findings
     assert f"{len(report.scope_and_deliverables.expected_deliverables)} deliverable(s)" in report.executive_summary
-    assert f"{len(report.risk_and_forecasting.risks)} active risk(s)" in report.executive_summary
+    assert f"{len(report.risk_and_forecasting.risks)} risk finding(s)" in report.executive_summary
     assert f"{len(report.blockers_and_actions.blockers)} blocker(s)" in report.executive_summary
     assert f"{len(report.blockers_and_actions.pending_decisions)} pending decision(s)" in report.executive_summary
 
@@ -442,5 +447,82 @@ TSK-107,Perform Load and Stress Testing,System Reliability,Unassigned,Medium,Pen
 
     # 8. Category counts strictly match length of risks
     assert sum(report.risk_and_forecasting.category_counts.values()) == len(report.risk_and_forecasting.risks)
+
+
+def test_executive_summary_reports_all_six_risk_categories_and_schedule_forecasts() -> None:
+    """Verify executive synthesis includes every active category count and reconciles to total risks."""
+    orchestrator = AgentOrchestratorService()
+    categories = [
+        ("Schedule", 3),
+        ("Budget", 1),
+        ("Dependency", 2),
+        ("Resource", 2),
+        ("Delivery", 2),
+        ("Bottleneck", 4),
+    ]
+    risk_items: list[RiskItem] = []
+    idx = 1
+    for cat, count in categories:
+        for _ in range(count):
+            risk_items.append(
+                RiskItem(
+                    risk_id=f"RSK-{idx:03d}",
+                    title=f"{cat} risk {idx}",
+                    description=f"Sample {cat} finding {idx}",
+                    category=cat,
+                    severity="High",
+                    potential_impact="Schedule impact",
+                    suggested_mitigation="Track mitigation",
+                    recommended_priority="High",
+                )
+            )
+            idx += 1
+
+    forecasts = [
+        DelayedMilestoneForecast(
+            milestone_name="RBAC Security Gateway",
+            actual_deadline="2026-09-30",
+            predicted_delay_reason="Deliverable blocked",
+            delay_severity="Critical",
+        ),
+        DelayedMilestoneForecast(
+            milestone_name="Milestone 2",
+            actual_deadline="2026-10-15",
+            predicted_delay_reason="Milestone overdue",
+            delay_severity="Critical",
+        ),
+        DelayedMilestoneForecast(
+            milestone_name="Database migration",
+            actual_deadline="Date not specified",
+            predicted_delay_reason="Activity delayed",
+            delay_severity="High",
+        ),
+        DelayedMilestoneForecast(
+            milestone_name="Milestone 3",
+            actual_deadline="2026-12-10",
+            predicted_delay_reason="Overdue target",
+            delay_severity="Critical",
+        ),
+    ]
+
+    summary = orchestrator._generate_executive_summary(
+        project_title="ECAP",
+        project_health="Critical",
+        scope=ScopeAnalysisResult(),
+        risk=RiskAnalysisResult(
+            overall_risk_level="Critical",
+            risks=risk_items,
+            delayed_milestones_forecast=forecasts,
+        ),
+        blockers=BlockerAnalysisResult(),
+    )
+
+    assert (
+        "Detected 14 risk finding(s): 3 Schedule, 1 Budget, 2 Dependency, 2 Resource, 2 Delivery, and 4 Bottleneck."
+        in summary
+    )
+    assert "4 schedule forecast(s)" in summary
+    assert "4 milestone(s)" not in summary
+
 
 

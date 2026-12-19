@@ -25,6 +25,7 @@ import { checkAnalysisOutdated, formatDeliverableOwner } from '../utils/dashboar
 import { computeDocumentStats } from '../utils/documentUtils';
 import { renderSafeText } from '../utils/safeRender';
 import { getClassificationStyle } from '../utils/healthBreakdownUtils';
+import { formatExecutiveSynthesis } from '../utils/healthSummaryUtils';
 
 function formatDeliverableStatus(status) {
   const raw = typeof status === 'string' ? status.trim() : '';
@@ -249,6 +250,12 @@ export default function MultiAgentPage({
   const displayTime = validDate ? validDate.toLocaleTimeString() : 'Completed';
   const displayFullDate = validDate ? `${assessmentIsoDate} (${validDate.toLocaleString()})` : 'Latest run';
 
+  const reconciledExecutiveSummary = formatExecutiveSynthesis(
+    result?.executive_summary,
+    risks,
+    delayedForecasts,
+  );
+
   const handleCopyReport = () => {
     if (!result) return;
     const bd = result.health_breakdown;
@@ -262,7 +269,7 @@ Project Health Score: ${healthScore}/100 (${healthStatus})
 Assessment Date: ${displayFullDate}
 ${breakdownText}
 EXECUTIVE SUMMARY:
-${result.executive_summary || 'Executive summary unavailable.'}
+${reconciledExecutiveSummary || 'Executive summary unavailable.'}
 
 KEY RECOMMENDATIONS:
 ${result.key_recommendations?.map((r, i) => `${i + 1}. ${r}`).join('\n') || 'None'}
@@ -627,7 +634,7 @@ ${pendingDecisions.map(d => `- ${d.description || d.title} (Decision Maker: ${d.
                 Executive Synthesis
               </h3>
               <p className="text-sm text-slate-800 leading-relaxed font-sans">
-                {result.executive_summary}
+                {reconciledExecutiveSummary || result.executive_summary}
               </p>
             </div>
 
@@ -898,16 +905,16 @@ ${pendingDecisions.map(d => `- ${d.description || d.title} (Decision Maker: ${d.
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-800 pb-2 border-b border-slate-100">
                   <span>Overall Risk Level: <Badge variant={riskLevel.toLowerCase() === 'critical' ? 'critical' : 'warning'} size="xs">{riskLevel.toUpperCase()}</Badge></span>
                   <span className="text-slate-500 font-mono">
-                    {risks.length} Risk Findings • {delayedForecasts.length} Milestone Forecasts • {dependencyGaps.length} Dependency Gaps
+                    {risks.length} Risk Findings • {delayedForecasts.length} Schedule Forecasts • {dependencyGaps.length} Dependency Gaps
                   </span>
                 </div>
 
-                {/* Schedule Forecasts & Overdue Warnings anchored to Assessment Date */}
+                {/* Schedule Forecasts & Overdue Delivery Warnings anchored to Assessment Date */}
                 {delayedForecasts.length > 0 && (
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-xs font-bold text-indigo-900 uppercase tracking-wider">
-                        Schedule Forecasts &amp; Overdue Milestone Warnings ({delayedForecasts.length})
+                        Schedule Forecasts &amp; Overdue Delivery Warnings ({delayedForecasts.length})
                       </h4>
                       <span className="text-[11px] text-slate-500 font-mono">
                         Assessed: {assessmentIsoDate} (Target dates preserved verbatim from source)

@@ -533,4 +533,16 @@ describe('Milestone 3 Phase 2.4: Documentation Workspace Tests', () => {
     });
     assert.equal(clearedPayload.valid, false);
   });
+
+  it('preserves full wrapping for Risk Register owner names and keeps likelihood separate from derived status', () => {
+    const workspaceSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/pages/DocumentationWorkspace.jsx'),
+      'utf8',
+    );
+    assert.match(workspaceSrc, /Explicit Likelihood \(Source\)/);
+    assert.match(workspaceSrc, /Derived Status \(Rule-Based\)/);
+    assert.match(workspaceSrc, /Owner \(\{OWNER_SOURCE_LABELS\[entry\.owner_source\] \|\| 'Derived'\}\)/);
+    assert.match(workspaceSrc, /<span className="font-semibold text-slate-800 break-words">\{entry\.owner \|\| 'Unassigned'\}<\/span>/);
+    assert.doesNotMatch(workspaceSrc, /entry\.owner[\s\S]{0,60}truncate/);
+  });
 });

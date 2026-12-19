@@ -1005,6 +1005,34 @@ class AgentOrchestratorService:
         """Compatibility helper returning overall weighted health score."""
         return self._calculate_health_breakdown(None, risk_res, blocker_res).overall_score
 
+    @staticmethod
+    def _format_risk_summary_sentence(risks: list) -> str:
+        """Format dynamic risk counts across all present categories reconciled to total findings."""
+        cat_counts: dict[str, int] = {}
+        for r in risks:
+            cat = (getattr(r, "category", None) or "Other").strip() or "Other"
+            cat_counts[cat] = cat_counts.get(cat, 0) + 1
+
+        ordered_categories = ["Schedule", "Budget", "Dependency", "Resource", "Delivery", "Bottleneck"]
+        extra_categories = [c for c in cat_counts if c not in ordered_categories]
+        cat_parts = [
+            f"{cat_counts[c]} {c}"
+            for c in [*ordered_categories, *extra_categories]
+            if cat_counts.get(c, 0) > 0
+        ]
+        if len(cat_parts) >= 3:
+            breakdown = f"{', '.join(cat_parts[:-1])}, and {cat_parts[-1]}"
+        elif len(cat_parts) == 2:
+            breakdown = f"{cat_parts[0]} and {cat_parts[1]}"
+        elif len(cat_parts) == 1:
+            breakdown = cat_parts[0]
+        else:
+            breakdown = ""
+
+        if breakdown:
+            return f"Detected {len(risks)} risk finding(s): {breakdown}."
+        return f"Detected {len(risks)} risk finding(s)."
+
     def _generate_executive_summary(
         self,
         project_title: str,
@@ -1018,13 +1046,13 @@ class AgentOrchestratorService:
             f"Consolidated Project Intelligence Report for '{project_title}'.",
             f"Overall Project Health: {project_health}.",
             f"Identified {len(scope.milestones)} milestone(s) and {len(scope.expected_deliverables)} deliverable(s).",
-            f"Detected {len(risk.risks)} active risk(s) ({risk.schedule_risks_count} schedule, {risk.budget_risks_count} budget).",
+            self._format_risk_summary_sentence(risk.risks),
             f"Found {len(blockers.blockers)} blocker(s), {len(blockers.action_items)} action item(s) "
             f"({blockers.unassigned_action_items_count} unassigned), and {len(blockers.pending_decisions)} pending decision(s).",
         ]
         if risk.delayed_milestones_forecast:
             parts.append(
-                f"Delivery forecasting warns of potential delays on {len(risk.delayed_milestones_forecast)} milestone(s)."
+                f"Delivery forecasting warns of potential delays across {len(risk.delayed_milestones_forecast)} schedule forecast(s)."
             )
         if partial_failures:
             parts.append(

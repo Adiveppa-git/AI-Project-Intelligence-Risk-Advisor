@@ -8,6 +8,11 @@ import {
   normalizeDimension,
   normalizeHealthBreakdown,
 } from '../src/utils/healthBreakdownUtils.js';
+import {
+  buildRiskCategoryBreakdown,
+  countGenuineMilestoneForecasts,
+  formatExecutiveSynthesis,
+} from '../src/utils/healthSummaryUtils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -280,7 +285,11 @@ describe('Milestone 3 Phase 1.2: Health Breakdown Frontend Integration Tests', (
 
     assert.ok(multiAgentSrc.includes('Execution Status (Source)'));
     assert.ok(multiAgentSrc.includes('Project Delivery Milestones'));
-    assert.ok(multiAgentSrc.includes('Schedule Forecasts &amp; Overdue Milestone Warnings'));
+    assert.ok(multiAgentSrc.includes('Schedule Forecasts &amp; Overdue Delivery Warnings'));
+    assert.ok(multiAgentSrc.includes('{delayedForecasts.length} Schedule Forecasts'));
+    assert.ok(!multiAgentSrc.includes('Milestone Forecasts'));
+    assert.ok(!multiAgentSrc.includes('Overdue Milestone Warnings'));
+    assert.ok(multiAgentSrc.includes('formatExecutiveSynthesis('));
     assert.ok(multiAgentSrc.includes('SAMPLE / DEMO CORPUS'));
     assert.ok(multiAgentSrc.includes('multi-agent-loading-state'));
     assert.ok(multiAgentSrc.includes('multi-agent-empty-state'));
@@ -288,5 +297,51 @@ describe('Milestone 3 Phase 1.2: Health Breakdown Frontend Integration Tests', (
     assert.ok(sectionSrc.includes('Blocker caps: Active Blockers -65'));
     assert.ok(sectionSrc.includes('Unweighted Dimension Score'));
     assert.ok(sectionSrc.includes('Weighted Contribution:'));
+  });
+
+  it('reconciles Executive Synthesis across all six risk categories without hardcoding and counts only genuine milestone forecasts', () => {
+    const sampleRisks = [
+      ...Array.from({ length: 3 }, (_, i) => ({ risk_id: `RSK-${i + 1}`, category: 'Schedule' })),
+      { risk_id: 'RSK-4', category: 'Budget' },
+      ...Array.from({ length: 2 }, (_, i) => ({ risk_id: `RSK-${i + 5}`, category: 'Dependency' })),
+      ...Array.from({ length: 2 }, (_, i) => ({ risk_id: `RSK-${i + 7}`, category: 'Resource' })),
+      ...Array.from({ length: 2 }, (_, i) => ({ risk_id: `RSK-${i + 9}`, category: 'Delivery' })),
+      ...Array.from({ length: 4 }, (_, i) => ({ risk_id: `RSK-${i + 11}`, category: 'Bottleneck' })),
+    ];
+    const sampleForecasts = [
+      { milestone_name: 'RBAC Security Gateway', actual_deadline: '2026-09-30' },
+      { milestone_name: 'Milestone 2 (Security Sign-off & Warehouse Integration)', actual_deadline: '2026-10-15' },
+      { milestone_name: 'Database migration', actual_deadline: 'Date not specified' },
+      { milestone_name: 'Milestone 3: Production Rollout & User Acceptance', actual_deadline: '2026-12-10' },
+    ];
+
+    const breakdown = buildRiskCategoryBreakdown(sampleRisks);
+    const categorySum = breakdown.entries.reduce((sum, entry) => sum + entry.count, 0);
+    assert.equal(breakdown.total, 14);
+    assert.equal(categorySum, sampleRisks.length);
+    assert.deepEqual(breakdown.counts, {
+      Schedule: 3,
+      Budget: 1,
+      Dependency: 2,
+      Resource: 2,
+      Delivery: 2,
+      Bottleneck: 4,
+    });
+
+    const rawLegacySummary =
+      "Consolidated Project Intelligence Report for 'Enterprise Cloud Analytics Platform (ECAP)'. Overall Project Health: Critical. Identified 3 milestone(s) and 8 deliverable(s). Detected 14 active risk(s) (3 schedule, 1 budget). Found 3 blocker(s), 17 action item(s) (4 unassigned), and 2 pending decision(s). Delivery forecasting warns of potential delays on 4 milestone(s).";
+
+    const reconciled = formatExecutiveSynthesis(rawLegacySummary, sampleRisks, sampleForecasts);
+    assert.ok(
+      reconciled.includes(
+        'Detected 14 risk finding(s): 3 Schedule, 1 Budget, 2 Dependency, 2 Resource, 2 Delivery, and 4 Bottleneck.'
+      )
+    );
+    assert.ok(reconciled.includes('across 4 schedule forecast(s).'));
+    assert.ok(!reconciled.includes('(3 schedule, 1 budget)'));
+    assert.ok(!reconciled.includes('on 4 milestone(s).'));
+
+    // Genuine milestone filter counts only actual milestone entries (2 of 4 here)
+    assert.equal(countGenuineMilestoneForecasts(sampleForecasts), 2);
   });
 });

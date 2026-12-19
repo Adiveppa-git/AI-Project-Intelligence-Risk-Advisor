@@ -1159,21 +1159,21 @@ export default function DocumentationWorkspace({
                         <p className="text-slate-700 leading-relaxed">{entry.description}</p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
-                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
                             <span className="text-slate-400 block">Explicit Likelihood (Source)</span>
-                            <span className="font-semibold text-slate-800">{entry.likelihood || 'Not specified'}</span>
+                            <span className="font-semibold text-slate-800 break-words">{entry.likelihood || 'Not specified'}</span>
                           </div>
-                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
                             <span className="text-slate-400 block">Owner ({OWNER_SOURCE_LABELS[entry.owner_source] || 'Derived'})</span>
-                            <span className="font-semibold text-slate-800">{entry.owner || 'Unassigned'}</span>
+                            <span className="font-semibold text-slate-800 break-words">{entry.owner || 'Unassigned'}</span>
                           </div>
-                          <div className="p-2 rounded-lg bg-white border border-slate-200">
+                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
                             <span className="text-slate-400 block">Source Status (Explicit)</span>
-                            <span className="font-semibold text-slate-800">{entry.source_status || 'Not specified'}</span>
+                            <span className="font-semibold text-slate-800 break-words">{entry.source_status || 'Not specified'}</span>
                           </div>
-                          <div className="p-2 rounded-lg bg-white border border-slate-200" title={entry.status_rationale}>
+                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0" title={entry.status_rationale}>
                             <span className="text-slate-400 block">Derived Status (Rule-Based)</span>
-                            <span className={`font-semibold ${entry.derived_status === 'Blocked' ? 'text-rose-700' : 'text-amber-700'}`}>
+                            <span className={`font-semibold break-words ${entry.derived_status === 'Blocked' ? 'text-rose-700' : 'text-amber-700'}`}>
                               {entry.derived_status || entry.status || 'Open'}
                             </span>
                             {entry.status_rationale && (
@@ -1443,8 +1443,8 @@ export default function DocumentationWorkspace({
                               <Badge variant={r.severity} size="sm">{r.severity}</Badge>
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                              <span>
-                                Owner: <strong>{r.owner || 'Unassigned'}</strong>{' '}
+                              <span className="min-w-0 break-words">
+                                Owner: <strong className="break-words">{r.owner || 'Unassigned'}</strong>{' '}
                                 <span className="text-slate-400">({OWNER_SOURCE_LABELS[r.owner_source] || 'Derived'})</span> · Derived: <strong>{r.derived_status || r.status}</strong> · Source: <strong>{r.source_status || 'Not specified'}</strong>
                               </span>
                               <EvidenceTrigger

@@ -1655,3 +1655,204 @@ def test_cross_document_duplicate_deliverables_and_milestones_consolidated_with_
     }
     assert any(c.conflict_type == "status_mismatch" for c in bundle.conflicting_evidence)
     assert any("Past-due targets" in m for m in bundle.scope_document.missing_information)
+
+
+def test_documentation_quality_owner_truncation_action_dedup_and_user_story_grammar(
+    documentation_agent: DocumentationAgent,
+) -> None:
+    """Verify Risk owner ellipsis guards, duplicate action consolidation, and clean User Story verbs."""
+    scope_res = ScopeAnalysisResult(
+        project_title="Enterprise Cloud Analytics Platform (ECAP)",
+        objectives=[
+            "Achieve sub-second query latency for executive operational metrics and analytics dashboards",
+            "Modernize enterprise telemetry and analytics data pipeline across multi-region cloud infrastructure",
+            "Eliminate legacy batch processing bottlenecks and enable near-real-time streaming analytics",
+        ],
+        expected_deliverables=[
+            DeliverableItem(
+                deliverable_id="DEL-004",
+                name="Automated Data Warehouse Sync",
+                owner="David Kim",
+                deadline="2026-12-01",
+                status="pending",
+            )
+        ],
+    )
+    risk_res = RiskAnalysisResult(
+        overall_risk_level="Critical",
+        risks=[
+            # Clipped snippet ends with "...Owner: Bob Ma..." -> must NOT truncate to "Bob Ma"
+            RiskItem(
+                risk_id="RSK-001",
+                title="Milestone 2 schedule delay",
+                description="Milestone 2 delayed 3 weeks.",
+                category="Schedule",
+                severity="High",
+                owner="Bob Martinez",
+                potential_impact="Schedule slip",
+                suggested_mitigation="Escalate SecOps approvals",
+                recommended_priority="High",
+                supporting_evidence=[
+                    SourceEvidence(
+                        filename="progress_report.docx",
+                        snippet="Milestone 2 delayed by 3 weeks (Risk ID: RSK-001, Owner: Bob Ma...",
+                    )
+                ],
+            ),
+            # Clipped snippet "...Owner: Unas..." alongside explicit "Owner: Unassigned" -> must stay "Unassigned"
+            RiskItem(
+                risk_id="RSK-007",
+                title="Database migration scripts failing on staging",
+                description="Migration tests failing on staging cluster.",
+                category="Bottleneck",
+                severity="Critical",
+                owner="Unassigned",
+                affected_milestone_or_deliverable="Automated Data Warehouse Sync",
+                potential_impact="Staging halted",
+                suggested_mitigation="Align schema syntax",
+                recommended_priority="Critical",
+                supporting_evidence=[
+                    SourceEvidence(
+                        filename="meeting_notes.txt",
+                        snippet="Blocker 2: Database migration scripts failing (Owner: Unassigned; Risk ID: RSK-007).",
+                    ),
+                    SourceEvidence(
+                        filename="progress_report.docx",
+                        snippet="Data migration risk: Database migration scripts failing (Risk ID: RSK-007, Owner: Unas...",
+                    ),
+                ],
+            ),
+        ],
+    )
+    blocker_res = BlockerAnalysisResult(
+        action_items=[
+            # Exact duplicate across two sources -> merge evidence and retain owner/deadline/status
+            ActionItem(
+                action_id="ACT-001",
+                description="Configure RBAC OAuth Gateway",
+                assigned_person="Unassigned",
+                deadline="Not specified",
+                priority="Medium",
+                current_status="Pending",
+                supporting_evidence=[SourceEvidence(filename="meeting_notes.txt", snippet="Configure RBAC OAuth Gateway")],
+            ),
+            ActionItem(
+                action_id="ACT-002",
+                description="Configure RBAC OAuth Gateway",
+                assigned_person="Bob Martinez",
+                deadline="2026-09-28",
+                priority="Critical",
+                current_status="In progress",
+                supporting_evidence=[SourceEvidence(filename="task_list.csv", snippet="TSK-102,Configure RBAC OAuth Gateway")],
+            ),
+            # Distinct action item -> must NOT merge with Configure RBAC OAuth Gateway
+            ActionItem(
+                action_id="ACT-003",
+                description="Submit SecOps compliance exception ticket",
+                assigned_person="Bob Martinez",
+                deadline="2026-09-20",
+                priority="Critical",
+                current_status="Pending",
+                supporting_evidence=[SourceEvidence(filename="meeting_notes.txt", snippet="Submit SecOps compliance exception ticket")],
+            ),
+        ]
+    )
+
+    bundle = documentation_agent.generate(
+        scope_result=scope_res,
+        risk_result=risk_res,
+        blocker_result=blocker_res,
+    )
+
+    # 1. Risk owners: full "Bob Martinez" and explicit "Unassigned" (never "Bob Ma" or "Unas")
+    risks_by_id = {r.risk_id: r for r in bundle.risk_register.entries}
+    assert risks_by_id["RSK-001"].owner == "Bob Martinez"
+    assert risks_by_id["RSK-001"].owner_source == "explicit_source"
+    assert risks_by_id["RSK-007"].owner == "Unassigned"
+    assert risks_by_id["RSK-007"].owner_source == "unassigned"
+
+    # 2. Action items: 3 raw -> 2 consolidated (duplicate merged, distinct kept)
+    actions = bundle.action_item_report.action_items
+    assert len(actions) == 2
+    assert bundle.action_item_report.total_actions == 2
+    merged = actions[0]
+    assert merged.assigned_person == "Bob Martinez"
+    assert merged.deadline == "2026-09-28"
+    assert merged.priority == "Critical"
+    assert merged.current_status == "In progress"
+    assert {ev.filename for ev in merged.supporting_evidence} == {"meeting_notes.txt", "task_list.csv"}
+
+    # 3. User stories: 1 deliverable + 3 objectives = 4 stories; no "achieve achieve", "achieve modernize", or "achieve eliminate"
+    story_texts = [s.user_story for s in bundle.user_stories.stories]
+    assert len(story_texts) == 4
+    for txt in story_texts:
+        assert "achieve achieve" not in txt.lower()
+        assert "achieve modernize" not in txt.lower()
+        assert "achieve eliminate" not in txt.lower()
+    assert any("I want to achieve sub-second query latency" in t for t in story_texts)
+    assert any("I want to modernize enterprise telemetry" in t for t in story_texts)
+    assert any("I want to eliminate legacy batch processing bottlenecks" in t for t in story_texts)
+
+
+def test_warehouse_sync_user_stories_do_not_inherit_rbac_objectives(
+    documentation_agent: DocumentationAgent,
+) -> None:
+    """Verify warehouse/Snowflake stories map to warehouse sync outcomes rather than unrelated RBAC objectives."""
+    scope_res = ScopeAnalysisResult(
+        project_title="Enterprise Cloud Analytics Platform (ECAP)",
+        objectives=[
+            "Implement unified zero-trust role-based access control (RBAC) across all data warehouse assets",
+            "Enable automated streaming synchronization into Snowflake warehouse",
+        ],
+        in_scope=[
+            "Unified OAuth2 and RBAC security gateway module",
+            "Automated data warehouse synchronization with Snowflake",
+        ],
+        expected_deliverables=[
+            DeliverableItem(
+                deliverable_id="DEL-002",
+                name="Unified RBAC Security Gateway",
+                owner="Bob Martinez",
+                deadline="2026-09-30",
+                status="pending",
+                evidence=[SourceEvidence(filename="project_charter.pdf", snippet="Deliverable 2: Unified RBAC Security Gateway")],
+            ),
+            DeliverableItem(
+                deliverable_id="DEL-004",
+                name="Automated Data Warehouse Sync",
+                owner="David Kim",
+                deadline="2026-12-01",
+                status="pending",
+                evidence=[SourceEvidence(filename="project_charter.pdf", snippet="Deliverable 4: Automated Data Warehouse Sync")],
+            ),
+        ],
+    )
+
+    bundle = documentation_agent.generate(scope_result=scope_res)
+    stories_by_title = {s.title: s for s in bundle.user_stories.stories}
+
+    # Warehouse deliverable & Snowflake in-scope stories must NOT inherit RBAC phrasing
+    wh_deliverable = stories_by_title["Automated Data Warehouse Sync"]
+    assert "rbac" not in wh_deliverable.user_story.lower()
+    assert "role-based access control" not in wh_deliverable.user_story.lower()
+    assert "warehouse" in wh_deliverable.user_story.lower()
+    assert "synchronization" in wh_deliverable.user_story.lower()
+    assert wh_deliverable.owner == "David Kim"
+    assert wh_deliverable.target_date == "2026-12-01"
+    assert wh_deliverable.evidence_status == "extracted"
+
+    snowflake_scope = stories_by_title["Automated data warehouse synchronization with Snowflake"]
+    assert "rbac" not in snowflake_scope.user_story.lower()
+    assert "role-based access control" not in snowflake_scope.user_story.lower()
+    assert "snowflake" in snowflake_scope.user_story.lower()
+    assert "warehouse" in snowflake_scope.user_story.lower()
+    assert "analytical datasets" in snowflake_scope.user_story.lower()
+    assert snowflake_scope.role_source == "derived_stakeholder"
+    assert snowflake_scope.owner == "Unassigned"
+    assert snowflake_scope.target_date == "Not specified"
+
+    # RBAC stories continue to describe RBAC accurately
+    rbac_deliverable = stories_by_title["Unified RBAC Security Gateway"]
+    assert "rbac" in rbac_deliverable.user_story.lower() or "role-based access control" in rbac_deliverable.user_story.lower()
+    rbac_scope = stories_by_title["Unified OAuth2 and RBAC security gateway module"]
+    assert "rbac" in rbac_scope.user_story.lower() or "role-based access control" in rbac_scope.user_story.lower()

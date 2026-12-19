@@ -669,26 +669,67 @@ class DocumentationAgent:
         return "Not specified"
 
     @staticmethod
-    def _extract_explicit_risk_owner(risk: RiskItem) -> str | None:
-        """Extract owner ONLY from explicit structured labels in the risk's own text/evidence."""
+    def _is_match_truncated_by_ellipsis(txt: str, end_pos: int) -> bool:
+        """Detect regex matches cut short immediately by a snippet truncation ellipsis."""
+        tail = (txt or "")[end_pos:].lstrip()
+        return tail.startswith("...") or tail.startswith("…")
+
+    @classmethod
+    def _extract_explicit_risk_owner(cls, risk: RiskItem) -> str | None:
+        """Extract owner ONLY from explicit structured labels in untruncated text/evidence."""
         texts = [risk.description] + [ev.snippet for ev in (risk.supporting_evidence or risk.evidence or [])]
         label_pat = re.compile(
             r"(?:Owner|Assigned\s*(?:to)?|Lead|Responsible|Assignee|POC|Decision\s*Maker)\s*[:=-]\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)"
         )
+        explicit_unassigned = False
         for txt in texts:
             if not txt:
                 continue
             parsed = parse_structured_task_row(txt)
             if parsed:
                 c = (parsed.get("owner") or "").strip()
-                if c and c.lower() not in {"unknown", "unassigned", "not specified"} and c.lower() not in EXCLUDED_PERSON_TOKENS:
+                if c.lower() == "unassigned":
+                    explicit_unassigned = True
+                elif c and c.lower() not in {"unknown", "unassigned", "not specified"} and c.lower() not in EXCLUDED_PERSON_TOKENS:
                     return c
-            m = label_pat.search(txt)
-            if m:
+            for m in label_pat.finditer(txt):
+                if cls._is_match_truncated_by_ellipsis(txt, m.end()):
+                    continue
                 cand = m.group(1).strip()
-                if cand.lower() not in {"unknown", "unassigned", "not specified"} and cand.lower() not in EXCLUDED_PERSON_TOKENS:
+                if cand.lower() == "unassigned":
+                    explicit_unassigned = True
+                elif cand.lower() not in {"unknown", "unassigned", "not specified"} and cand.lower() not in EXCLUDED_PERSON_TOKENS:
                     return cand
+
+        if not explicit_unassigned:
+            model_owner = (risk.owner or "").strip()
+            if (
+                model_owner
+                and model_owner.lower() not in {"unknown", "unassigned", "not specified"}
+                and model_owner.lower() not in EXCLUDED_PERSON_TOKENS
+            ):
+                return model_owner
         return None
+
+    @classmethod
+    def _has_explicit_unassigned_owner(cls, risk: RiskItem) -> bool:
+        """Return True when the risk explicitly declares its owner as Unassigned in source text/model."""
+        if (risk.owner or "").strip().lower() == "unassigned":
+            return True
+        texts = [risk.description] + [ev.snippet for ev in (risk.supporting_evidence or risk.evidence or [])]
+        for txt in texts:
+            if not txt:
+                continue
+            parsed = parse_structured_task_row(txt)
+            if parsed and (parsed.get("owner") or "").strip().lower() == "unassigned":
+                return True
+            if re.search(
+                r"(?:Owner|Assigned\s*(?:to)?|Lead|Responsible|Assignee|POC)\s*[:=-]\s*Unassigned\b",
+                txt,
+                re.IGNORECASE,
+            ):
+                return True
+        return False
 
     @classmethod
     def _resolve_risk_owner(
@@ -702,6 +743,8 @@ class DocumentationAgent:
         explicit_owner = cls._extract_explicit_risk_owner(risk)
         if explicit_owner:
             return explicit_owner, "explicit_source"
+        if cls._has_explicit_unassigned_owner(risk):
+            return "Unassigned", "unassigned"
 
         # 2. Explicit linked blocker owner (prefer active blockers when both exist)
         linked_ids = list(risk.related_blocker_ids)
@@ -858,20 +901,77 @@ class DocumentationAgent:
         doc.markdown = self._render_risk_register_markdown(doc)
         return doc
 
+    @staticmethod
+    def _consolidate_action_items(raw_actions: list) -> list:
+        """Merge genuine duplicate action items across sources while keeping distinct tasks intact."""
+        priority_rank = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
+        status_rank = {"Completed": 4, "Blocked": 3, "In progress": 2, "In Progress": 2, "Pending": 1}
+        consolidated: list = []
+        by_key: dict[str, int] = {}
+
+        for act in raw_actions:
+            desc = (getattr(act, "description", None) or getattr(act, "action", None) or "").strip()
+            norm_desc = normalize_content_key(desc)
+            if not norm_desc:
+                consolidated.append(act.model_copy(deep=True))
+                continue
+
+            if norm_desc not in by_key:
+                cloned = act.model_copy(deep=True)
+                by_key[norm_desc] = len(consolidated)
+                consolidated.append(cloned)
+                continue
+
+            existing = consolidated[by_key[norm_desc]]
+            # Preserve non-Unassigned owner
+            cur_owner = (existing.assigned_person or existing.assignee or "").strip()
+            new_owner = (act.assigned_person or act.assignee or "").strip()
+            if cur_owner.lower() in {"", "unassigned", "unknown", "not specified"} and new_owner.lower() not in {"", "unassigned", "unknown", "not specified"}:
+                existing.assigned_person = new_owner
+                if hasattr(existing, "assignee"):
+                    existing.assignee = new_owner
+
+            # Preserve explicit deadline
+            if existing.deadline in {"", "Not specified", "TBD"} and act.deadline not in {"", "Not specified", "TBD"}:
+                existing.deadline = act.deadline
+            if (existing.due_date or "") in {"", "Not specified", "TBD"} and (act.due_date or "") not in {"", "Not specified", "TBD"}:
+                existing.due_date = act.due_date
+
+            # Preserve highest priority & informative status
+            if priority_rank.get(act.priority, 0) > priority_rank.get(existing.priority, 0):
+                existing.priority = act.priority
+            if status_rank.get(act.current_status or "", 0) > status_rank.get(existing.current_status or "", 0):
+                existing.current_status = act.current_status
+
+            # Merge supporting_evidence and evidence without duplication
+            existing_evs = list(existing.supporting_evidence or existing.evidence or [])
+            seen_ev = {(ev.filename, ev.snippet) for ev in existing_evs}
+            for ev in list(act.supporting_evidence or act.evidence or []):
+                if (ev.filename, ev.snippet) not in seen_ev:
+                    seen_ev.add((ev.filename, ev.snippet))
+                    existing_evs.append(ev.model_copy(deep=True))
+            existing.supporting_evidence = existing_evs
+            if existing.evidence is not None or act.evidence:
+                existing.evidence = list(existing_evs)
+
+        for idx, item in enumerate(consolidated, start=1):
+            item.action_id = f"ACT-{idx:03d}"
+
+        return consolidated
+
     def _build_action_item_report(
         self,
         project_title: str,
         blocker_res: BlockerAnalysisResult,
         sources: list[str],
     ) -> ActionItemReport:
-        actions = list(blocker_res.action_items)
+        actions = self._consolidate_action_items(list(blocker_res.action_items))
         decisions = list(blocker_res.pending_decisions)
 
         unassigned_count = sum(
             1 for a in actions
             if (a.assigned_person or a.assignee or "").strip().lower() in ("", "unassigned", "unknown")
         )
-        unassigned_count = max(unassigned_count, blocker_res.unassigned_action_items_count if actions else 0)
         completed_count = sum(1 for a in actions if (a.current_status or "").lower() == "completed")
         open_count = len(actions) - completed_count
 
@@ -1348,11 +1448,24 @@ class DocumentationAgent:
             "the", "and", "for", "with", "into", "from", "that", "this", "real", "time",
             "build", "implement", "provide", "enable", "deliver", "support", "automate",
             "automated", "unified", "project", "team", "can", "achieve", "complete",
-            "capability", "milestone", "deliverable", "system", "platform",
+            "capability", "milestone", "deliverable", "system", "platform", "data",
+        }
+        stem_map = {
+            "synchronization": "sync",
+            "synchronize": "sync",
+            "synchronized": "sync",
+            "syncing": "sync",
+            "ingestion": "ingest",
+            "ingest": "ingest",
+            "ingesting": "ingest",
+            "analytics": "analytic",
+            "analytical": "analytic",
         }
         tokens: set[str] = set()
         for raw_tok in re.findall(r"[a-z0-9]+", (text or "").lower()):
-            tok = raw_tok[:-1] if len(raw_tok) > 4 and raw_tok.endswith("s") and not raw_tok.endswith("ss") else raw_tok
+            tok = stem_map.get(raw_tok)
+            if tok is None:
+                tok = raw_tok[:-1] if len(raw_tok) > 4 and raw_tok.endswith("s") and not raw_tok.endswith("ss") else raw_tok
             if len(tok) >= 3 and tok not in stop:
                 tokens.add(tok)
         return tokens
@@ -1369,6 +1482,10 @@ class DocumentationAgent:
         cand_tokens = cls._significant_tokens(title)
         if not cand_tokens:
             return None
+        security_domain_tokens = {
+            "rbac", "oauth", "oauth2", "zero", "trust", "security", "acces", "access", "control", "secop", "secops",
+        }
+        cand_has_security = bool(cand_tokens & security_domain_tokens)
         title_key = normalize_content_key(title)
         best_obj: str | None = None
         best_score = 0
@@ -1380,6 +1497,9 @@ class DocumentationAgent:
             if source_type == "objective" and normalize_content_key(clean_obj) == title_key:
                 continue
             obj_tokens = cls._significant_tokens(clean_obj)
+            # Do not map non-security capabilities to RBAC/security objectives based on shared generic nouns (e.g. "data", "warehouse")
+            if (obj_tokens & security_domain_tokens) and not cand_has_security:
+                continue
             # Require extra purposeful context beyond simply restating all item words
             if source_type == "in_scope" and len(obj_tokens - cand_tokens) < 2:
                 continue
@@ -1406,6 +1526,11 @@ class DocumentationAgent:
             "build", "implement", "provide", "enable", "deliver", "establish", "automate",
             "create", "ensure", "support", "streamline", "integrate", "monitor", "reduce",
             "improve", "develop", "maintain", "deploy", "configure", "execute", "design",
+            "achieve", "modernize", "eliminate", "accelerate", "upgrade", "migrate",
+            "standardize", "optimize", "strengthen", "enhance", "unify", "expand",
+            "scale", "secure", "validate", "consolidate", "simplify", "replace",
+            "stabilize", "track", "detect", "prevent", "resolve", "complete",
+            "avoid", "minimize", "maximize", "centralize", "orchestrate",
         )
         words = clean_title.split()
         starts_with_verb = bool(words and words[0].lower() in leading_verbs)
@@ -1418,6 +1543,9 @@ class DocumentationAgent:
             goal = cls._lower_lead(clean_title) if starts_with_verb else f"enable {cls._lower_lead(clean_title)} within project scope"
         else:
             goal = cls._lower_lead(clean_title) if starts_with_verb else f"achieve {cls._lower_lead(clean_title)}"
+
+        # Guard against duplicated adjacent words (e.g. 'achieve achieve', 'deliver deliver')
+        goal = re.sub(r"\b([a-z]+)\s+\1\b", r"\1", goal, flags=re.IGNORECASE).strip()
 
         low = clean_title.lower()
         benefit: str | None = None
@@ -1435,7 +1563,7 @@ class DocumentationAgent:
             elif any(k in low for k in ("dashboard", "risk intelligence", "visualization", "chart")):
                 benefit = "stakeholders and leadership gain timely visibility into operational risk and delivery progress"
             elif any(k in low for k in ("snowflake", "warehouse", "synchronization", "sync")):
-                benefit = "analytical datasets remain current across downstream warehouse reporting without manual exports"
+                benefit = "downstream warehouse reporting uses current analytical datasets without manual exports"
             elif any(k in low for k in ("telemetry", "kafka", "streaming", "ingestion", "events")):
                 benefit = "operational events flow reliably at scale to power real-time monitoring and analytics"
             elif any(k in low for k in ("kubernetes", "cluster", "infrastructure", "failover")):
