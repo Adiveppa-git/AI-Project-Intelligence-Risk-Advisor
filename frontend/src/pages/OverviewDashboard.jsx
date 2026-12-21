@@ -58,6 +58,8 @@ export default function OverviewDashboard({
   onNavigate,
   onOpenAssistant,
   latestReport,
+  latestReportLoading = false,
+  latestReportError = null,
   connectionStatus = 'connecting',
   ragStatus,
   ragError,
@@ -170,6 +172,10 @@ export default function OverviewDashboard({
                   ? `Latest Analysis: ${formattedAnalysisDate}`
                   : reportData.hasReport
                   ? 'Latest Analysis Available'
+                  : latestReportLoading
+                  ? 'Checking Latest Analysis...'
+                  : latestReportError
+                  ? 'Analysis Load Failed'
                   : 'No Analysis Run Yet'}
               </Badge>
             </div>
@@ -215,6 +221,79 @@ export default function OverviewDashboard({
           </div>
         </div>
       </section>
+
+      {latestReportLoading && !latestReport && (
+        <section
+          data-testid="overview-loading-state"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-5 py-3.5 text-sm text-indigo-900"
+        >
+          <div className="flex items-center gap-2.5">
+            <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+            <div>
+              <p className="font-semibold">Loading latest project intelligence report...</p>
+              <p className="text-xs text-indigo-700">Synchronizing persisted analysis and knowledge base metrics.</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {latestReportError && (
+        <section
+          data-testid="latest-report-error-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm text-rose-900"
+        >
+          <div className="flex items-start gap-2.5">
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div>
+              <p className="font-semibold">Could not load latest analysis report</p>
+              <p className="text-xs text-rose-700">{latestReportError}</p>
+            </div>
+          </div>
+          {typeof onRefresh === 'function' && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              Retry
+            </button>
+          )}
+        </section>
+      )}
+
+      {reportData.hasPartialFailures && (
+        <section
+          data-testid="overview-partial-failures-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm text-amber-900"
+        >
+          <div className="flex items-start gap-2.5">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-semibold">Partial analysis completed with agent warnings</p>
+              {reportData.partialFailures.length > 0 ? (
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-amber-800">
+                  {reportData.partialFailures.map((detail, idx) => (
+                    <li key={idx}>{detail}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-amber-800">
+                  One or more specialized agents reported partial failures; available intelligence is shown below.
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('health_intelligence')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+          >
+            Inspect Analysis
+          </button>
+        </section>
+      )}
 
       {outdatedInfo.isOutdated && (
         <section

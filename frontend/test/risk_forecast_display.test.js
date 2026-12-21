@@ -126,3 +126,15 @@ test('RiskAgentPage introduction lists all six supported categories matching bac
   assert.match(riskPageSource, /\{categoryCounts\['Delivery'\]\} Delivery/);
   assert.match(riskPageSource, /risk\.category\?\.toUpperCase\(\)/);
 });
+
+test('RiskAgentPage prevents horizontal overflow and keeps category badges and Verbatim Source buttons visible', () => {
+  assert.match(riskPageSource, /space-y-6 w-full max-w-full min-w-0/);
+  assert.match(riskPageSource, /min-w-0 w-full max-w-full overflow-hidden/);
+  assert.match(riskPageSource, /flex flex-wrap items-center gap-2 min-w-0 flex-1/);
+  assert.match(riskPageSource, /break-words min-w-0/);
+  assert.match(
+    riskPageSource,
+    /text-amber-600 hover:text-amber-800 font-semibold inline-flex items-center gap-1 text-\[11px\] shrink-0 whitespace-nowrap/,
+  );
+  assert.match(riskPageSource, /w-full max-w-full min-w-0 p-4 bg-slate-900/);
+});

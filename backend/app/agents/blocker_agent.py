@@ -262,7 +262,7 @@ class BlockerAgent:
     
                 sec_name = line_to_sec.get(clean_no_bullet.lower(), line_to_sec.get(line_lower, "general"))
     
-                if HEADER_FILTER_REGEX.match(clean_l):
+                if HEADER_FILTER_REGEX.match(clean_l) or re.match(r"^#{1,6}\s+\S+", clean_l):
                     continue
     
                 in_blocker_sec = any(k in sec_name for k in ["blocker", "impediment", "obstacle"])

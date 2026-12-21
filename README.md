@@ -21,8 +21,9 @@ The platform supports PDF, DOCX, CSV, and TXT documents. Its multi-agent archite
 11. [Dashboard Modules](#11-dashboard-modules)
 12. [Evidence, Deduplication, and Data Reliability](#12-evidence-deduplication-and-data-reliability)
 13. [Testing and Validation](#13-testing-and-validation)
-14. [Current Limitations](#14-current-limitations)
-15. [Future Enhancements](#15-future-enhancements)
+14. [Documentation & Demonstration Resources](#14-documentation--demonstration-resources-milestone-4)
+15. [Current Limitations](#15-current-limitations)
+16. [Future Enhancements](#16-future-enhancements)
 
 ---
 
@@ -109,8 +110,8 @@ The platform follows a modular full-stack architecture.
 ┌──────────────────────────────────────────────────────────────┐
 │                     React Frontend                            │
 │                                                              │
-│ Overview Dashboard | Scope | Risks | Blockers | Milestones   │
-│ Document Upload | RAG Pipeline | Multi-Agent | Architecture  │
+│ Overview | Ingestion | Scope | Risks | Blockers | Health      │
+│ Documentation Workspace | Project Q&A | Architecture & Design  │
 └──────────────────────────────┬───────────────────────────────┘
                                │
                                ▼
@@ -283,6 +284,7 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   │
 │   │   └── services/
 │   │       ├── agent_orchestrator.py
+│   │       ├── analysis_report_store.py
 │   │       ├── chunking.py
 │   │       ├── conversational_assistant.py
 │   │       ├── document_ingestion.py
@@ -291,9 +293,11 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │       └── vector_store.py
 │   │
 │   ├── data/
-│   │   └── chroma/
+│   │   ├── chroma/
+│   │   └── latest_analysis_report.json
 │   │
 │   ├── sample_data/
+│   │   ├── ECAP root files + ECAP_Original/ + 8 industry domains
 │   │
 │   └── tests/
 │       ├── test_agent_api.py
@@ -301,13 +305,16 @@ AI-Project-Intelligence-Risk-Advisor/
 │       ├── test_blocker_agent.py
 │       ├── test_chunking.py
 │       ├── test_conversational_assistant.py
+│       ├── test_document_ingestion.py
 │       ├── test_documentation_agent.py
 │       ├── test_documentation_api.py
-│       ├── test_document_ingestion.py
+│       ├── test_end_to_end_workflow.py
 │       ├── test_health_scoring.py
+│       ├── test_latest_report_api.py
 │       ├── test_rag_integration.py
 │       ├── test_risk_agent.py
-│       └── test_scope_agent.py
+│       ├── test_scope_agent.py
+│       └── test_startup_warmup.py
 │
 ├── frontend/
 │   ├── package.json
@@ -329,6 +336,8 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   │   ├── EvidenceModal.jsx
 │   │   │   ├── Header.jsx
 │   │   │   ├── HealthBreakdownSection.jsx
+│   │   │   ├── OverviewAnalytics.jsx
+│   │   │   ├── SafeMarkdown.jsx
 │   │   │   ├── Sidebar.jsx
 │   │   │   ├── StatCard.jsx
 │   │   │   └── documentation/
@@ -350,20 +359,35 @@ AI-Project-Intelligence-Risk-Advisor/
 │   │   │   └── sampleData.js
 │   │   │
 │   │   └── utils/
+│   │       ├── assistantUtils.js
+│   │       ├── dashboardChartUtils.js
+│   │       ├── dashboardUtils.js
 │   │       ├── documentationUtils.js
 │   │       ├── documentUtils.js
 │   │       ├── evidenceProvenance.js
+│   │       ├── forecastUtils.js
 │   │       ├── healthBreakdownUtils.js
-│   │       └── safeRender.js
+│   │       ├── healthSummaryUtils.js
+│   │       ├── safeRender.js
+│   │       └── scopeDeadlineUtils.js
 │   │
 │   └── test/
+│       ├── architecture_overview.test.js
+│       ├── assistant_chat.test.js
+│       ├── blocker_agent_page.test.js
 │       ├── blocker_render.test.js
+│       ├── dashboard_charts.test.js
+│       ├── dashboard_utils.test.js
 │       ├── documentation_workspace.test.js
 │       ├── health_breakdown.test.js
+│       ├── latest_report.test.js
+│       ├── risk_forecast_display.test.js
+│       ├── scope_agent_page.test.js
 │       └── uploaded_docs.test.js
 │
+├── DEMO_GUIDE.md
 └── docs/
-    └── Project design, milestone, and validation documentation
+    └── Architecture, guides, testing/verification reports, final report & screenshots
 ```
 
 The ChromaDB directory contains locally generated vector data and is not required to be committed to GitHub.
@@ -441,7 +465,7 @@ Copy the root template if you need a root-level environment file:
 Copy-Item .env.example .env
 ```
 
-Keep real credentials and local environment files private. Do not commit `.env` files.
+Optional overrides include `RAG_CHUNK_SIZE`, `RAG_CHUNK_OVERLAP`, `RAG_EMBEDDING_MODEL`, `RAG_VECTOR_DB_PATH`, `RAG_COLLECTION_NAME`, and `LATEST_ANALYSIS_REPORT_PATH`. Keep real credentials and local environment files private. Do not commit `.env` files.
 
 ---
 
@@ -597,18 +621,17 @@ The React frontend provides dedicated pages for project monitoring and AI analys
 
 | Module | Purpose |
 |---|---|
-| Overview Dashboard | Displays live project intelligence, milestone completion, and backend stats |
-| Architecture Overview | Presents system architecture, chunking specs, and REST API schemas |
+| Overview Dashboard | Displays live project intelligence, milestone progress, risk matrix, and backend stats |
+| Architecture & Design | Presents system architecture, chunking specs, orchestration, and REST API contracts |
 | Document Ingestion | Uploads PDF/DOCX/CSV/TXT files, extracts metadata, indexes and deletes docs |
-| RAG Knowledge Base | Live document filter, top-k similarity search, and vector store status |
-| Scope & Deliverables | Displays extracted scope, goals, deliverables, and milestones |
+| Scope & Deliverables | Displays extracted scope, goals, deliverables, milestones, and overdue indicators |
 | Risk & Forecasting | Displays identified risks, forecast timelines, and severity classification |
 | Blockers & Action Items | Displays blockers, action items, unresolved issues, and pending decisions |
-| Multi-Agent / Project Health Intelligence | Runs consolidated analysis on text or indexed docs with explainable health scoring |
+| Project Health Intelligence | Runs consolidated multi-agent analysis on text or indexed docs with explainable health scoring (and links from Overview Dashboard) |
 | Documentation Workspace | Generates User Stories, Risk Register, and Action Item List + MD/CSV exports |
-| Project Q&A Assistant | Conversational RAG assistant for natural-language project questions & follow-ups |
+| Project Q&A Assistant (`Ask AI`) | Conversational RAG assistant for natural-language project questions & follow-ups |
 
-Reusable frontend components include the application header, sidebar, status badges, statistic cards, and evidence modal.
+Semantic ChromaDB search remains accessible via the **Knowledge base >** trend link on Overview Dashboard. Reusable frontend components include the application header, sidebar, status badges, statistic cards, and evidence modal.
 
 ---
 
@@ -698,12 +721,12 @@ npm run build
 
 ### Latest Recorded Validation
 
-The latest development verification reported:
+The latest verification reported:
 
-- Backend: 192 tests passed (`pytest backend/tests -v --tb=short`), including the isolated Milestone 4 end-to-end suite (`test_end_to_end_workflow.py`).
-- Frontend: 63 tests passed across 14 suites (`npm --prefix frontend test`).
-- Frontend production build: successful (`npm --prefix frontend run build`).
-- Lint: 0 warnings and 0 errors across 42 files (`npm --prefix frontend run lint`).
+- Backend: 208 tests passed (`pytest backend/tests -v --tb=short`), including the isolated Milestone 4 end-to-end suite (`test_end_to_end_workflow.py`) and startup warm-up tests (`test_startup_warmup.py`).
+- Frontend: 95 tests passed across 14 suites (`npm --prefix frontend test`).
+- Frontend production build: successful (`2187 modules transformed`, `npm --prefix frontend run build`).
+- Lint: 0 warnings and 0 errors across 49 files (`npm --prefix frontend run lint`).
 
 ---
 
@@ -719,7 +742,7 @@ The latest development verification reported:
 
 ---
 
-## 14. Current Limitations
+## 15. Current Limitations
 
 1. **Scanned PDF OCR:** Image-based scanned PDFs may require an OCR preprocessing stage to extract text reliably.
 2. **Multi-Tenant Isolation:** The current local vector-store design uses a project collection and does not constitute a complete multi-tenant access-control architecture.
@@ -729,7 +752,7 @@ The latest development verification reported:
 
 ---
 
-## 15. Future Enhancements
+## 16. Future Enhancements
 
 Potential future improvements include:
 

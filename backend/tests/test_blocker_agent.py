@@ -593,4 +593,27 @@ def test_blocker_severity_classification_consistent_evidence() -> None:
     assert b6.severity == "Medium"
 
 
+def test_blocker_agent_ignores_markdown_headings_in_pending_decisions() -> None:
+    """Markdown headings following Pending Decisions must not be extracted as pending decisions."""
+    agent = BlockerAgent()
+    doc = """
+    ## Pending Decisions
+    - Decision 1 (DEC-003): Pending decision on authorizing $110,000 from contingency reserve (Decision Maker: Suresh Gowda & CFO Office, Deadline: 2026-11-24).
+    - Decision 2 (DEC-004): Pending decision on waiving legacy batch cutover grace window (Decision Maker: Operations Director, Deadline: 2026-11-28).
+
+    ## Stakeholder Sign-Off & Feedback
+    - Retail Product Owner commended dark-launch UI responsiveness in Sprint 2 demos.
+    - Internal Audit accepted the automated WORM telemetry log format pending HSM signature verification.
+    """
+    res = agent.analyze(text=doc, filename="05_stakeholder_priorities_and_decisions_log.txt")
+    descriptions = [d.description for d in res.pending_decisions]
+    assert len(res.pending_decisions) == 2
+    assert not any("##" in desc or "Stakeholder Sign-Off" in desc for desc in descriptions)
+    assert any("110,000" in desc for desc in descriptions)
+    assert any("batch cutover" in desc for desc in descriptions)
+    for dec in res.pending_decisions:
+        assert dec.evidence and dec.evidence[0].filename == "05_stakeholder_priorities_and_decisions_log.txt"
+
+
+
 

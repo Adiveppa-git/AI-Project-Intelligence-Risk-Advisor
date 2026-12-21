@@ -295,5 +295,22 @@ describe('overview dashboard data normalization', () => {
       'utf8'
     );
     assert.ok(overviewSrc.includes('buildOverviewSummaryText(latestReport, reportData)'));
+
+    assert.equal(getDashboardReportData(null).hasPartialFailures, false);
+    assert.deepEqual(getDashboardReportData(null).partialFailures, []);
+    const partialData = getDashboardReportData({
+      project_title: 'Atlas Payments',
+      has_partial_failures: true,
+      partial_failures: ['RiskAgent timed out'],
+      partial_failure_details: ['RiskAgent timed out', 'ScopeAgent fallback used'],
+      scope_and_deliverables: { expected_deliverables: [], milestones: [] },
+      risk_and_forecasting: { risks: [] },
+      blockers_and_actions: { blockers: [], action_items: [] },
+    });
+    assert.equal(partialData.hasPartialFailures, true);
+    assert.deepEqual(partialData.partialFailures, [
+      'RiskAgent timed out',
+      'ScopeAgent fallback used',
+    ]);
   });
 });

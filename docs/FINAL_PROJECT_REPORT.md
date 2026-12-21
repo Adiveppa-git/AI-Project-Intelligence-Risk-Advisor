@@ -187,11 +187,11 @@ All API specifications and schema field contracts are documented in [API_DOCUMEN
 
 ## 19. Testing and Results
 
-- **Backend (`pytest backend/tests -v --tb=short`):** `192 passed, 0 failed` (`69.19s`), covering ingestion, chunking, RAG filtering/persistence, all three agents, orchestrator failure isolation, health scoring math, documentation generation, conversational Q&A isolation, and the 21-step end-to-end workflow (`test_end_to_end_workflow.py`).
-- **Frontend (`npm test`):** `64 passed, 0 failed` across `14` suites (`315.87ms`).
-- **Frontend Lint (`oxlint`):** `0 warnings, 0 errors` across `42` files (`398ms`).
-- **Production Build (`vite build`):** Passed (`2184 modules`, `1.54s`).
-- **Interactive Browser Verification (Headless Microsoft Edge CDP, `1440x900`):** Verified end-to-end UI flows across Milestones 1–4 against the live running FastAPI backend (`127.0.0.1:8000`) and Vite frontend (`127.0.0.1:5173`), confirming live ECAP metrics, incremental upload/versioning/deletion sync, RAG search, Multi-Agent health score (`18/100 Critical`), Documentation generation, and Q&A Assistant citations with zero JS exceptions.
+- **Backend (`pytest backend/tests -v --tb=short`):** `208 passed, 0 failed`, covering ingestion, chunking, startup warm-up, RAG filtering/persistence, all three agents, orchestrator failure isolation, health scoring math, documentation generation, conversational Q&A isolation, and the 21-step end-to-end workflow (`test_end_to_end_workflow.py`).
+- **Frontend (`npm test`):** `95 passed, 0 failed, 0 skipped` across `14` suites.
+- **Frontend Lint (`oxlint`):** `0 warnings, 0 errors` across `49` files.
+- **Production Build (`vite build`):** Passed (`2187 modules`).
+- **Interactive Browser Verification (Headless Microsoft Edge CDP, `1440x960`):** Verified end-to-end UI flows across Milestones 1–4 against the live running FastAPI backend (`127.0.0.1:8000`) and Vite frontend (`127.0.0.1:5173`), confirming live ECAP metrics (`5 Docs`, `28 Chunks`, `18/100 Critical`), localized contributor names (`Priya Nair`, `Arjun Reddy`, `Sneha Kulkarni`, `Rahul Sharma`), Scope/Risk/Blocker agent execution, Documentation generation, and Q&A Assistant citations with zero console errors.
 
 Full test matrices and execution summaries appear in [TESTING_REPORT.md](./TESTING_REPORT.md) and [FINAL_VERIFICATION_REPORT.md](./FINAL_VERIFICATION_REPORT.md).
 
@@ -209,13 +209,13 @@ Live step-by-step demonstration instructions appear in [DEMO_GUIDE.md](../DEMO_G
 
 *Figure 2: Document Ingestion and Incremental Upload.*
 
-![Figure 3: RAG Knowledge Base and Semantic Search.](./screenshots/03_rag_knowledge_base.png)
+![Figure 3: Scope & Deliverables Agent Extraction and Deadline Indicators.](./screenshots/03_scope_and_deliverables.png)
 
-*Figure 3: RAG Knowledge Base and Semantic Search.*
+*Figure 3: Scope & Deliverables Agent Extraction and Deadline Indicators.*
 
-![Figure 4: Multi-Agent Analysis and Project Health Intelligence.](./screenshots/04_multi_agent_analysis.png)
+![Figure 4: Project Health Intelligence and Multi-Agent Analysis.](./screenshots/04_multi_agent_analysis.png)
 
-*Figure 4: Multi-Agent Analysis and Project Health Intelligence.*
+*Figure 4: Project Health Intelligence and Multi-Agent Analysis.*
 
 ![Figure 5: Documentation Workspace and Generated Project Artifacts.](./screenshots/05_documentation_workspace.png)
 
@@ -245,7 +245,7 @@ Live step-by-step demonstration instructions appear in [DEMO_GUIDE.md](../DEMO_G
 
 ## 23. Conclusion
 
-Across Milestones 1 through 4, the platform successfully delivers an end-to-end, locally deployable, evidence-grounded enterprise project intelligence system—spanning multi-format incremental ingestion, persistent ChromaDB RAG retrieval, autonomous Scope/Risk/Blocker analysis, weighted project health intelligence, structured report generation, project-isolated conversational Q&A, an executive dashboard, comprehensive automated testing (`192` backend + `64` frontend tests passing), live browser verification, and complete technical documentation.
+Across Milestones 1 through 4, the platform successfully delivers an end-to-end, locally deployable, evidence-grounded enterprise project intelligence system—spanning multi-format incremental ingestion, persistent ChromaDB RAG retrieval, autonomous Scope/Risk/Blocker analysis, weighted project health intelligence, structured report generation, project-isolated conversational Q&A, an executive dashboard, comprehensive automated testing (`208` backend + `95` frontend tests passing), live browser verification, and complete technical documentation.
 
 ---
 

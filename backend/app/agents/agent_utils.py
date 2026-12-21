@@ -476,6 +476,13 @@ def split_into_section_blocks(text: str) -> dict[str, list[str]]:
                     cleaned_content = re.sub(r"^[-*•–—]\s*", "", content_after)
                     if cleaned_content:
                         sections[current_section].append(cleaned_content)
+            elif re.match(r"^#{1,6}\s+", s) and content_after is None:
+                # Close the previous section on unrecognized Markdown headings so later feedback
+                # or sign-off prose does not inherit pending decision/blocker section context.
+                current_section = header_candidate
+                if current_section not in sections:
+                    sections[current_section] = []
+                is_header = True
 
         if not is_header:
             cleaned = re.sub(r"^[-*•–—]\s*", "", s)

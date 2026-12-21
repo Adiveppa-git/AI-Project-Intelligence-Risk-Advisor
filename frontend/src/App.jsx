@@ -22,6 +22,8 @@ export default function App() {
   const [sharedText, setSharedText] = useState('');
   const [sharedFilename, setSharedFilename] = useState(null);
   const [latestReport, setLatestReport] = useState(null);
+  const [latestReportLoading, setLatestReportLoading] = useState(true);
+  const [latestReportError, setLatestReportError] = useState(null);
   const [knowledgeVersion, setKnowledgeVersion] = useState(0);
   const [sessionKnowledgeDirty, setSessionKnowledgeDirty] = useState(false);
   
@@ -79,11 +81,16 @@ export default function App() {
   }, []);
 
   const fetchLatestReport = useCallback(async () => {
+    setLatestReportLoading(true);
+    setLatestReportError(null);
     try {
       const report = await api.getLatestReport();
       setLatestReport(report);
     } catch (err) {
       console.warn('Latest analysis report could not be restored:', err.message);
+      setLatestReportError(err.message || 'Could not load the latest analysis report.');
+    } finally {
+      setLatestReportLoading(false);
     }
   }, []);
 
@@ -140,6 +147,8 @@ export default function App() {
 
   const handleAnalysisComplete = useCallback((report) => {
     setLatestReport(report);
+    setLatestReportLoading(false);
+    setLatestReportError(null);
     setSessionKnowledgeDirty(false);
     fetchGlobalStatus(false);
   }, [fetchGlobalStatus]);
@@ -244,6 +253,8 @@ export default function App() {
             ragError={ragError}
             agentStatus={agentStats}
             latestReport={latestReport}
+            latestReportLoading={latestReportLoading}
+            latestReportError={latestReportError}
             sessionKnowledgeDirty={sessionKnowledgeDirty}
             onRefresh={handleRefreshOverview}
             isRefreshing={isRefreshing}

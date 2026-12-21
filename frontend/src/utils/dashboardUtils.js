@@ -106,8 +106,19 @@ export function getDashboardReportData(report) {
       actionStatusCounts: null,
       pendingActionCount: null,
       scopeSummary: null,
+      hasPartialFailures: false,
+      partialFailures: [],
     };
   }
+
+  const partialFailureSources = [
+    ...(Array.isArray(report.partial_failure_details) ? report.partial_failure_details : []),
+    ...(Array.isArray(report.partial_failures) ? report.partial_failures : []),
+  ]
+    .map((entry) => getMeaningfulString(entry))
+    .filter(Boolean);
+  const partialFailures = [...new Set(partialFailureSources)];
+  const hasPartialFailures = Boolean(report.has_partial_failures || partialFailures.length > 0);
 
   const scope = report.scope_and_deliverables || report.scope_analysis || {};
   const riskAnalysis = report.risk_and_forecasting || report.risk_analysis || {};
@@ -154,6 +165,8 @@ export function getDashboardReportData(report) {
 
   return {
     hasReport: true,
+    hasPartialFailures,
+    partialFailures,
     projectName:
       getMeaningfulString(scope.project_title) || getMeaningfulString(report.project_title),
     projectDescription:
