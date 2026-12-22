@@ -1,0 +1,33 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-08) — Enterprise Cloud Security and Zero Trust Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-CS-2026-08
+- Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
+- Organization (Synthetic): SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai)
+- Document ID: CS-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-08
+- Author & Responsible Owner: Alok Sengupta
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: CS-PRG-08, CS-SR-11, CS-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-003 [Critical | In progress]: Patch Payment Adapter Pods for SPIFFE Truststore — Owner: Sameer Deshpande, Due: 2026-12-18, Dependencies: ACT-001
+- ACT-004 [High | In progress]: Load-Test ZTNA 5-Min EDR Posture Cache — Owner: Aparna Gokhale, Due: 2027-01-07, Dependencies: ACT-001
+- ACT-005 [High | Pending]: Migrate 19 Services to Golden Base Images — Owner: Unassigned, Due: 2027-01-24, Dependencies: None
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (Critical): 2 legacy Java payment adapter pods reject strict SPIFFE mTLS handshake — Mitigation: Refactor payment adapter truststore to reload SPIFFE X.509 bundles via sidecar.
+- RSK-002 (High): Dec-08 canary rollback after EDR posture timeout spike locked 180 engineers at 09:05 IST — Mitigation: Enabled 5-minute signed posture cache; verify peak 09:00 IST load test cleanly.
+- RSK-003 (High): Unwaived base-image CVE backlog risks blocking CI/CD pipelines at MS-03 cutover — Mitigation: Publish hardened golden base images and automate Dependabot PRs.

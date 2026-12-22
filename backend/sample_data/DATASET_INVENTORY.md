@@ -57,3 +57,17 @@ Every industry folder (`01_*` through `08_*`) contains the following cross-refer
 - **Extractor Compatibility (`DocumentIngestionService`):** `144/144` files parsed with `0` exceptions, `0` empty texts, and `144` unique SHA-256 hashes.
 - **Format-Specific Integrity:** Every `.docx` verified with `python-docx`, every `.pdf` verified multi-character extractable with `pymupdf`, every `.csv` verified with strict uniform column widths via `csv.reader(..., strict=True)`, and every `.txt` verified valid UTF-8.
 - **Agent Extraction Dry Run:** `ScopeAgent`, `RiskAgent`, and `BlockerAgent` executed in-memory across every project folder, extracting accurate project titles, deliverables, milestones, risks, blockers, and action items without mutating ChromaDB or application code.
+
+---
+
+## Versioned Upgrade Release: `2026-12_Industry_Grade_Refresh/`
+
+Created alongside the preserved baseline folders above (`0` existing files modified or removed):
+
+- **Location:** `backend/sample_data/2026-12_Industry_Grade_Refresh/`
+- **Total Refreshed Projects & Files:** `8` industry projects × `18` files = **`144` documents** (`40 DOCX`, `32 PDF`, `40 TXT`, `32 CSV`).
+- **Reference Timeline:** `2026-12-21` assessment baseline extending through Q1–Q2 `2027` (`2027-02` to `2027-05`), distinguishing completed historical work, active work, overdue work, blocked tasks, and upcoming 2027 milestones.
+- **Documentation & QA Artifacts:**
+  - [2026-12_Industry_Grade_Refresh/DATASET_STANDARD.md](2026-12_Industry_Grade_Refresh/DATASET_STANDARD.md)
+  - [2026-12_Industry_Grade_Refresh/DATASET_QUALITY_REPORT.md](2026-12_Industry_Grade_Refresh/DATASET_QUALITY_REPORT.md)
+- **18 Specialized Document Types per Project:** Project Charter (`01`), BRD (`02`), Technical Architecture (`03`), SRS (`04`), Project Proposal (`05`, historical snapshot), WBS (`06`), Project Schedule CSV (`07`), Monthly Progress Report (`08`), Meeting Minutes (`09`), Test & Quality Report (`10`), Sprint Review (`11`, historical snapshot), Sprint Planning (`12`), Deliverable & Milestone Register CSV (`13`), Issue & Blocker Register (`14`), 6-Category Risk Register CSV (`15`), Change Request Register (`16`), 16-Column Action Item Register CSV (`17`), and INR Budget & Resource Report (`18`).

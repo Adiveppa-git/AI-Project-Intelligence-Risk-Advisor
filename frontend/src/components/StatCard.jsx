@@ -6,80 +6,79 @@ export default function StatCard({
   subtext,
   icon: Icon,
   trend,
-  color = 'indigo',
+  color = 'teal',
   onClick,
 }) {
   const colorStyles = {
+    teal: {
+      rail: 'border-l-[3px] border-l-[#147D70]',
+      bg: 'bg-[#E7F4F2]',
+      text: 'text-[#147D70]',
+      border: 'hover:border-[#147D70]',
+    },
     indigo: {
-      bg: 'bg-indigo-50/70',
-      text: 'text-indigo-600',
-      border: 'hover:border-indigo-300',
-      glow: 'group-hover:bg-indigo-500',
+      rail: 'border-l-[3px] border-l-[#172638]',
+      bg: 'bg-[#ECEFF2]',
+      text: 'text-[#172638]',
+      border: 'hover:border-[#334155]',
     },
     emerald: {
-      bg: 'bg-emerald-50/70',
-      text: 'text-emerald-600',
-      border: 'hover:border-emerald-300',
-      glow: 'group-hover:bg-emerald-500',
+      rail: 'border-l-[3px] border-l-[#2F7D5B]',
+      bg: 'bg-[#ECF5F0]',
+      text: 'text-[#2F7D5B]',
+      border: 'hover:border-[#2F7D5B]',
     },
     amber: {
-      bg: 'bg-amber-50/70',
-      text: 'text-amber-600',
-      border: 'hover:border-amber-300',
-      glow: 'group-hover:bg-amber-500',
+      rail: 'border-l-[3px] border-l-[#E3A13A]',
+      bg: 'bg-[#FDF6EA]',
+      text: 'text-[#B57B18]',
+      border: 'hover:border-[#E3A13A]',
     },
     rose: {
-      bg: 'bg-rose-50/70',
-      text: 'text-rose-600',
-      border: 'hover:border-rose-300',
-      glow: 'group-hover:bg-rose-500',
-    },
-    purple: {
-      bg: 'bg-purple-50/70',
-      text: 'text-purple-600',
-      border: 'hover:border-purple-300',
-      glow: 'group-hover:bg-purple-500',
+      rail: 'border-l-[3px] border-l-[#D65B55]',
+      bg: 'bg-[#FDF1F0]',
+      text: 'text-[#C24741]',
+      border: 'hover:border-[#D65B55]',
     },
     blue: {
-      bg: 'bg-sky-50/70',
-      text: 'text-sky-600',
-      border: 'hover:border-sky-300',
-      glow: 'group-hover:bg-sky-500',
+      rail: 'border-l-[3px] border-l-[#2F6A87]',
+      bg: 'bg-[#EBF4F6]',
+      text: 'text-[#255870]',
+      border: 'hover:border-[#2F6A87]',
     },
   };
 
-  const c = colorStyles[color] || colorStyles.indigo;
+  const c = colorStyles[color] || colorStyles.teal;
 
   return (
     <div
       onClick={onClick}
-      className={`group relative bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs transition-all duration-200 hover:shadow-md ${
+      className={`group relative bg-white border border-[#DCE1DA] ${c.rail} rounded-lg p-4 shadow-xs transition-all duration-150 hover:shadow-sm ${
         onClick ? 'cursor-pointer ' + c.border : ''
       }`}
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#334155]">
             {title}
           </p>
-          <h3 className="text-2xl font-bold text-slate-800 mt-1 tracking-tight">
+          <h3 className="text-2xl font-extrabold text-[#172638] mt-1 tracking-tight tabular-nums">
             {value}
           </h3>
           {subtext && (
-            <p className="text-xs text-slate-500 mt-1 line-clamp-1">{subtext}</p>
+            <p className="text-[13px] font-medium text-[#334155] mt-1 leading-snug">{subtext}</p>
           )}
         </div>
         {Icon && (
           <div
-            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${c.bg} ${c.text} transition-transform group-hover:scale-105`}
+            className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${c.bg} ${c.text}`}
           >
-            <Icon className="w-5 h-5" />
+            <Icon className="w-4 h-4" />
           </div>
         )}
       </div>
-
       {trend && (
-        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center text-xs text-slate-500">
+        <div className="mt-3 pt-2.5 border-t border-[#ECEFE9] text-xs font-semibold text-[#334155] flex items-center justify-between">
           {trend}
         </div>
       )}

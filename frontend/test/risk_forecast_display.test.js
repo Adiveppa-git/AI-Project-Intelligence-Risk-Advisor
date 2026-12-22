@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   evaluateDeliveryForecast,
+  formatForecastExplanation,
   parseDateUpperBoundIso,
 } from '../src/utils/forecastUtils.js';
 
@@ -87,17 +88,25 @@ test('evaluateDeliveryForecast handles missing dates safely without inventing da
   };
 
   const res = evaluateDeliveryForecast(noDates, '2026-12-16');
+  assert.equal(res.hasTarget, false);
   assert.equal(res.targetLabel, 'Date not specified');
   assert.equal(res.hasSeparateForecast, false);
   assert.equal(res.isBothPast, false);
   assert.equal(res.showAsUpcomingForecast, false);
   assert.equal(res.statusLabel, null);
+  assert.equal(
+    formatForecastExplanation(
+      "Schedule delay documented: '- Schedule delay: Security compliance review backlog is directly blocking the deployment of the OAuth Gateway.'",
+    ),
+    'Schedule delay: Security compliance review backlog is directly blocking the deployment of the OAuth Gateway.',
+  );
 });
 
 test('RiskAgentPage wires evaluateDeliveryForecast and displays historical forecast cleanly', () => {
   assert.match(riskPageSource, /evaluateDeliveryForecast/);
   assert.match(riskPageSource, /Original Target:/);
   assert.match(riskPageSource, /Historical Forecast:/);
+  assert.match(riskPageSource, /Target date not specified/);
   assert.match(riskPageSource, /forecastDisplay\.statusLabel/);
 });
 
@@ -105,9 +114,13 @@ test('RiskAgentPage hides visible input panel while preserving presets and risk 
   assert.doesNotMatch(riskPageSource, /Project Risk Log \/ Status Report/);
   assert.doesNotMatch(riskPageSource, /<textarea\b/);
   assert.doesNotMatch(riskPageSource, /characters\s*•/);
-  assert.match(riskPageSource, /Risk & Progress Report \(DOCX\)/);
+  assert.match(riskPageSource, /Risk &amp; Progress Report \(DOCX\)/);
+  assert.match(riskPageSource, /<AgentSourceContextPanel/);
   assert.match(riskPageSource, /Enterprise Charter/);
   assert.match(riskPageSource, /Detect Risks & Forecast Delivery/);
+  assert.match(riskPageSource, /px-4 py-2\.5/);
+  assert.match(riskPageSource, /flex flex-wrap items-center justify-between gap-3/);
+  assert.match(riskPageSource, /px-4 py-2 bg-\[#147D70\]/);
 });
 
 test('RiskAgentPage introduction lists all six supported categories matching backend taxonomy and summary chips', () => {
@@ -128,13 +141,16 @@ test('RiskAgentPage introduction lists all six supported categories matching bac
 });
 
 test('RiskAgentPage prevents horizontal overflow and keeps category badges and Verbatim Source buttons visible', () => {
-  assert.match(riskPageSource, /space-y-6 w-full max-w-full min-w-0/);
+  assert.match(riskPageSource, /space-y-4 w-full max-w-full min-w-0/);
+  assert.match(riskPageSource, /mt-2\.5 flex justify-end/);
+  assert.doesNotMatch(riskPageSource, /pb-12 sm:pb-16/);
   assert.match(riskPageSource, /min-w-0 w-full max-w-full overflow-hidden/);
   assert.match(riskPageSource, /flex flex-wrap items-center gap-2 min-w-0 flex-1/);
   assert.match(riskPageSource, /break-words min-w-0/);
   assert.match(
     riskPageSource,
-    /text-amber-600 hover:text-amber-800 font-semibold inline-flex items-center gap-1 text-\[11px\] shrink-0 whitespace-nowrap/,
+    /sm:mr-32 text-\[#147D70\] hover:text-\[#10665B\] font-semibold inline-flex items-center gap-1 text-xs shrink-0 whitespace-nowrap/,
   );
-  assert.match(riskPageSource, /w-full max-w-full min-w-0 p-4 bg-slate-900/);
+  assert.ok(riskPageSource.includes("replace(/^(?:[-*•–—]+\\s+)+/, '')"));
+  assert.match(riskPageSource, /w-full max-w-full min-w-0 p-4 bg-\[#F8FAFC\]/);
 });

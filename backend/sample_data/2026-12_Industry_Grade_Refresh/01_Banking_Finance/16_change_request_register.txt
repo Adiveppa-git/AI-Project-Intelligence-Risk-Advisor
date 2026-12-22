@@ -1,0 +1,28 @@
+# Change Request & Scope Variance Register — Enterprise Digital Banking Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-BF-2026-01
+- Project Title: Enterprise Digital Banking Modernization Platform
+- Organization (Synthetic): Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune)
+- Document ID: BF-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Siddharth Iyer
+- Reviewer & Approver: Kavita Deshpande & Suresh Gowda
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: BF-CH-01, BF-BRD-02, BF-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-10-18]: Add NPCI UPI AutoPay Mandate Pause/Resume Webhook — Cost Impact: +INR 0.45 Crore, Schedule Impact: +8 days, Proposer: Siddharth Iyer (Included in DEL-03 Q1 2027 delivery.)
+- CR-02 [Pending Approval | Submitted: 2026-12-14]: Extend DB2 + Kubernetes Parallel Shadow Window by 8 Weeks — Cost Impact: +INR 1.65 Crore, Schedule Impact: +56 days, Proposer: Suresh Gowda (Tied to DEC-003; IT Finance flagged INR 3.40 Cr total EAC exposure.)
+- CR-03 [Approved | Submitted: 2026-09-02]: Defer Multi-Currency FX Treasury Module to Phase 2 — Cost Impact: -INR 1.10 Crore (deferred), Schedule Impact: 0 days, Proposer: Kavita Deshpande (Documented in DEC-002 to protect Wave 1 retail date.)
+
+## Documented Cross-Source Variances / Conflicts
+- DEL-02 Dual-Write Shadow Migration Completion Date & Status — 01_project_charter.pdf (Baseline v1.0, 2026-05-08) says: DEL-02 DB2 Dual-Write Shadow Migration planned completion 2026-11-30 with MS-2 Parity Sign-Off in November 2026. | 08_monthly_progress_report.pdf (Reporting Date: 2026-12-21) says: DEL-02 is Overdue / Blocked due to 1,840 dormant EBCDIC checksum mismatches; revised forecast slipped to 2027-01-25.
+- Total Project EAC Budget Variance Figure — 16_change_request_register.txt (CR-02, 2026-12-14) says: CR-02 estimates +INR 1.65 Crore direct dual-run extension cost. | 18_budget_and_resource_report.docx (Effective Date: 2026-12-21) says: IT Finance forecasts +INR 3.40 Crore full EAC overrun (INR 21.90 Cr vs INR 18.50 Cr baseline) once clearing overtime and cloud egress are included.

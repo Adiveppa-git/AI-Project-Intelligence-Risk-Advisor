@@ -62,10 +62,21 @@ export function formatRiskSynthesisSentence(risks = []) {
  * Reconcile the Executive Synthesis paragraph dynamically against the live
  * risk findings and schedule forecasts without inventing missing data.
  */
-export function formatExecutiveSynthesis(executiveSummary, risks = [], delayedForecasts = []) {
+export function formatExecutiveSynthesis(
+  executiveSummary,
+  risks = [],
+  delayedForecasts = [],
+  milestones = null,
+) {
   const rawSummary = typeof executiveSummary === 'string' ? executiveSummary.trim() : '';
   const hasRisksArray = Array.isArray(risks);
   const hasForecastsArray = Array.isArray(delayedForecasts);
+  const delayedMilestonesCount = Array.isArray(milestones)
+    ? milestones.filter((m) => {
+        const s = String(m?.status || '').trim().toLowerCase();
+        return s === 'delayed' || s === 'overdue';
+      }).length
+    : null;
 
   if (!rawSummary) {
     return hasRisksArray && risks.length > 0 ? formatRiskSynthesisSentence(risks) : '';
@@ -80,9 +91,16 @@ export function formatExecutiveSynthesis(executiveSummary, risks = [], delayedFo
   }
 
   if (hasForecastsArray && delayedForecasts.length > 0) {
+    const forecastNoun = delayedForecasts.length === 1 ? 'schedule forecast' : 'schedule forecasts';
+    const replacement =
+      delayedMilestonesCount !== null && delayedMilestonesCount > 0
+        ? `Delivery forecasting indicates ${delayedMilestonesCount} ${
+            delayedMilestonesCount === 1 ? 'milestone' : 'milestones'
+          } delayed or overdue across ${delayedForecasts.length} ${forecastNoun}.`
+        : `Delivery forecasting warns of potential delays across ${delayedForecasts.length} ${forecastNoun}.`;
     updated = updated.replace(
-      /Delivery forecasting warns of potential delays on \d+ milestone\(s\)\./,
-      `Delivery forecasting warns of potential delays across ${delayedForecasts.length} schedule forecast(s).`,
+      /Delivery forecasting warns of potential delays (?:on \d+ milestone\(s\)|across \d+ schedule forecast\(s\))\./,
+      replacement,
     );
   }
 

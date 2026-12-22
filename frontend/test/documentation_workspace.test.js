@@ -544,5 +544,48 @@ describe('Milestone 3 Phase 2.4: Documentation Workspace Tests', () => {
     assert.match(workspaceSrc, /Owner \(\{OWNER_SOURCE_LABELS\[entry\.owner_source\] \|\| 'Derived'\}\)/);
     assert.match(workspaceSrc, /<span className="font-semibold text-slate-800 break-words">\{entry\.owner \|\| 'Unassigned'\}<\/span>/);
     assert.doesNotMatch(workspaceSrc, /entry\.owner[\s\S]{0,60}truncate/);
+    assert.match(workspaceSrc, /Source-supported/);
+    assert.match(workspaceSrc, /AI-generated recommendation/);
+
+    const csvText = buildRiskRegisterCsv({
+      entries: [
+        {
+          risk_id: 'RSK-004',
+          title: 'Frontend understaffing',
+          category: 'Resource',
+          severity: 'High',
+          likelihood: '4/5 (High)',
+          owner: 'Sneha Kulkarni',
+          owner_source: 'explicit_source',
+          derived_status: 'Open',
+          source_status: 'Not specified',
+          affected_milestone_or_deliverable: 'Dashboard widgets',
+          mitigation: 'Reallocate UI engineers',
+          mitigation_source: 'source_supported',
+          ai_recommended_mitigation: 'Prioritize critical dashboard widgets',
+          merged_sources: ['progress_report.docx'],
+        },
+        {
+          risk_id: 'RSK-099',
+          title: 'Unscored gap',
+          category: 'Dependency',
+          severity: 'Medium',
+          likelihood: 'Not specified',
+          owner: 'Unassigned',
+          owner_source: 'unassigned',
+          derived_status: 'Open',
+          source_status: 'Not specified',
+          affected_milestone_or_deliverable: 'Not specified',
+          mitigation: 'Schedule review',
+          mitigation_source: 'ai_generated',
+          ai_recommended_mitigation: null,
+          merged_sources: ['notes.txt'],
+        },
+      ],
+    });
+    assert.ok(csvText.includes('Mitigation Source,AI Recommendation'));
+    assert.ok(csvText.includes('Source-supported'));
+    assert.ok(csvText.includes('AI-generated recommendation'));
+    assert.ok(csvText.includes('4/5 (High)'));
   });
 });

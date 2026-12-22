@@ -1,0 +1,36 @@
+# Project Proposal — Intelligent Supply Chain Visibility and Logistics Optimization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-SC-2026-04
+- Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
+- Organization (Synthetic): BharatGati Freight & Cold-Chain Ltd. (Synthetic Enterprise — Chennai & Bhiwandi)
+- Document ID: SC-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-06-15): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-06-15
+- Last Updated Date: 2026-06-15
+- Reporting Period / Effective Date: 2026-06-15
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-06-15; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Manish Tiwari & Anita Deshmukh
+- Reviewer & Approver: BharatGati Freight & Cold-Chain Ltd. (Synthetic Enterprise — Chennai & Bhiwandi) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: SC-CH-01, SC-BUD-18
+
+## Executive Business Case
+
+Delayed transporter ASN updates and disconnected cold-chain truck telemetry force 12 BharatGati distribution hubs to schedule dock bays manually, causing 38-minute average truck idling and undetected temperature excursions.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Connect 650 cold-chain fleet trucks with sub-60s GPS/temperature alerting across major Indian freight corridors.
+- OBJ-02: Automate dock-bay slot booking across 12 regional distribution hubs cutting average truck turnaround by 25%.
+- OBJ-03: Onboard Tier-1 carriers to standardized EDI 856/214 ASN & GST e-Way Bill status webhooks.
+- OBJ-04: Improve regional SKU safety-stock forecasting accuracy (MAPE <= 11%) ahead of Q2 2027 peak season.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 14.20 Crore (INR 1,420.00 Lakhs)
+- Proposed Target Window: 2026-07-01 to 2027-05-15
+- Delivery Model: Joint BharatGati Freight & Cold-Chain Ltd. (Synthetic Enterprise — Chennai & Bhiwandi) engineering & GatiMatrix Telematics India Pvt. Ltd.
+- Indian Calendar Assumption: Logistics hub control-tower operates 6-day operational weeks with software deployments restricted to Tue/Thu 01:00-04:00 IST.

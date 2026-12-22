@@ -1,0 +1,6 @@
+Activity ID,WBS Code,Activity Name,Deliverable ID,Milestone ID,Owner,Planned Start,Due Date,Actual Completion Date,Status,Progress Percentage,Schedule Variance Status,Predecessors,Timeline Classification,Source Evidence
+SCH-001,WBS-1.1,Launch FIDO2 ZTNA Access Proxy,DEL-01,MS-01,Madhuri Iyer,2026-07-01,2026-10-14,2026-10-13,Completed,100%,0,None,Completed Historical,01_project_charter.pdf (As of 2026-12-21)
+SCH-002,WBS-2.1,Deploy SIEM & Dual-Confirm SOAR Playbooks,DEL-02,MS-02,Yashwant Chauhan,2026-08-20,2026-11-26,2026-11-25,Completed,100%,0,ACT-001,Completed Historical,11_sprint_review_report.docx (As of 2026-12-21)
+SCH-003,WBS-3.1,Patch Payment Adapter Pods for SPIFFE Truststore,DEL-03,MS-03,Sameer Deshpande,2026-12-09,2026-12-18,Not completed,In progress,50%,Overdue,ACT-001,Overdue (Target Elapsed),08_monthly_progress_report.pdf (As of 2026-12-21)
+SCH-004,WBS-4.1,Load-Test ZTNA 5-Min EDR Posture Cache,DEL-01,MS-04,Aparna Gokhale,2026-12-12,2027-01-07,Not completed,In progress,70%,On-Plan,ACT-001,Active Work,10_test_and_quality_report.pdf (As of 2026-12-21)
+SCH-005,WBS-5.1,Migrate 19 Services to Golden Base Images,DEL-04,MS-04,Unassigned,2026-12-22,2027-01-24,Not completed,Pending,0%,On-Plan,None,Upcoming Planned,09_meeting_minutes.txt (As of 2026-12-21)

@@ -8,7 +8,7 @@ import {
   Activity,
   FileText,
   Layers,
-  Sparkles,
+  ShieldCheck,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -73,81 +73,88 @@ export default function Sidebar({
           type="button"
           aria-label="Close navigation menu"
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-slate-900/30 md:hidden"
+          className="fixed inset-0 z-40 bg-[#172638]/50 backdrop-blur-[1px] md:hidden"
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-68 shrink-0 flex-col border-r border-slate-200/80 bg-white transition-transform duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col border-r border-[#24374F] bg-[#172638] text-[#F1F5F9] transition-transform duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-      {/* Brand Logo & Name */}
-      <div 
-        onClick={() => handleTabClick('overview')}
-        className="p-5 border-b border-slate-100 flex items-center gap-3 cursor-pointer hover:bg-slate-50/50 transition-colors"
-      >
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-md shadow-indigo-100 shrink-0">
-          <Sparkles className="w-5 h-5" />
-        </div>
-        <div className="overflow-hidden">
-          <h2 className="text-sm font-bold text-slate-800 leading-tight truncate">
-            Project Intelligence
-          </h2>
-          <span className="text-[11px] font-medium text-indigo-600 block truncate">
-            Risk Advisor Platform
-          </span>
-        </div>
-      </div>
-
-      {/* Navigation Sections */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-        {navSections.map((sec, sIdx) => (
-          <div key={sIdx}>
-            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-              {sec.title}
-            </p>
-            <div className="space-y-0.5">
-              {sec.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleTabClick(item.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs border-l-2 border-indigo-600'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          isActive ? 'text-indigo-600' : 'text-slate-400'
-                        }`}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                    {item.badge && (
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${
-                          isActive
-                            ? 'bg-indigo-200/60 text-indigo-800'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Brand Identity */}
+        <div
+          onClick={() => handleTabClick('overview')}
+          className="px-4 py-3.5 border-b border-[#24374F] flex items-center gap-3 cursor-pointer hover:bg-[#1D3046] transition-colors"
+        >
+          <div className="w-9 h-9 rounded-lg bg-[#147D70] border border-[#239C8D]/50 flex items-center justify-center text-white shrink-0 shadow-xs">
+            <ShieldCheck className="w-5 h-5" />
           </div>
-        ))}
-      </nav>
+          <div className="min-w-0">
+            <h2 className="text-[14px] font-bold text-white leading-tight tracking-tight truncate">
+              Project Intelligence
+            </h2>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5FC7B8] block truncate mt-0.5">
+              Enterprise Command
+            </span>
+          </div>
+        </div>
 
+        {/* Navigation Sections */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {navSections.map((sec, sIdx) => (
+            <div key={sIdx}>
+              <p className="px-2.5 text-[11px] font-bold uppercase tracking-[0.11em] text-[#94A3B8] mb-2">
+                {sec.title}
+              </p>
+              <div className="space-y-1">
+                {sec.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleTabClick(item.id)}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#21354D] text-white font-bold border-l-[3px] border-[#2DB8A6] pl-[7px]'
+                          : 'text-[#E2E8F0] hover:text-white hover:bg-[#1D2F45] font-medium'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 truncate">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-[#5FC7B8]' : 'text-[#94A3B8]'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {item.badge && (
+                        <span
+                          className={`text-[11px] px-1.5 py-0.5 rounded font-semibold ${
+                            isActive
+                              ? 'bg-[#147D70] text-white'
+                              : 'bg-[#23364E] text-[#CBD5E1]'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {/* Bottom Command Footer */}
+        <div className="px-4 py-3 border-t border-[#24374F] bg-[#132030]">
+          <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
+            <span>PLATFORM BUILD</span>
+            <span className="text-[#5FC7B8] font-semibold">MILESTONES 1–4</span>
+          </div>
+        </div>
       </aside>
     </>
   );

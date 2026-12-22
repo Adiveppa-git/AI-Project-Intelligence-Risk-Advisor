@@ -1856,3 +1856,146 @@ def test_warehouse_sync_user_stories_do_not_inherit_rbac_objectives(
     assert "rbac" in rbac_deliverable.user_story.lower() or "role-based access control" in rbac_deliverable.user_story.lower()
     rbac_scope = stories_by_title["Unified OAuth2 and RBAC security gateway module"]
     assert "rbac" in rbac_scope.user_story.lower() or "role-based access control" in rbac_scope.user_story.lower()
+
+
+def test_documentation_agent_exposes_cross_source_variances_without_inventing_resolutions() -> None:
+    """Explicit cross-source conflict statements must be preserved with both sources and a verification note."""
+    scope_res = ScopeAnalysisResult(project_title="Enterprise Banking Platform", source_documents=["01_project_charter.pdf", "08_monthly_progress_report.pdf", "16_change_request_register.txt"])
+    chunks = [
+        DocumentChunkContext(
+            document_id="doc-ch",
+            filename="01_project_charter.pdf",
+            chunk_id="c-ch",
+            text="DEL-02 DB2 Dual-Write Shadow Migration planned completion 2026-11-30 with MS-02 Parity Sign-Off.",
+        ),
+        DocumentChunkContext(
+            document_id="doc-rep",
+            filename="08_monthly_progress_report.pdf",
+            chunk_id="c-rep",
+            text="DEL-02 is Overdue / Blocked due to EBCDIC checksum mismatches; revised forecast 2027-01-25.",
+        ),
+        DocumentChunkContext(
+            document_id="doc-cr",
+            filename="16_change_request_register.txt",
+            chunk_id="c-cr",
+            text=(
+                "## Documented Cross-Source Variances / Conflicts\n"
+                "- DEL-02 Dual-Write Shadow Migration Completion Date & Status — "
+                "01_project_charter.pdf (Baseline v1.0, 2026-05-08) says: planned completion 2026-11-30 with MS-02 Parity Sign-Off. | "
+                "08_monthly_progress_report.pdf (2026-12-21) says: DEL-02 is Overdue / Blocked with revised forecast 2027-01-25.\n"
+            ),
+        ),
+    ]
+    agent = DocumentationAgent()
+    bundle = agent.generate(scope_result=scope_res, chunks=chunks)
+    assert len(bundle.conflicting_evidence) >= 1
+    cf = bundle.conflicting_evidence[0]
+    assert cf.source_a == "01_project_charter.pdf"
+    assert cf.source_b == "08_monthly_progress_report.pdf"
+    assert "2026-11-30" in cf.statement_a
+    assert "2027-01-25" in cf.statement_b
+    assert "verification" in cf.resolution_note.lower()
+    assert any(ev.filename == "01_project_charter.pdf" for ev in cf.evidence)
+    assert any(ev.filename == "08_monthly_progress_report.pdf" for ev in cf.evidence)
+
+
+def test_risk_register_extracts_numeric_probability_and_distinguishes_mitigation_source() -> None:
+    """Numeric 1-5 Probability maps cleanly, missing stays Not specified, and source vs AI mitigations are labeled."""
+    scope_res = ScopeAnalysisResult(project_title="ECAP Audit", source_documents=["progress_report.docx", "notes.txt"])
+    risk_res = RiskAnalysisResult(
+        overall_risk_level="High",
+        risks=[
+            RiskItem(
+                risk_id="RSK-004",
+                title="Frontend understaffing",
+                description="Resource constraint: Frontend team is understaffed (Probability: 4, Impact: 3; Mitigation: Reallocate UI engineers).",
+                category="Resource",
+                severity="High",
+                probability=4,
+                potential_impact="Delays UI delivery.",
+                suggested_mitigation="Prioritize critical dashboard widgets and allocate additional frontend engineering capacity.",
+                recommended_priority="High",
+                supporting_evidence=[SourceEvidence(filename="progress_report.docx", snippet="Probability: 4, Impact: 3; Mitigation: Reallocate UI engineers")],
+            ),
+            RiskItem(
+                risk_id="RSK-099",
+                title="Unscored compliance gap",
+                description="Compliance sign-off pending external review.",
+                category="Dependency",
+                severity="High",
+                potential_impact="Delays release.",
+                suggested_mitigation="Schedule early compliance pre-review.",
+                recommended_priority="High",
+                supporting_evidence=[SourceEvidence(filename="notes.txt", snippet="Compliance sign-off pending external review.")],
+            ),
+        ],
+        source_documents=["progress_report.docx", "notes.txt"],
+    )
+
+    bundle = DocumentationAgent().generate(scope_result=scope_res, risk_result=risk_res, document_types=["risk_register"])
+    entries = {e.risk_id: e for e in bundle.risk_register.entries}
+
+    assert entries["RSK-004"].likelihood == "4/5 (High)"
+    assert entries["RSK-004"].mitigation == "Reallocate UI engineers"
+    assert entries["RSK-004"].mitigation_source == "source_supported"
+    assert entries["RSK-004"].ai_recommended_mitigation == (
+        "Prioritize critical dashboard widgets and allocate additional frontend engineering capacity."
+    )
+
+    assert entries["RSK-099"].likelihood == "Not specified"
+    assert entries["RSK-099"].mitigation == "Schedule early compliance pre-review."
+    assert entries["RSK-099"].mitigation_source == "ai_generated"
+    assert entries["RSK-099"].ai_recommended_mitigation is None
+
+    assert "[Source-supported] Reallocate UI engineers" in bundle.risk_register.markdown
+    assert "[AI-generated recommendation] Schedule early compliance pre-review." in bundle.risk_register.markdown
+
+
+def test_user_stories_keep_explicit_job_roles_avoid_generic_pipeline_mismatch_and_trace_exact_source() -> None:
+    """Secondary role=None responsibilities must not overwrite job titles, Deployment Pipeline must not claim 50k telemetry, and chunks trace exact files."""
+    from app.models.agent_models import TeamResponsibility
+
+    scope_res = ScopeAnalysisResult(
+        project_title="Enterprise Cloud Analytics Platform (ECAP)",
+        objectives=[
+            "Build a real-time event-driven telemetry pipeline processing 50,000 events/second.",
+            "Implement unified zero-trust role-based access control (RBAC) across all data warehouse assets.",
+        ],
+        expected_deliverables=[
+            DeliverableItem(deliverable_id="DEL-001", name="Cloud Telemetry Ingestion Pipeline", owner="Priya Nair", deadline="2026-08-15", status="completed"),
+            DeliverableItem(deliverable_id="DEL-008", name="Deployment Pipeline", owner="Rahul Sharma", deadline="2026-10-08", status="in_progress"),
+        ],
+        team_responsibilities=[
+            TeamResponsibility(person="Priya Nair", role="Project Lead", role_or_person="Priya Nair", responsibility="Project Lead"),
+            TeamResponsibility(person="Priya Nair", role=None, role_or_person="Priya Nair", responsibility="ingestion pipeline and streaming architecture"),
+            TeamResponsibility(person="Rahul Sharma", role="DevOps Lead", role_or_person="Rahul Sharma", responsibility="DevOps Lead"),
+        ],
+        evidence_snippets=[
+            SourceEvidence(filename="project_charter.pdf", snippet="zero-trust OAuth2 RBAC Security Gateway and data pipeline assets."),
+        ],
+        source_documents=["project_charter.pdf", "project_proposal.txt", "task_list.csv"],
+    )
+    chunks = [
+        DocumentChunkContext(
+            document_id="doc-prop",
+            filename="project_proposal.txt",
+            chunk_id="c-prop",
+            text="## Objectives\n- Implement unified zero-trust role-based access control (RBAC) across all data warehouse assets.\n",
+        ),
+    ]
+
+    bundle = DocumentationAgent().generate(scope_result=scope_res, chunks=chunks, document_types=["user_stories"])
+    stories = {s.title: s for s in bundle.user_stories.stories}
+
+    telemetry = stories["Cloud Telemetry Ingestion Pipeline"]
+    assert telemetry.role == "Project Lead"
+    assert not telemetry.user_story.startswith("As a Priya Nair")
+
+    deploy = stories["Deployment Pipeline"]
+    assert deploy.role == "DevOps Lead"
+    assert "50,000 events/second" not in deploy.user_story
+
+    warehouse_rbac = stories["Implement unified zero-trust role-based access control (RBAC) across all data warehouse assets"]
+    assert any(ev.filename == "project_proposal.txt" for ev in warehouse_rbac.supporting_evidence)
+    assert all(ev.filename == "project_proposal.txt" for ev in warehouse_rbac.supporting_evidence)
+

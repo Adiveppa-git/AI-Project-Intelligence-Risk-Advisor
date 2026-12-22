@@ -1,0 +1,26 @@
+# Change Request & Scope Variance Register — Hospital Management and Patient Data Integration Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HC-2026-02
+- Project Title: Hospital Management and Patient Data Integration Platform
+- Organization (Synthetic): ArogyaSetu Care Foundation (Synthetic Hospital Network — Bengaluru & Hyderabad)
+- Document ID: HC-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Dr. Samir Kulkarni
+- Reviewer & Approver: Meenakshi Sundaram & Lakshmi Narayanan
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: HC-CH-01, HC-BRD-02, HC-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-11-05]: Support Dual-Language Regional OPD Discharge Summary Receipts — Cost Impact: +INR 0.30 Crore, Schedule Impact: +10 days, Proposer: Dr. Samir Kulkarni (Integrated into DEL-02 Sprint 4 release.)
+- CR-02 [Pending Approval | Submitted: 2026-12-16]: Add Standalone Pathology Vendor B PDF Fallback Adapter — Cost Impact: +INR 0.25 Crore, Schedule Impact: +14 days, Proposer: Meenakshi Sundaram (Contingency requested due to BLK-001 encoding delays.)
+
+## Documented Cross-Source Variances / Conflicts
+- HL7 Laboratory Integration Go-Live Window (DEL-03 / MS-03) — 01_project_charter.pdf (Baseline v1.0, 2026-06-20) says: MS-03 Diagnostic Lab HL7 Cutover scheduled for 2026-12-18 before holiday clinic peak. | 08_monthly_progress_report.pdf (Reporting Date: 2026-12-21) says: MS-03 missed 2026-12-18 due to Pathology Vendor B OBX encoding errors (BLK-001); revised forecast is 2027-01-20.

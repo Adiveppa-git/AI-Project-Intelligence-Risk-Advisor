@@ -1,0 +1,33 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-08) — Omnichannel Retail Intelligence and Order Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-EC-2026-03
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Organization (Synthetic): VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru)
+- Document ID: EC-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-08
+- Author & Responsible Owner: Aditi Sengupta
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: EC-PRG-08, EC-SR-11, EC-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-004 [Medium | In progress]: Verify Backup PSP Webhook Whitelist — Owner: Gaurav Mishra, Due: 2027-01-09, Dependencies: ACT-003
+- ACT-005 [High | Pending]: Execute 4,500 Orders/Min Republic Day Soak Test — Owner: Gaurav Mishra, Due: 2027-01-16, Dependencies: ACT-004
+- ACT-006 [Low | Pending]: Add Playwright Tests for Promo Banners — Owner: Ritika Malhotra, Due: 2027-01-10, Dependencies: None
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (Medium): Upcoming Republic Day Sale surge requires 4,500 orders/min pre-scaling validation — Mitigation: Run full synthetic 4,500 orders/min soak test on 2027-01-14 and pre-warm HPA pools.
+- RSK-002 (Medium): Intermittent POS store heartbeat lag in Tier-3 mall basements — Mitigation: Enforce 2-unit store safety buffer (DEC-002) cleanly.
+- RSK-003 (Low): QA Playwright visual test coverage missing for regional festival promo banners — Mitigation: Add 12 automated viewport assertions before Jan-15 freeze.

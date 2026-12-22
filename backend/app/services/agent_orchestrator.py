@@ -30,7 +30,18 @@ from app.models.documentation_models import (
     DocumentationBundleResponse,
     DocumentationGenerationRequest,
 )
+from app.models.portfolio_models import (
+    PortfolioAnalysisRequest,
+    PortfolioSummaryResponse,
+    ProjectOverviewItem,
+)
 from app.services.conversational_assistant import ConversationalAssistantService
+from app.services.project_registry import (
+    PORTFOLIO_PROJECTS,
+    get_project_display_name,
+    get_project_spec,
+    normalize_project_id,
+)
 from app.services.rag_pipeline import RAGPipelineService
 
 
@@ -41,8 +52,13 @@ class AgentOrchestratorService:
     TIMELINE_RISK_WEIGHT: float = 0.40
     BLOCKER_IMPACT_WEIGHT: float = 0.40
 
-    def __init__(self, rag_service: RAGPipelineService | None = None) -> None:
+    def __init__(
+        self,
+        rag_service: RAGPipelineService | None = None,
+        report_store: Any | None = None,
+    ) -> None:
         self.rag_service = rag_service or RAGPipelineService()
+        self.report_store = report_store
         self.scope_agent = ScopeAgent(rag_service=self.rag_service)
         self.risk_agent = RiskAgent(rag_service=self.rag_service)
         self.blocker_agent = BlockerAgent(rag_service=self.rag_service)
@@ -52,11 +68,26 @@ class AgentOrchestratorService:
             orchestrator=self,
         )
 
-    @staticmethod
+    def get_latest_report(
+        self,
+        project_id: str | None = None,
+    ) -> ProjectIntelligenceReport | None:
+        """Load the latest persisted project intelligence report if configured and readable."""
+        if not self.report_store:
+            return None
+        try:
+            return self.report_store.load(project_id=project_id)
+        except TypeError:
+            return self.report_store.load()
+        except Exception:
+            return None
+
     def _resolve_doc_filters(
+        self,
         document_id: str | None = None,
         document_ids: list[str] | None = None,
-    ) -> tuple[str | None, list[str] | None]:
+        project_id: str | None = None,
+    ) -> tuple[str | None, list[str] | None, str | None, bool]:
         cleaned = list(
             dict.fromkeys(
                 candidate.strip()
@@ -64,13 +95,37 @@ class AgentOrchestratorService:
                 if isinstance(candidate, str) and candidate.strip()
             )
         )
+        norm_pid = normalize_project_id(project_id)
+        if norm_pid and self.rag_service:
+            project_docs = self.rag_service.list_documents(project_id=norm_pid)
+            project_doc_ids = [
+                str(d["document_id"]) for d in project_docs if d.get("document_id")
+            ]
+            if not project_doc_ids:
+                return None, [], norm_pid, True
+            if cleaned:
+                proj_set = set(project_doc_ids)
+                cleaned = [d for d in cleaned if d in proj_set]
+                if not cleaned:
+                    return None, [], norm_pid, True
+            else:
+                cleaned = project_doc_ids
+
         single_id = cleaned[0] if len(cleaned) == 1 else None
-        return single_id, (cleaned or None)
+        return single_id, (cleaned or None), norm_pid, False
 
     def analyze_scope(self, request: AgentAnalysisRequest) -> ScopeAnalysisResult:
         """Execute Scope and Deliverable Extraction Agent independently."""
         fn = request.filename or "Unknown"
-        single_id, doc_ids = self._resolve_doc_filters(request.document_id, request.document_ids)
+        single_id, doc_ids, norm_pid, scope_empty = self._resolve_doc_filters(
+            request.document_id, request.document_ids, request.project_id
+        )
+        if scope_empty and not (request.text and request.text.strip()):
+            return ScopeAnalysisResult(
+                project_title=get_project_display_name(norm_pid) or "Unknown",
+                confidence_score=0.0,
+                source_documents=[],
+            )
         return self.scope_agent.analyze(
             text=request.text,
             query=request.query,
@@ -78,6 +133,7 @@ class AgentOrchestratorService:
             document_id=single_id,
             document_ids=doc_ids,
             filename=fn,
+            project_id=norm_pid,
         )
 
     def detect_risks(
@@ -87,7 +143,16 @@ class AgentOrchestratorService:
     ) -> RiskAnalysisResult:
         """Execute Risk Detection and Delivery Forecasting Agent independently."""
         fn = request.filename or "Unknown"
-        single_id, doc_ids = self._resolve_doc_filters(request.document_id, request.document_ids)
+        single_id, doc_ids, norm_pid, scope_empty = self._resolve_doc_filters(
+            request.document_id, request.document_ids, request.project_id
+        )
+        if scope_empty and not (request.text and request.text.strip()):
+            return RiskAnalysisResult(
+                overall_risk_level="Low",
+                confidence_score=0.0,
+                delivery_concerns_summary="No documents are indexed for the selected project.",
+                source_documents=[],
+            )
         return self.risk_agent.analyze(
             text=request.text,
             query=request.query,
@@ -96,12 +161,20 @@ class AgentOrchestratorService:
             document_ids=doc_ids,
             filename=fn,
             scope_context=scope_context,
+            project_id=norm_pid,
         )
 
     def identify_blockers(self, request: AgentAnalysisRequest) -> BlockerAnalysisResult:
         """Execute Blocker and Action Item Identification Agent independently."""
         fn = request.filename or "Unknown"
-        single_id, doc_ids = self._resolve_doc_filters(request.document_id, request.document_ids)
+        single_id, doc_ids, norm_pid, scope_empty = self._resolve_doc_filters(
+            request.document_id, request.document_ids, request.project_id
+        )
+        if scope_empty and not (request.text and request.text.strip()):
+            return BlockerAnalysisResult(
+                confidence_score=0.0,
+                source_documents=[],
+            )
         return self.blocker_agent.analyze(
             text=request.text,
             query=request.query,
@@ -109,15 +182,56 @@ class AgentOrchestratorService:
             document_id=single_id,
             document_ids=doc_ids,
             filename=fn,
+            project_id=norm_pid,
         )
 
     def analyze_project(self, request: MultiAgentAnalysisRequest) -> ProjectIntelligenceReport:
         """Orchestrate all 3 agents to generate a consolidated Project Intelligence Report."""
-        _, clean_doc_ids = self._resolve_doc_filters(None, request.document_ids)
+        _, clean_doc_ids, norm_pid, scope_empty = self._resolve_doc_filters(
+            None, request.document_ids, request.project_id
+        )
+        has_inline_text = bool(request.text and request.text.strip())
+        if scope_empty and not has_inline_text:
+            display_title = get_project_display_name(norm_pid) or "Unknown"
+            empty_scope = ScopeAnalysisResult(project_title=display_title, confidence_score=0.0)
+            empty_risk = RiskAnalysisResult(
+                overall_risk_level="Low",
+                confidence_score=0.0,
+                delivery_concerns_summary="No documents are indexed for the selected project.",
+            )
+            empty_blocker = BlockerAnalysisResult(confidence_score=0.0)
+            health_breakdown = self._calculate_health_breakdown(empty_scope, empty_risk, empty_blocker)
+            now_utc = datetime.now(timezone.utc)
+            return ProjectIntelligenceReport(
+                report_id=str(uuid4()),
+                project_id=norm_pid,
+                project_title=display_title,
+                generated_at=now_utc,
+                sources_analyzed=[],
+                executive_summary=f"No indexed documents found for '{display_title}'.",
+                project_health=health_breakdown.classification,
+                scope_and_deliverables=empty_scope,
+                risk_and_forecasting=empty_risk,
+                blockers_and_actions=empty_blocker,
+                key_recommendations=["Upload and index documents for this project before running analysis."],
+                partial_failures=[],
+                health_breakdown=health_breakdown,
+                completed_tasks=[],
+                overall_health_score=health_breakdown.overall_score,
+                overall_health_status=health_breakdown.classification,
+                timestamp=now_utc,
+                scope_analysis=empty_scope,
+                risk_analysis=empty_risk,
+                blocker_analysis=empty_blocker,
+                has_partial_failures=False,
+                partial_failure_details=[],
+            )
+
         agent_req = AgentAnalysisRequest(
             query=request.query,
             document_id=clean_doc_ids[0] if clean_doc_ids else None,
             document_ids=clean_doc_ids or [],
+            project_id=norm_pid,
             text=request.text,
             top_k=request.top_k,
             filename=request.filename,
@@ -171,8 +285,32 @@ class AgentOrchestratorService:
             )
         )
 
-        # 6. Determine Project Title
-        project_title = scope_res.project_title if scope_res.project_title != "Unknown" else "Project Intelligence Analysis"
+        # 6. Determine Project ID & Title
+        inferred_pid = norm_pid
+        if not inferred_pid and clean_doc_ids and self.rag_service:
+            all_docs = {
+                str(d.get("document_id")): d
+                for d in self.rag_service.list_documents()
+                if d.get("document_id")
+            }
+            doc_pids = {
+                normalize_project_id(all_docs[did].get("project_id"))
+                for did in clean_doc_ids
+                if did in all_docs and all_docs[did].get("project_id")
+            }
+            doc_pids.discard(None)
+            if len(doc_pids) == 1:
+                inferred_pid = next(iter(doc_pids))
+
+        project_title = (
+            scope_res.project_title
+            if scope_res.project_title != "Unknown"
+            else (get_project_display_name(inferred_pid) or "Project Intelligence Analysis")
+        )
+        if not inferred_pid and project_title != "Project Intelligence Analysis":
+            known_spec = get_project_spec(project_title)
+            if known_spec is not None:
+                inferred_pid = known_spec.project_id
 
         # 6. Calculate Multi-Dimensional Explainable Project Health
         health_breakdown = self._calculate_health_breakdown(scope_res, risk_res, blocker_res)
@@ -223,6 +361,7 @@ class AgentOrchestratorService:
 
         return ProjectIntelligenceReport(
             report_id=str(uuid4()),
+            project_id=inferred_pid,
             project_title=project_title,
             generated_at=now_utc,
             sources_analyzed=all_sources,
@@ -258,13 +397,14 @@ class AgentOrchestratorService:
             single_id = None
             doc_ids = None
         else:
-            single_id, clean_doc_ids = self._resolve_doc_filters(
-                request.document_id, request.document_ids
+            single_id, clean_doc_ids, norm_pid, scope_empty = self._resolve_doc_filters(
+                request.document_id, request.document_ids, request.project_id
             )
             multi_req = MultiAgentAnalysisRequest(
                 query=request.query
                 or "project scope objectives deliverables milestones risks blockers action items",
                 document_ids=clean_doc_ids or [],
+                project_id=norm_pid,
                 text=request.text,
                 top_k=request.top_k,
                 filename=request.filename,
@@ -273,6 +413,8 @@ class AgentOrchestratorService:
             source_text = request.text
             source_filename = request.filename or "Unknown"
             doc_ids = clean_doc_ids
+            if scope_empty and not (request.text and request.text.strip()):
+                doc_ids = []
 
         self.documentation_agent.rag_service = self.rag_service
         return self.documentation_agent.generate(
@@ -283,6 +425,221 @@ class AgentOrchestratorService:
             document_ids=doc_ids,
             document_types=request.document_types,
         )
+
+    def list_projects(self) -> list[ProjectOverviewItem]:
+        """Return all registered and indexed projects with real document counts and persisted metrics."""
+        docs = self.rag_service.list_documents() if self.rag_service else []
+        reports = self.report_store.list_reports() if self.report_store else {}
+
+        docs_by_project: dict[str, list[dict[str, Any]]] = {}
+        for d in docs:
+            pid = (
+                normalize_project_id(d.get("project_id"))
+                or normalize_project_id(d.get("project_name"))
+            )
+            if pid:
+                docs_by_project.setdefault(pid, []).append(d)
+
+        ordered_ids: list[str] = [spec.project_id for spec in PORTFOLIO_PROJECTS]
+        for pid in sorted(set(docs_by_project.keys()) | set(reports.keys())):
+            if pid not in ordered_ids:
+                ordered_ids.append(pid)
+
+        items: list[ProjectOverviewItem] = []
+        for pid in ordered_ids:
+            spec = get_project_spec(pid)
+            p_docs = docs_by_project.get(pid, [])
+            p_chunks = sum(int(d.get("chunk_count") or 0) for d in p_docs)
+            timestamps = [str(d["uploaded_at"]) for d in p_docs if d.get("uploaded_at")]
+            last_indexed_at = max(timestamps) if timestamps else None
+            report = reports.get(pid)
+
+            project_name = (
+                (spec.project_name if spec else None)
+                or next((str(d["project_name"]) for d in p_docs if d.get("project_name")), None)
+                or (report.project_title if report and report.project_title != "Unknown" else None)
+                or pid
+            )
+
+            if report is None:
+                items.append(
+                    ProjectOverviewItem(
+                        project_id=pid,
+                        project_name=project_name,
+                        domain=spec.domain if spec else None,
+                        organization=spec.organization if spec else None,
+                        description=spec.description if spec else None,
+                        document_count=len(p_docs),
+                        chunk_count=p_chunks,
+                        analyzed=False,
+                        project_health="Not Analyzed",
+                        last_indexed_at=last_indexed_at,
+                    )
+                )
+                continue
+
+            scope = report.scope_and_deliverables or report.scope_analysis
+            risk = report.risk_and_forecasting or report.risk_analysis
+            blocker = report.blockers_and_actions or report.blocker_analysis
+            bd = report.health_breakdown
+
+            sev_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+            cat_counts: dict[str, int] = {}
+            risks_list = list(risk.risks or []) if risk else []
+            for r in risks_list:
+                if r.severity in sev_counts:
+                    sev_counts[r.severity] += 1
+                cat = (r.category or "Other").strip() or "Other"
+                cat_counts[cat] = cat_counts.get(cat, 0) + 1
+
+            milestones = list(scope.milestones or []) if scope else []
+            today_iso_str = datetime.now(timezone.utc).date().isoformat()
+            overdue_ms = sum(
+                1
+                for m in milestones
+                if (m.status or "").strip().lower() == "overdue"
+                or (
+                    (m.status or "").strip().lower() not in {"completed", "done"}
+                    and bool((dl := _parse_date_upper_bound(m.target_date)) and dl < today_iso_str)
+                )
+            )
+            deliverables = list(scope.expected_deliverables or []) if scope else []
+            active_blockers = list((blocker.active_blockers or blocker.blockers) or []) if blocker else []
+            action_items = list(blocker.action_items or []) if blocker else []
+            pending_decisions = list(blocker.pending_decisions or []) if blocker else []
+
+            report_sources = {
+                str(s).strip() for s in (report.sources_analyzed or []) if str(s).strip()
+            }
+            doc_filenames = {
+                str(d.get("filename")).strip() for d in p_docs if d.get("filename")
+            }
+            gen_iso = report.generated_at.isoformat() if report.generated_at else ""
+            is_outdated = bool(
+                (p_docs and doc_filenames != report_sources)
+                or (last_indexed_at and gen_iso and last_indexed_at > gen_iso)
+            )
+
+            items.append(
+                ProjectOverviewItem(
+                    project_id=pid,
+                    project_name=project_name,
+                    domain=spec.domain if spec else None,
+                    organization=spec.organization if spec else None,
+                    description=spec.description if spec else None,
+                    document_count=len(p_docs),
+                    chunk_count=p_chunks,
+                    analyzed=True,
+                    overall_health_score=report.overall_health_score,
+                    project_health=report.project_health,
+                    scope_clarity_score=bd.scope_clarity.score if bd else None,
+                    timeline_risk_score=bd.timeline_risk.score if bd else None,
+                    blocker_impact_score=bd.blocker_impact.score if bd else None,
+                    risk_count=len(risks_list),
+                    risk_severity_counts=sev_counts,
+                    risk_category_counts=cat_counts,
+                    active_blocker_count=len(active_blockers),
+                    milestone_count=len(milestones),
+                    overdue_milestone_count=overdue_ms,
+                    deliverable_count=len(deliverables),
+                    action_item_count=len(action_items),
+                    unassigned_action_count=blocker.unassigned_action_items_count if blocker else 0,
+                    pending_decision_count=len(pending_decisions),
+                    last_analyzed_at=report.generated_at,
+                    last_indexed_at=last_indexed_at,
+                    sources_analyzed=list(report.sources_analyzed or []),
+                    is_outdated=is_outdated,
+                )
+            )
+        return items
+
+    def get_portfolio_summary(self) -> PortfolioSummaryResponse:
+        """Compute portfolio-wide summary strictly from indexed documents and persisted project reports."""
+        projects = self.list_projects()
+        analyzed = [p for p in projects if p.analyzed and p.overall_health_score is not None]
+        indexed_projects = [p for p in projects if p.document_count > 0]
+
+        health_dist = {
+            "Healthy": 0,
+            "Needs Attention": 0,
+            "At Risk": 0,
+            "Critical": 0,
+            "Not Analyzed": 0,
+        }
+        sev_dist = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+        cat_dist: dict[str, int] = {}
+
+        for p in projects:
+            if not p.analyzed:
+                health_dist["Not Analyzed"] += 1
+            else:
+                health_dist[p.project_health] = health_dist.get(p.project_health, 0) + 1
+                for k, v in p.risk_severity_counts.items():
+                    sev_dist[k] = sev_dist.get(k, 0) + int(v or 0)
+                for k, v in p.risk_category_counts.items():
+                    cat_dist[k] = cat_dist.get(k, 0) + int(v or 0)
+
+        avg_health = (
+            round(
+                sum(float(p.overall_health_score or 0) for p in analyzed) / len(analyzed),
+                1,
+            )
+            if analyzed
+            else None
+        )
+
+        return PortfolioSummaryResponse(
+            generated_at=datetime.now(timezone.utc),
+            total_projects=len(projects),
+            indexed_projects_count=len(indexed_projects),
+            analyzed_projects_count=len(analyzed),
+            unanalyzed_projects_count=len(projects) - len(analyzed),
+            total_documents=sum(p.document_count for p in projects),
+            total_chunks=sum(p.chunk_count for p in projects),
+            average_health_score=avg_health,
+            health_distribution=health_dist,
+            risk_severity_distribution=sev_dist,
+            risk_category_distribution=cat_dist,
+            total_risks=sum(p.risk_count or 0 for p in analyzed),
+            total_active_blockers=sum(p.active_blocker_count or 0 for p in analyzed),
+            total_milestones=sum(p.milestone_count or 0 for p in analyzed),
+            total_overdue_milestones=sum(p.overdue_milestone_count or 0 for p in analyzed),
+            total_deliverables=sum(p.deliverable_count or 0 for p in analyzed),
+            projects=projects,
+        )
+
+    def analyze_portfolio(
+        self,
+        request: PortfolioAnalysisRequest | None = None,
+    ) -> PortfolioSummaryResponse:
+        """Run multi-agent analysis for selected or all indexed projects and persist each report."""
+        req = request or PortfolioAnalysisRequest()
+        target_ids = [
+            nid
+            for raw in req.project_ids
+            if (nid := normalize_project_id(raw)) is not None
+        ]
+        if not target_ids:
+            target_ids = [
+                p.project_id for p in self.list_projects() if p.document_count > 0
+            ]
+
+        for pid in target_ids:
+            docs = self.rag_service.list_documents(project_id=pid) if self.rag_service else []
+            if not docs:
+                continue
+            doc_ids = [str(d["document_id"]) for d in docs if d.get("document_id")]
+            report = self.analyze_project(
+                MultiAgentAnalysisRequest(
+                    project_id=pid,
+                    document_ids=doc_ids,
+                    top_k=req.top_k,
+                )
+            )
+            if self.report_store:
+                self.report_store.save(report, project_id=pid)
+
+        return self.get_portfolio_summary()
 
     def chat(self, request: ProjectChatRequest) -> ProjectChatResponse:
         """Answer conversational project intelligence questions grounded in RAG + agents."""
@@ -519,7 +876,35 @@ class AgentOrchestratorService:
                 neg.append(f"{mls_count - owned_mls} of {mls_count} milestone(s) lack an assigned owner.")
 
         # 6. Pending Deliverables Ambiguity Deduction (up to -10)
-        pending_count = len(scope_res.pending_deliverables)
+        # Filter scope_res.pending_deliverables against known deliverable statuses so
+        # completed, delayed, in-progress, or 'unknown' rows are never miscounted as pending.
+        deliverable_status_by_name = {
+            re.sub(r"[^a-z0-9]+", " ", (d.name or "").lower()).strip(): (d.status or "unknown").strip().lower()
+            for d in scope_res.expected_deliverables
+            if (d.name or "").strip()
+        }
+        reconciled_pending: list[str] = []
+        seen_pending: set[str] = set()
+        for entry in scope_res.pending_deliverables:
+            raw_entry = str(entry or "").strip()
+            if not raw_entry:
+                continue
+            if re.search(
+                r"(?:\||\(|\bstatus\s*[:=])\s*(?:completed?|done|delayed|overdue|at\s+risk|in[ _-]?progress|active|unknown|not\s+specified)\b",
+                raw_entry.lower(),
+            ):
+                continue
+            clean_entry = re.sub(r"^deliverable\s*:\s*", "", raw_entry, flags=re.IGNORECASE).split("|")[0].strip()
+            norm_entry = re.sub(r"[^a-z0-9]+", " ", clean_entry.lower()).strip()
+            if not norm_entry:
+                continue
+            if norm_entry in deliverable_status_by_name and deliverable_status_by_name[norm_entry] != "pending":
+                continue
+            if norm_entry not in seen_pending:
+                seen_pending.add(norm_entry)
+                reconciled_pending.append(clean_entry)
+
+        pending_count = len(reconciled_pending)
         if pending_count > 0:
             deduction = min(10, pending_count * 3)
             score -= deduction

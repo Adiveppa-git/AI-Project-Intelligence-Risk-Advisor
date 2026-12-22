@@ -21,6 +21,7 @@ from app.agents.agent_utils import (
     normalize_content_key,
     parse_structured_task_row,
     split_into_section_blocks,
+    unwrap_pdf_continuation_lines,
 )
 from app.models.agent_models import (
     DelayedMilestoneForecast,
@@ -83,6 +84,9 @@ def is_section_heading(line: str) -> bool:
     if re.match(r"^(?:project\s*title|reporting\s*period|prepared\s*by|attendees|date|document\s*type|version|sponsor)\s*[:=-]", line_clean, re.IGNORECASE):
         return True
 
+    if re.match(r"^[-*•–—\s]*(?:project\s*id|document\s*id|document\s*status|organization(?:\s*\(synthetic\))?|revision\s*history|creation\s*date|last\s*updated\s*date|author\s*&\s*responsible\s*owner|reviewer\s*&\s*approver|purpose\s*&\s*scope|supporting\s*evidence|related\s*document\s*ids?)\s*[:=|]", line_clean, re.IGNORECASE):
+        return True
+
     if re.match(r"^(?:out-of-scope|in-scope|project\s*objectives?|executive\s*summary)\s*[:=-]", line_clean, re.IGNORECASE):
         return True
 
@@ -122,6 +126,21 @@ def is_non_risk_line(line: str) -> bool:
     if re.match(r"^[-*•–—\s]*(?:approved\s+initial\s+budget|start\s*date|target\s*end\s*date)\b", low):
         return True
 
+    if re.match(r"^[-*•–—\s]*\d+[\.\)]\s*review\b", low) and "risk id" not in low:
+        return True
+
+    if low.startswith("- items marked 'unassigned'") or low.startswith("items marked 'unassigned'"):
+        return True
+
+    if re.match(r"^(?:[-*•–—\s]*(?:ACT|SCH)-\d+\b)", line_clean, re.IGNORECASE) and ("depends on" in low or "|" in line_clean):
+        return True
+
+    if re.match(r"^(?:[-*•–—\s]*(?:FR|NFR|BR)-\d+\b)", line_clean, re.IGNORECASE):
+        return True
+
+    if re.match(r"^[-*•–—\s]*(?:close\s+overdue\s+remediation\s+items|identify\s+and\s+escalate\s+active\s+blockers)\b", low):
+        return True
+
     if re.search(r"\bdeadline\s+is\b", low) and not any(w in low for w in ["delay", "overdue", "missed", "slipping", "behind", "fail", "incomplete"]):
         return True
 
@@ -134,8 +153,11 @@ def _clean_risk_owner(raw_owner: str | None) -> str | None:
         return None
     if "..." in raw_owner or raw_owner.rstrip().endswith("…"):
         return None
-    val = re.sub(r"\s+", " ", raw_owner).strip(" .;,|)]")
-    if not val or val.lower() in {"n/a", "na", "none", "unknown", "not specified", "tbd"}:
+    val = re.sub(r"\s+", " ", raw_owner).strip(" ;,|)]")
+    # Preserve trailing dot only on known abbreviations, strip sentence-end periods otherwise
+    if val.endswith(".") and not re.search(r"\b(?:Dr|Mr|Mrs|Ms|Prof)\.$", val):
+        val = val[:-1].strip()
+    if not val or val.lower() in {"n/a", "na", "none", "unknown", "not specified", "tbd", "synthetic operator"}:
         return None
     if val.lower() == "unassigned":
         return "Unassigned"
@@ -148,14 +170,16 @@ def extract_risk_numeric_fields(
 ) -> tuple[int | None, int | None, int | None, str | None]:
     """Extract explicit numeric probability (1-5), impact (1-5), risk score, and owner.
 
+    Supports both 'Probability: 5; Impact: 5' and 'Probability (1-5): 5; Impact (1-5): 5'.
     Never fabricates scores or owners when not explicitly present in the source text.
     """
     if not text or not text.strip():
         return None, None, None, None
 
     segment = text
+    prob_label_re = r"\b(?:probability(?:\s+score)?|prob\.?)(?:\s*\(\s*1\s*[-–—to/]+\s*5\s*\))?\s*[:=]"
     # Narrow compound multi-risk lines to the matching clause when focus keywords are provided.
-    if focus_keywords and len(re.findall(r"\bprobability(?:\s+score)?\s*[:=]", text, re.IGNORECASE)) > 1:
+    if focus_keywords and len(re.findall(prob_label_re, text, re.IGNORECASE)) > 1:
         clauses = re.split(r"\)\s+and\s+|\band\s+(?=intermittent|high|security|database)", text, flags=re.IGNORECASE)
         for clause in clauses:
             clause_low = clause.lower()
@@ -164,12 +188,12 @@ def extract_risk_numeric_fields(
                 break
 
     prob_match = re.search(
-        r"\b(?:probability(?:\s+score)?|prob\.?)\s*[:=]\s*([1-5])(?:\s*/\s*5)?\b",
+        r"\b(?:probability(?:\s+score)?|prob\.?)(?:\s*\(\s*1\s*[-–—to/]+\s*5\s*\))?\s*[:=]\s*([1-5])(?:\s*/\s*5)?\b",
         segment,
         re.IGNORECASE,
     )
     imp_match = re.search(
-        r"\bimpact(?:\s+score)?\s*[:=]\s*([1-5])(?:\s*/\s*5)?\b",
+        r"\bimpact(?:\s+score)?(?:\s*\(\s*1\s*[-–—to/]+\s*5\s*\))?\s*[:=]\s*([1-5])(?:\s*/\s*5)?\b",
         segment,
         re.IGNORECASE,
     )
@@ -186,11 +210,22 @@ def extract_risk_numeric_fields(
     return prob, imp, score, owner
 
 
+def strip_leading_bullet(text: str) -> str:
+    """Strip leading markdown/list bullet markers (e.g. '-', '*', '•') without altering internal hyphens."""
+    return re.sub(r"^(?:[-*•–—]+\s+)+", "", clean_text(text)).strip()
+
+
 def generate_risk_title(raw_text: str, category: str) -> str:
     """Generate a clean, readable, non-truncated risk title."""
     clean = clean_text(raw_text).strip()
     clean = re.sub(r"^[-*•–—#\s]+", "", clean).strip()
     clean = re.sub(r"\s*\((?:Risk\s*ID|Probability|Category|Owner)[^)]*\)\.?\s*$", "", clean, flags=re.IGNORECASE).strip()
+    clean = re.sub(
+        r"^RSK-\d+\s*(?:\[[^\]]+\]|\([^)]*(?:Schedule|Budget|Dependency|Resource|Bottleneck|Delivery|Critical|High|Medium|Low)[^)]*\))?\s*[:=-]\s*",
+        "",
+        clean,
+        flags=re.IGNORECASE,
+    ).strip()
     clean = re.sub(r"^(?:Blocker\s*\d*|Issue|Activity|Risk\s*\d*|Task\s*\d*)\s*[:=-]\s*", "", clean, flags=re.IGNORECASE).strip()
     clean = re.sub(r"^(?:Schedule\s*delay|Technical\s*bottleneck|Dependency\s*gap|Budget\s*overrun|Resource\s*constraint|Delivery\s*challenge|Security\s*risk|Integration\s*risk|Data\s*migration\s*risk|Performance\s*risk|Infrastructure\s*risk)\s*[:=-]\s*", "", clean, flags=re.IGNORECASE).strip()
 
@@ -214,12 +249,15 @@ def generate_risk_title(raw_text: str, category: str) -> str:
     else:
         candidate = clean
 
-    if len(candidate) > 75:
-        truncated = candidate[:72]
+    if len(candidate) > 105:
+        truncated = candidate[:102]
         if " " in truncated:
             candidate = truncated.rsplit(" ", 1)[0]
 
-    trailing_stopwords = {"the", "a", "an", "and", "or", "for", "to", "in", "of", "with", "by", "is", "are", "when", "on"}
+    trailing_stopwords = {
+        "the", "a", "an", "and", "or", "for", "to", "in", "of", "with", "by",
+        "is", "are", "was", "were", "has", "have", "had", "when", "on", "contributed",
+    }
     words = candidate.split()
     while words and words[-1].lower() in trailing_stopwords:
         words.pop()
@@ -238,10 +276,12 @@ def generate_mitigation(description: str, category: str) -> str:
         return "Review project expenditure, optimize infrastructure allocation, and introduce cost monitoring controls."
 
     if category == "Resource":
+        if any(w in low for w in ["site reliability", "sre", "devops", "pipeline instability", "deployment pipeline"]):
+            return "Reallocate senior site reliability engineers to stabilize the deployment pipeline."
+        if "frontend" in low and any(w in low for w in ["dashboard", "widget", "ui"]):
+            return "Prioritize critical dashboard widgets and allocate additional frontend engineering capacity."
         if any(w in low for w in ["understaffed", "developer", "frontend", "backend", "bandwidth", "shortage"]):
             return "Reallocate available engineers and prioritize critical deliverables."
-        if any(w in low for w in ["site reliability", "sre", "devops", "pipeline instability"]):
-            return "Reallocate senior site reliability engineers to stabilize the deployment pipeline."
         return "Reallocate available engineers and prioritize critical deliverables."
 
     if category == "Dependency":
@@ -285,8 +325,16 @@ def generate_impact(description: str, category: str, affected: str) -> str:
     if category == "Schedule":
         return f"Schedule slippage directly endangering milestone completion and delivery timeline of {target}."
     if category == "Dependency":
+        low = description.lower()
+        if "kafka" in low and "schema validation" in low and "data warehouse" in low:
+            return "Delay in Kafka broker and schema validation readiness may prevent the data warehouse synchronization pipeline from progressing."
         return f"Blocked upstream prerequisite preventing execution and integration of {target}."
     if category == "Resource":
+        low = description.lower()
+        if any(w in low for w in ["site reliability", "sre", "devops", "pipeline instability", "deployment pipeline"]):
+            return "Deployment pipeline instability may interrupt release activities, delay deployments, and affect downstream delivery milestones."
+        if "frontend" in low and any(w in low for w in ["dashboard", "widget", "ui"]):
+            return "Reduced frontend engineering capacity may delay dashboard widget completion and affect the planned delivery schedule."
         return f"Engineering capacity constraint restricting development bandwidth and slowing completion of {target}."
     if category == "Budget":
         return f"Unbudgeted operational expenses risking funding exhaustion prior to completion of {target}."
@@ -299,6 +347,14 @@ def generate_impact(description: str, category: str, affected: str) -> str:
 
 def assign_severity(line: str, category: str) -> Literal["Critical", "High", "Medium", "Low"]:
     """Assign an explainable severity classification grounded in the source statement."""
+    m_tag_sev = re.search(
+        r"\bRSK-\d+\s*(?:\[|\()[^\])\n]*\b(Critical|High|Medium|Low)\b[^\])\n]*(?:\]|\))",
+        line,
+        re.IGNORECASE,
+    )
+    if m_tag_sev:
+        return m_tag_sev.group(1).strip().title()  # type: ignore[return-value]
+
     low = line.lower()
     if any(c in low for c in ["critical", "halted", "halting", "overdue", "blocker", "blocks deployment", "cannot release", "major delay"]):
         return "Critical"
@@ -322,6 +378,22 @@ def assign_severity(line: str, category: str) -> Literal["Critical", "High", "Me
 def classify_category(line: str) -> str | None:
     """Classify an evidence line into its primary risk category."""
     low = line.lower()
+
+    m_bracket = re.search(
+        r"\bRSK-\d+\s*(?:\[|\()\s*(Schedule|Budget|Dependency|Resource|Bottleneck|Delivery)\s*\|",
+        line,
+        re.IGNORECASE,
+    )
+    if m_bracket:
+        return m_bracket.group(1).strip().title()
+
+    m_cat = re.search(
+        r"\bCategory\s*:\s*(Schedule|Budget|Dependency|Resource|Bottleneck|Delivery)\b",
+        line,
+        re.IGNORECASE,
+    )
+    if m_cat:
+        return m_cat.group(1).strip().title()
 
     # Explicit prefix checks
     if any(low.startswith(p) or f" {p}" in low for p in ["schedule delay:", "schedule risk:"]):
@@ -548,10 +620,15 @@ def interpret_schedule_risk(
         )
 
     sev: Literal["Critical", "High", "Medium", "Low"] = "High" if any(w in low for w in ["blocking", "critical", "severe", "halt"]) else "Medium"
+    cleaned_line = re.sub(r"^(?:[-*•–—]\s*)+", "", clean_text(line)).strip()
+    if re.match(r"^schedule\s+delay\s*:", cleaned_line, re.IGNORECASE):
+        formatted_reason = cleaned_line
+    else:
+        formatted_reason = f"Schedule delay: {cleaned_line}"
     return (
         "Schedule delay",
         sev,
-        f"Schedule delay documented: '{clean_text(line)}'",
+        formatted_reason,
     )
 
 
@@ -633,6 +710,7 @@ class RiskAgent:
         scope_context: ScopeAnalysisResult | None = None,
         document_ids: list[str] | None = None,
         reference_date: str | None = None,
+        project_id: str | None = None,
     ) -> RiskAnalysisResult:
         """Run risk analysis on text directly or through RAG retrieval."""
         if (filename == "Unknown" or not filename) and text:
@@ -673,13 +751,24 @@ class RiskAgent:
                 if filename and filename.strip() and filename.strip().lower() not in {"unknown", "unknown document"}
                 else None
             )
-            results = self.rag_service.search(
-                search_query,
-                top_k=top_k,
-                document_id=document_id,
-                filename=search_filename,
-                document_ids=document_ids,
-            )
+            if hasattr(self.rag_service, "retrieve_for_analysis"):
+                results = self.rag_service.retrieve_for_analysis(
+                    search_query,
+                    top_k=top_k,
+                    document_id=document_id,
+                    filename=search_filename,
+                    document_ids=document_ids,
+                    project_id=project_id,
+                )
+            else:
+                results = self.rag_service.search(
+                    search_query,
+                    top_k=top_k,
+                    document_id=document_id,
+                    filename=search_filename,
+                    document_ids=document_ids,
+                    project_id=project_id,
+                )
             if results:
                 text_segments: list[str] = []
                 for res in results:
@@ -725,7 +814,7 @@ class RiskAgent:
             )
 
         return self._detect_risks(
-            combined_text,
+            unwrap_pdf_continuation_lines(combined_text),
             sources,
             evidence_snippets,
             default_doc_id=document_id,
@@ -1134,6 +1223,53 @@ class RiskAgent:
                 if is_non_risk_line(line):
                     continue
 
+                # 0. Structured CSV risk-register row (e.g. "Row 1: Risk ID: RSK-001; Risk Statement: ...; Probability (1-5): 5; Impact (1-5): 5; ...")
+                if re.search(r"\bRisk\s+ID\s*:\s*RSK-\d+\b", line, re.IGNORECASE) and ";" in line:
+                    r_fields: dict[str, str] = {}
+                    for part in re.split(r";\s*", line):
+                        pm = re.match(r"^(?:Row\s*\d+\s*:\s*)?([A-Za-z0-9_()\-\s]+?)\s*:\s*(.*)$", part.strip())
+                        if pm:
+                            r_fields[pm.group(1).strip().lower()] = pm.group(2).strip()
+                    rsk_id = r_fields.get("risk id", f"RSK-{risk_counter:03d}").upper()
+                    stmt = r_fields.get("risk statement", "").strip()
+                    if stmt:
+                        raw_cat = r_fields.get("category", "").strip().title()
+                        cat = raw_cat if raw_cat in {"Schedule", "Budget", "Dependency", "Resource", "Bottleneck", "Delivery"} else (classify_category(stmt) or "Schedule")
+                        raw_sev = r_fields.get("severity", "").strip().title()
+                        sev = raw_sev if raw_sev in {"Critical", "High", "Medium", "Low"} else assign_severity(line, cat)
+                        cause = r_fields.get("root cause", "").strip()
+                        desc = f"{stmt} (Root Cause: {cause})" if cause else stmt
+                        affected = r_fields.get("affected deliverables", r_fields.get("affected milestone", "Not specified")).strip() or "Not specified"
+                        mit = r_fields.get("mitigation plan", "").strip() or generate_mitigation(desc, cat)
+                        prob, imp, score, owner = extract_risk_numeric_fields(line)
+                        if not owner:
+                            owner = _clean_risk_owner(r_fields.get("owner"))
+                        evidence = make_evidence(line)
+                        impact_txt = generate_impact(desc, cat, affected)
+                        risks.append(
+                            RiskItem(
+                                risk_id=rsk_id,
+                                title=stmt,
+                                description=desc,
+                                category=cat,
+                                severity=sev,
+                                supporting_evidence=evidence,
+                                affected_milestone_or_deliverable=affected,
+                                potential_impact=impact_txt,
+                                suggested_mitigation=mit,
+                                recommended_priority=sev,
+                                id=rsk_id,
+                                mitigation=mit,
+                                evidence=evidence,
+                                probability=prob,
+                                impact=imp,
+                                risk_score=score,
+                                owner=owner,
+                            )
+                        )
+                        risk_counter += 1
+                        continue
+
                 # 1. Check for structured CSV / task row
                 parsed_row = parse_structured_task_row(line)
                 if parsed_row:
@@ -1283,7 +1419,7 @@ class RiskAgent:
                 risk_item = RiskItem(
                     risk_id=r_id,
                     title=title,
-                    description=line,
+                    description=strip_leading_bullet(line),
                     category=cat,
                     severity=sev,
                     supporting_evidence=evidence,
@@ -1381,7 +1517,7 @@ class RiskAgent:
 
                 elif cat == "Dependency":
                     dep_gap = DependencyGap(
-                        dependency=clean_text(line),
+                        dependency=strip_leading_bullet(line),
                         impact=impact,
                         status="Blocked" if sev in {"Critical", "High"} else "Unresolved",
                         supporting_evidence=evidence,
@@ -1389,20 +1525,30 @@ class RiskAgent:
                     dependency_gaps.append(dep_gap)
 
                 elif cat == "Resource":
-                    resource_constraints.append(line)
+                    resource_constraints.append(strip_leading_bullet(line))
 
                 elif cat == "Bottleneck":
-                    potential_bottlenecks.append(clean_text(line))
+                    potential_bottlenecks.append(strip_leading_bullet(line))
 
                 elif cat == "Delivery":
-                    delivery_challenges.append(clean_text(line))
+                    delivery_challenges.append(strip_leading_bullet(line))
 
             delayed_forecasts = list(forecasts_map.values())
 
         # Deduplicate risks by semantic topic clustering and merge cross-document evidence
         cluster_map: dict[str, list[RiskItem]] = {}
         for r in risks:
-            cluster_key = get_semantic_risk_cluster_key(r.description, title=r.title, category=r.category)
+            m_desc_id = re.match(r"^\s*(?:[-*•–—]\s*)?(RSK-\d+)\s*(?:\[|\(|:)", r.description, re.IGNORECASE)
+            if "root cause:" in r.description.lower():
+                m_rsk_tag = re.match(r"^(RSK-\d+)\b", (r.risk_id or "").strip(), re.IGNORECASE)
+                tag_id = m_rsk_tag.group(1) if m_rsk_tag else (m_desc_id.group(1) if m_desc_id else None)
+            else:
+                tag_id = m_desc_id.group(1) if m_desc_id else None
+
+            if tag_id:
+                cluster_key = f"explicit_rsk_{tag_id.lower()}"
+            else:
+                cluster_key = get_semantic_risk_cluster_key(r.description, title=r.title, category=r.category)
             cluster_map.setdefault(cluster_key, []).append(r)
 
         # Check if technical_bottleneck_compound should be split into existing memory & latency clusters
@@ -1489,10 +1635,16 @@ class RiskAgent:
             for it in (single or items_list):
                 for m_id in re.findall(r"\bRisk\s*ID\s*[:=]\s*(RSK-\d+)\b", it.description, re.IGNORECASE):
                     counts[m_id.upper()] += 2
+                m_head = re.match(r"^\s*(?:-\s*)?(RSK-\d+)\s*(?:\[|\(|:)", it.description, re.IGNORECASE)
+                if m_head:
+                    counts[m_head.group(1).upper()] += 2
             for ev in ev_list:
                 if len(re.findall(r"\bRisk\s*ID\s*[:=]", ev.snippet, re.IGNORECASE)) <= 1:
                     for m_id in re.findall(r"\bRisk\s*ID\s*[:=]\s*(RSK-\d+)\b", ev.snippet, re.IGNORECASE):
                         counts[m_id.upper()] += 1
+                    m_ev_head = re.match(r"^\s*(?:-\s*)?(RSK-\d+)\s*(?:\[|\(|:)", ev.snippet, re.IGNORECASE)
+                    if m_ev_head:
+                        counts[m_ev_head.group(1).upper()] += 1
             if not counts:
                 return None
             return counts.most_common(1)[0][0]

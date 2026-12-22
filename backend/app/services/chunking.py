@@ -1,3 +1,4 @@
+import re
 from uuid import NAMESPACE_URL, uuid5
 
 from app.models.rag import DocumentChunk
@@ -77,9 +78,22 @@ class DocumentChunkingService:
         window = text[minimum_end:target_end]
         # Prefer paragraph, then line, then sentence, then space to avoid splitting structured lines mid-item
         for sep in ("\n\n", "\n", ". ", "? ", "! ", " "):
-            boundary = window.rfind(sep)
-            if boundary >= 0:
-                return minimum_end + boundary + len(sep)
+            if sep == ". ":
+                search_end = len(window)
+                while True:
+                    boundary = window.rfind(sep, 0, search_end)
+                    if boundary < 0:
+                        break
+                    abs_period_end = minimum_end + boundary + 1
+                    ctx = text[max(0, abs_period_end - 6) : abs_period_end]
+                    if re.search(r"(?:^|\b)(?:Dr|Mr|Mrs|Ms|Prof)\.$", ctx):
+                        search_end = boundary
+                        continue
+                    return minimum_end + boundary + len(sep)
+            else:
+                boundary = window.rfind(sep)
+                if boundary >= 0:
+                    return minimum_end + boundary + len(sep)
         return target_end
 
     @staticmethod

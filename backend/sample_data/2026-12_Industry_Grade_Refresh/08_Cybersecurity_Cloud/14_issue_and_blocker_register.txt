@@ -1,0 +1,33 @@
+# Issue and Blocker Register — Enterprise Cloud Security and Zero Trust Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-CS-2026-08
+- Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
+- Organization (Synthetic): SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai)
+- Document ID: CS-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Alok Sengupta & Aparna Gokhale
+- Reviewer & Approver: Madhuri Iyer
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: CS-MTG-09, CS-RSK-15, CS-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: Critical | Status: Overdue / Blocked]: Legacy Java payment adapter Netty SSLContext fails strict SPIFFE mTLS (MS-02 missed Dec-18) (Owner: Sameer Deshpande, Deliverable: DEL-03, Target: 2026-12-18, Evidence: 08_monthly_progress_report.pdf)
+- BLK-002 [Severity: High | Status: Open / Unassigned]: 19 microservice teams lack golden base-image migration owner before OPA gate (Owner: Unassigned, Deliverable: DEL-04, Target: 2027-01-15, Evidence: 09_meeting_minutes.txt)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: High | State: In progress]: Dec-08 canary ZTNA posture timeout post-mortem follow-up synthetic load test pending (Owner: Aparna Gokhale)
+- ISS-002 [Severity: Low | State: Open]: GRC waiver auto-expiry Slack webhook notification silently dropped invalid channel ID (Owner: Vivek Subramanian)
+
+## Pending Management Decisions
+- DEC-002 [Pending Decision]: Approve 14-day GRC waiver path vs emergency weekend base-image freeze for 19 services (Decision Maker: Vivek Subramanian, Target Date: 2027-01-06)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

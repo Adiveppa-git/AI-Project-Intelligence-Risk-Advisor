@@ -1,0 +1,32 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-08) — Smart Manufacturing and Industrial IoT Monitoring Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-MF-2026-06
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Organization (Synthetic): Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan)
+- Document ID: MF-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-08
+- Author & Responsible Owner: Rajendra Kulkarni
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: MF-PRG-08, MF-SR-11, MF-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-004 [Medium | In progress]: Install Plant 4 Modbus/OPC-UA Gateway & Calibrate — Owner: Venkatesh Murthy, Due: 2027-01-25, Dependencies: ACT-001
+- ACT-005 [Low | Pending]: Switch SPC Bench 4 to Wired Serial Caliper Adapter — Owner: Samir Abbas, Due: 2027-01-12, Dependencies: None
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (Medium): Plant 4 legacy stamping press OEM OPC-UA firmware license lead-time delay — Mitigation: Pre-stage Modbus/TCP read gateway on test bench as interim adapter.
+- RSK-002 (Medium): SPC Bench 4 Bluetooth caliper pairing interference near high-voltage welders — Mitigation: Mount wired USB-RS232 serial bridge at SPC Bench 4.
+- RSK-003 (Low): CMMS API concurrent user seat license quota near threshold across 4 plants — Mitigation: Convert work-order integration to dedicated headless service account.

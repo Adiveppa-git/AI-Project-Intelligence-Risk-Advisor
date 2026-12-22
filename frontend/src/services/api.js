@@ -154,21 +154,30 @@ export const api = {
     request('/health', { retries: 1, retryDelayMs: 250, timeoutMs: 8000, ...options }),
 
   // Milestone 1: Document Ingestion
-  uploadDocument: (file, options = {}) =>
-    request('/api/documents/upload', {
+  uploadDocument: (file, options = {}) => {
+    const { projectId, projectName, ...restOptions } = options || {};
+    return request('/api/documents/upload', {
       method: 'POST',
       retries: 2,
       timeoutMs: 60000,
       buildBody: () => {
         const formData = new FormData();
         formData.append('file', file);
+        if (projectId) formData.append('project_id', projectId);
+        if (projectName) formData.append('project_name', projectName);
         return formData;
       },
-      ...options,
-    }),
+      ...restOptions,
+    });
+  },
 
-  getDocuments: (options = {}) =>
-    request('/api/documents', { retries: 1, retryDelayMs: 250, ...options }),
+  getDocuments: (options = {}) => {
+    const { projectId, ...restOptions } = options || {};
+    const endpoint = projectId
+      ? `/api/documents?project_id=${encodeURIComponent(projectId)}`
+      : '/api/documents';
+    return request(endpoint, { retries: 1, retryDelayMs: 250, ...restOptions });
+  },
 
   deleteDocument: (documentId, options = {}) =>
     request(`/api/documents/${encodeURIComponent(documentId)}`, {
@@ -183,18 +192,22 @@ export const api = {
     }),
 
   // Milestone 1: RAG Pipeline
-  indexDocument: (file, options = {}) =>
-    request('/api/rag/index', {
+  indexDocument: (file, options = {}) => {
+    const { projectId, projectName, ...restOptions } = options || {};
+    return request('/api/rag/index', {
       method: 'POST',
       retries: 2,
       timeoutMs: 120000,
       buildBody: () => {
         const formData = new FormData();
         formData.append('file', file);
+        if (projectId) formData.append('project_id', projectId);
+        if (projectName) formData.append('project_name', projectName);
         return formData;
       },
-      ...options,
-    }),
+      ...restOptions,
+    });
+  },
 
   searchRAG: (queryOrPayload, top_k = 5, options = {}) => {
     let body;
@@ -223,7 +236,7 @@ export const api = {
 
   // Milestone 2: Autonomous Agents
   analyzeScope: (
-    { query, text, top_k = 10, document_id, filename },
+    { query, text, top_k = 10, document_id, document_ids, project_id, filename },
     options = {}
   ) =>
     request('/api/agents/analyze-scope', {
@@ -233,13 +246,15 @@ export const api = {
         text,
         top_k,
         document_id,
+        document_ids: document_ids || [],
+        ...(project_id ? { project_id } : {}),
         filename,
       }),
       ...options,
     }),
 
   detectRisks: (
-    { query, text, top_k = 10, document_id, filename },
+    { query, text, top_k = 10, document_id, document_ids, project_id, filename },
     options = {}
   ) =>
     request('/api/agents/detect-risks', {
@@ -249,13 +264,15 @@ export const api = {
         text,
         top_k,
         document_id,
+        document_ids: document_ids || [],
+        ...(project_id ? { project_id } : {}),
         filename,
       }),
       ...options,
     }),
 
   identifyBlockers: (
-    { query, text, top_k = 10, document_id, filename },
+    { query, text, top_k = 10, document_id, document_ids, project_id, filename },
     options = {}
   ) =>
     request('/api/agents/identify-blockers', {
@@ -265,6 +282,8 @@ export const api = {
         text,
         top_k,
         document_id,
+        document_ids: document_ids || [],
+        ...(project_id ? { project_id } : {}),
         filename,
       }),
       ...options,
@@ -272,7 +291,7 @@ export const api = {
 
   // Milestone 2: Multi-Agent Orchestrator
   analyzeProject: (
-    { query, text, top_k = 15, document_ids, filename },
+    { query, text, top_k = 15, document_ids, project_id, filename },
     options = {}
   ) =>
     request('/api/agents/analyze-project', {
@@ -283,13 +302,36 @@ export const api = {
         text,
         top_k,
         document_ids: document_ids || [],
+        ...(project_id ? { project_id } : {}),
         filename,
       }),
       ...options,
     }),
 
-  getLatestReport: (options = {}) =>
-    request('/api/agents/latest-report', options),
+  getLatestReport: (options = {}) => {
+    const { projectId, ...restOptions } = options || {};
+    if (!projectId) {
+      return request('/api/agents/latest-report', restOptions);
+    }
+    return request(
+      `/api/agents/latest-report?project_id=${encodeURIComponent(projectId)}`,
+      restOptions
+    );
+  },
+
+  getProjects: (options = {}) =>
+    request('/api/agents/projects', { retries: 1, retryDelayMs: 250, ...options }),
+
+  getPortfolioSummary: (options = {}) =>
+    request('/api/agents/portfolio-summary', { retries: 1, retryDelayMs: 250, ...options }),
+
+  analyzePortfolio: (payload = {}, options = {}) =>
+    request('/api/agents/analyze-portfolio', {
+      method: 'POST',
+      timeoutMs: 180000,
+      body: JSON.stringify(payload || {}),
+      ...options,
+    }),
 
   getAgentStatus: (options = {}) =>
     request('/api/agents/status', options),

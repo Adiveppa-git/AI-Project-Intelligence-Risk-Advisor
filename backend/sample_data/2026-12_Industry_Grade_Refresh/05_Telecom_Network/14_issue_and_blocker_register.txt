@@ -1,0 +1,33 @@
+# Issue and Blocker Register — 5G Network Operations and Service Assurance Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-TN-2026-05
+- Project Title: 5G Network Operations and Service Assurance Platform
+- Organization (Synthetic): TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR)
+- Document ID: TN-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Ramesh Shetty & Bhavna Trivedi
+- Reviewer & Approver: Raghavendra Rao
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: TN-MTG-09, TN-RSK-15, TN-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: Critical | Status: Overdue / Blocked]: Vendor-B DWDM optical topology unmapped; Neo4j correlation stuck at 52% (MS-02 missed Dec-10) (Owner: Raghavendra Rao, Deliverable: DEL-02, Target: 2026-12-10, Evidence: 08_monthly_progress_report.pdf)
+- BLK-002 [Severity: Critical | Status: Overdue / Active]: ClickHouse OOM crash during 45k/sec fiber-cut storm replay (Owner: Shalini Saxena, Deliverable: DEL-03, Target: 2026-12-18, Evidence: 10_test_and_quality_report.pdf)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: High | State: Open]: DoT management VRF firewall ACL exception request lacks assigned owner (Owner: Unassigned)
+- ISS-002 [Severity: Medium | State: In progress]: NOC heatmap WebGL canvas leaks memory after 6h continuous display (Owner: Pallavi Gokhale)
+
+## Pending Management Decisions
+- DEC-002 [Pending Approval]: Approve INR 3.60 Crore ClickHouse shard expansion vs 7-day warm-tier retention cap (Decision Maker: Not specified (CTO capex review pending), Target Date: 2026-12-28)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

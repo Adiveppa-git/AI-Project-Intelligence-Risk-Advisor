@@ -12,27 +12,54 @@ import {
   Code
 } from 'lucide-react';
 import Badge from '../components/Badge';
+import AgentSourceContextPanel from '../components/AgentSourceContextPanel';
 import EvidenceModal from '../components/EvidenceModal';
 import { api } from '../services/api';
 import { SAMPLE_DATASETS } from '../services/sampleData';
 import { formatDeliverableOwner } from '../utils/dashboardUtils';
 import { evaluateDeadlineStatus } from '../utils/scopeDeadlineUtils';
+import { useAgentSourceSelection } from '../utils/useAgentSourceSelection';
 
-export default function ScopeAgentPage({ preloadedText }) {
-  const [inputText, setInputText] = useState(preloadedText || SAMPLE_DATASETS[0].text);
-  const [selectedFilename, setSelectedFilename] = useState(SAMPLE_DATASETS[0].filename);
+const SCOPE_PRESET_SUMMARIES = {
+  charter: 'Official ECAP project charter containing project objectives, deliverables, milestones, scope boundaries, and leadership governance.',
+  meeting_notes: 'Sprint 14 technical sync notes capturing engineering blockers, pending architecture decisions, and immediate action follow-ups.',
+};
+
+export default function ScopeAgentPage({ preloadedText, knowledgeVersion = 0, onNavigate, activeProjectId = null }) {
+  const {
+    sourceMode,
+    setSourceMode,
+    inputText,
+    selectedFilename,
+    indexedDocs,
+    selectedDocId,
+    setSelectedDocId,
+    loadingDocs,
+    docsError,
+    fetchIndexedDocs,
+    selectPreset,
+    hasSource,
+    buildAnalysisPayload,
+  } = useAgentSourceSelection({
+    defaultPreset: SAMPLE_DATASETS[0],
+    preloadedText,
+    knowledgeVersion,
+    projectId: activeProjectId,
+  });
   const [analyzing, setAnalyzing] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [selectedEvidence, setSelectedEvidence] = useState(null);
   const [showRaw, setShowRaw] = useState(false);
 
+  const activePreset = SAMPLE_DATASETS.find((s) => s.filename === selectedFilename) || null;
+
   const handleAnalyze = async () => {
-    if (!inputText.trim()) return;
+    if (!hasSource) return;
     try {
       setAnalyzing(true);
       setError(null);
-      const res = await api.analyzeScope({ text: inputText, filename: selectedFilename });
+      const res = await api.analyzeScope(buildAnalysisPayload());
       setData(res);
     } catch (err) {
       setError(err.message || 'Scope analysis failed');
@@ -42,38 +69,37 @@ export default function ScopeAgentPage({ preloadedText }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <FileCheck2 className="w-6 h-6 text-blue-600" />
+        <h1 className="text-2xl font-bold text-[#172638] tracking-tight flex items-center gap-2">
+          <FileCheck2 className="w-6 h-6 text-[#147D70]" />
           Scope & Deliverable Extraction Agent
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-[#334155] mt-1">
           Specialized agent that parses project titles, core objectives, in/out scope boundaries, milestones, and extracts authoritative deliverables while maintaining team ownership correlations.
         </p>
       </div>
 
       {/* Preset & Analysis Controls */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+      <div className="bg-white rounded-lg border border-[#DCE1DA] px-4 py-2.5 shadow-sm space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">Presets:</span>
+            <span className="text-xs font-semibold text-[#334155]">Presets:</span>
             {SAMPLE_DATASETS.slice(0, 2).map((s) => {
-              const isActive = selectedFilename === s.filename;
+              const isActive = sourceMode === 'preset' && selectedFilename === s.filename;
               return (
                 <button
                   key={s.id}
                   onClick={() => {
-                    setInputText(s.text);
-                    setSelectedFilename(s.filename);
+                    selectPreset(s);
                     setData(null);
                     setError(null);
                   }}
-                  className={`text-xs px-2.5 py-1 rounded transition font-medium ${
+                  className={`text-xs px-2.5 py-1 rounded transition font-semibold cursor-pointer border ${
                     isActive
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600'
+                      ? 'bg-[#E7F4F2] text-[#0F5D53] border-[#A7D7BE]'
+                      : 'bg-[#F9FAF8] hover:bg-[#EFF2EE] hover:text-[#147D70] text-[#1E293B] border-[#CED5CC]'
                   }`}
                 >
                   {s.title.split(' ')[0]}
@@ -84,8 +110,8 @@ export default function ScopeAgentPage({ preloadedText }) {
 
           <button
             onClick={handleAnalyze}
-            disabled={analyzing || !inputText.trim()}
-            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition shadow-xs flex items-center gap-2"
+            disabled={analyzing || !hasSource}
+            className="px-4 py-2 bg-[#147D70] hover:bg-[#10665B] disabled:opacity-50 text-white font-semibold text-sm rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
             {analyzing ? (
               <>
@@ -102,35 +128,73 @@ export default function ScopeAgentPage({ preloadedText }) {
         </div>
 
         {error && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div className="p-3.5 bg-[#FDF1F0] border border-[#E8AEAA] rounded-lg text-[#991B1B] text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
             <span>{error}</span>
           </div>
         )}
       </div>
 
+      {/* Compact Document Context & Extraction Scope Panel */}
+      <AgentSourceContextPanel
+        accent="blue"
+        sourceMode={sourceMode}
+        onSourceModeChange={(nextMode) => {
+          setSourceMode(nextMode);
+          setData(null);
+          setError(null);
+        }}
+        presetTitle={activePreset?.title || selectedFilename}
+        presetFilename={selectedFilename}
+        presetSummary={
+          SCOPE_PRESET_SUMMARIES[activePreset?.id] ||
+          (preloadedText ? 'Custom preloaded document text ready for scope extraction.' : '')
+        }
+        hasPresetSource={Boolean(typeof inputText === 'string' && inputText.trim())}
+        indexedDocs={indexedDocs}
+        selectedDocId={selectedDocId}
+        onSelectDocId={(id) => {
+          setSelectedDocId(id);
+          setData(null);
+          setError(null);
+        }}
+        loadingDocs={loadingDocs}
+        docsError={docsError}
+        onRefreshDocs={fetchIndexedDocs}
+        onNavigate={onNavigate}
+        extractionItems={[
+          'Project Title & Objectives',
+          'In/Out-of-Scope Boundaries',
+          'Deliverables & Owners',
+          'Milestones & Target Dates',
+        ]}
+        analyzing={analyzing}
+        analyzingLabel="Analyzing project scope, deliverables, milestones, and team responsibilities"
+      />
+
       {/* Extraction Results */}
       {data && (
-        <div className="space-y-6">
-          {/* Top Title & Objectives Row */}
+        <div>
+          <div className="space-y-5">
+            {/* Top Title & Objectives Row */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Project Title</span>
-              <h2 className="text-lg font-bold text-slate-900 mt-1">
+            <div className="bg-white rounded-xl border border-[#DCE1DA] p-5 shadow-sm">
+              <span className="text-xs font-bold text-[#147D70] uppercase tracking-wider">Project Title</span>
+              <h2 className="text-lg font-extrabold text-[#172638] mt-1">
                 {!data.project_title || data.project_title === 'Unknown' || data.project_title === 'Untitled Project'
                   ? 'Not specified'
                   : data.project_title}
               </h2>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Core Objectives</span>
-              <div className="mt-1 space-y-1">
+            <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm">
+              <span className="text-xs font-bold text-[#147D70] uppercase tracking-wider">Core Objectives</span>
+              <div className="mt-2 space-y-1.5">
                 {data.objectives?.length ? (
                   data.objectives.map((obj, i) => (
-                    <p key={i} className="text-xs text-slate-700 leading-relaxed">• {obj}</p>
+                    <p key={i} className="text-[13px] text-[#1E293B] leading-relaxed">• {obj}</p>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-400 italic">No specific objectives extracted.</p>
+                  <p className="text-xs text-[#475569] italic">No specific objectives extracted.</p>
                 )}
               </div>
             </div>
@@ -138,59 +202,59 @@ export default function ScopeAgentPage({ preloadedText }) {
 
           {/* In-Scope vs Out-of-Scope Columns */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 p-5 shadow-xs">
-              <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-3">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <div className="bg-[#ECF5F0]/75 rounded-lg border border-[#A7D7BE] border-l-[3px] border-l-[#059669] p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-[#1E5C40] font-bold text-sm mb-3">
+                <CheckCircle2 className="w-4 h-4 text-[#059669]" />
                 In-Scope Deliverables & Features ({data.in_scope?.length || 0})
               </div>
-              <ul className="space-y-1.5 text-xs text-emerald-950">
+              <ul className="space-y-1.5 text-[13px] text-[#1E293B]">
                 {data.in_scope?.length ? (
                   data.in_scope.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="text-emerald-500 font-bold">✓</span>
+                      <span className="text-[#059669] font-bold">✓</span>
                       <span>{item}</span>
                     </li>
                   ))
                 ) : (
-                  <li className="italic text-emerald-700/70">Not specified — no explicit in-scope items documented.</li>
+                  <li className="italic text-[#1E5C40]/80">Not specified — no explicit in-scope items documented.</li>
                 )}
               </ul>
             </div>
 
-            <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 shadow-xs">
-              <div className="flex items-center gap-2 text-slate-700 font-bold text-sm mb-3">
-                <XCircle className="w-4 h-4 text-slate-400" />
+            <div className="bg-white rounded-lg border border-[#DCE1DA] border-l-[3px] border-l-[#64748B] p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-[#172638] font-bold text-sm mb-3">
+                <XCircle className="w-4 h-4 text-[#475569]" />
                 Out-of-Scope Exclusions ({data.out_of_scope?.length || 0})
               </div>
-              <ul className="space-y-1.5 text-xs text-slate-600">
+              <ul className="space-y-1.5 text-[13px] text-[#334155]">
                 {data.out_of_scope?.length ? (
                   data.out_of_scope.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="text-slate-400 font-bold">✕</span>
+                      <span className="text-[#475569] font-bold">✕</span>
                       <span>{item}</span>
                     </li>
                   ))
                 ) : (
-                  <li className="italic text-slate-400">No explicit out-of-scope exclusions documented.</li>
+                  <li className="italic text-[#475569]">No explicit out-of-scope exclusions documented.</li>
                 )}
               </ul>
             </div>
           </div>
 
           {/* Expected Deliverables Table */}
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-blue-600" />
+          <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3.5">
+              <h3 className="font-bold text-[#172638] text-sm flex items-center gap-2">
+                <FileCheck2 className="w-4 h-4 text-[#147D70]" />
                 Authoritative Expected Deliverables ({data.expected_deliverables?.length || 0})
               </h3>
               <Badge variant="low" size="xs">Preserved Source Names</Badge>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-400 uppercase tracking-wider font-semibold">
+            <div className="overflow-x-auto border border-[#DCE1DA] rounded-md">
+              <table className="w-full text-left text-[13px] tabular-nums">
+                <thead className="bg-[#EFF2EE]">
+                  <tr className="border-b border-[#DCE1DA] text-[#1E293B] uppercase tracking-wider font-bold text-xs">
                     <th className="py-2.5 px-3">Deliverable Name</th>
                     <th className="py-2.5 px-3">Owner Assigned</th>
                     <th className="py-2.5 px-3">Target Date</th>
@@ -198,31 +262,31 @@ export default function ScopeAgentPage({ preloadedText }) {
                     <th className="py-2.5 px-3 text-right">Evidence</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#DCE1DA]">
                   {data.expected_deliverables?.length ? (
                     data.expected_deliverables.map((del, i) => {
                       const deadlineInfo = evaluateDeadlineStatus(del);
                       return (
-                        <tr key={i} className="hover:bg-slate-50 transition">
-                          <td className="py-3 px-3 font-semibold text-slate-800">{del.name}</td>
+                        <tr key={i} className="hover:bg-[#F9FAF8] transition">
+                          <td className="py-3 px-3 font-bold text-[#172638]">{del.name}</td>
                           <td className="py-3 px-3">
                             {formatDeliverableOwner(del.owner) !== 'Not specified' ? (
-                              <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
-                                <Users className="w-3 h-3 text-slate-500" />
+                              <span className="inline-flex items-center gap-1.5 font-medium text-[#1E293B] bg-[#F9FAF8] border border-[#DCE1DA] px-2.5 py-0.5 rounded-md text-xs">
+                                <Users className="w-3.5 h-3.5 text-[#147D70]" />
                                 {formatDeliverableOwner(del.owner)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 italic">Not specified</span>
+                              <span className="text-[#475569] italic text-xs">Not specified</span>
                             )}
                           </td>
                           <td className="py-3 px-3">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-slate-600 font-mono">
+                              <span className="text-[#172638] font-mono text-xs">
                                 {deadlineInfo.displayDate}
                               </span>
                               <span
                                 data-testid="deliverable-deadline-indicator"
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-medium whitespace-nowrap ${deadlineInfo.badgeClass}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${deadlineInfo.badgeClass}`}
                               >
                                 {deadlineInfo.indicatorLabel}
                               </span>
@@ -243,7 +307,7 @@ export default function ScopeAgentPage({ preloadedText }) {
                                   source: del?.source_document || selectedFilename,
                                   confidence: typeof del?.confidence === 'number' ? del.confidence : undefined,
                                 })}
-                                className="p-1 text-slate-400 hover:text-blue-600 rounded transition"
+                                className="p-1.5 text-[#334155] hover:text-[#147D70] hover:bg-[#EFF2EE] rounded transition cursor-pointer"
                               >
                                 <Maximize2 className="w-3.5 h-3.5" />
                               </button>
@@ -254,7 +318,7 @@ export default function ScopeAgentPage({ preloadedText }) {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={5} className="py-4 px-3 text-center text-slate-400 italic">
+                      <td colSpan={5} className="py-4 px-3 text-center text-[#475569] italic">
                         Not specified — no explicit project deliverables extracted from this document.
                       </td>
                     </tr>
@@ -265,22 +329,22 @@ export default function ScopeAgentPage({ preloadedText }) {
           </div>
 
           {/* Milestones & Team Responsibilities Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Milestones */}
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-indigo-600" />
+            <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm space-y-3">
+              <h3 className="font-bold text-[#172638] text-sm flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-[#147D70]" />
                 Project Milestones & Key Deadlines
               </h3>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {data.milestones?.length ? (
                   data.milestones.map((m, idx) => {
                     const deadlineInfo = evaluateDeadlineStatus(m);
                     return (
-                      <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-xs space-y-1.5">
-                        <div className="flex items-start justify-between gap-2 font-semibold text-slate-800">
+                      <div key={idx} className="p-3 rounded-md border border-[#DCE1DA] bg-[#F9FAF8] text-xs space-y-1.5">
+                        <div className="flex items-start justify-between gap-2 font-bold text-[#172638] text-[13px]">
                           <span>{m.title || m.name}</span>
-                          <span className="font-mono text-indigo-600 text-[11px] shrink-0">{deadlineInfo.displayDate}</span>
+                          <span className="font-mono tabular-nums text-[#147D70] text-xs shrink-0">{deadlineInfo.displayDate}</span>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -289,23 +353,23 @@ export default function ScopeAgentPage({ preloadedText }) {
                             </Badge>
                             <span
                               data-testid="milestone-deadline-indicator"
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-medium whitespace-nowrap ${deadlineInfo.badgeClass}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${deadlineInfo.badgeClass}`}
                             >
                               {deadlineInfo.indicatorLabel}
                             </span>
                           </div>
                           {formatDeliverableOwner(m.owner) !== 'Not specified' && (
-                            <span className="text-[11px] text-slate-500 font-medium">
+                            <span className="text-xs text-[#334155] font-medium">
                               {formatDeliverableOwner(m.owner)}
                             </span>
                           )}
                         </div>
-                        {m.description && <p className="text-slate-500 text-[11px]">{m.description}</p>}
+                        {m.description && <p className="text-[#334155] text-xs">{m.description}</p>}
                       </div>
                     );
                   })
                 ) : (
-                  <p className="text-xs text-slate-400 italic py-2">
+                  <p className="text-xs text-[#475569] italic py-2">
                     Not specified — no explicit milestones or target dates found.
                   </p>
                 )}
@@ -313,24 +377,24 @@ export default function ScopeAgentPage({ preloadedText }) {
             </div>
 
             {/* Responsibilities */}
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Users className="w-4 h-4 text-emerald-600" />
+            <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm space-y-3">
+              <h3 className="font-bold text-[#172638] text-sm flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#059669]" />
                 Team Responsibilities & Ownership
               </h3>
               <div className="space-y-2">
                 {data.team_responsibilities?.length ? (
                   data.team_responsibilities.map((resp, idx) => (
-                  <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-xs flex items-center justify-between">
+                  <div key={idx} className="p-3 rounded-md border border-[#DCE1DA] bg-[#F9FAF8] text-xs flex items-center justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-slate-800">
+                      <p className="font-bold text-[#172638] text-[13px]">
                         {resp.role ? (
                           <>
                             <span>{resp.role}</span>
                             {(resp.member || resp.person || resp.role_or_person) && (
                               <>
-                                <span className="font-normal text-slate-400 mx-1.5">—</span>
-                                <span className="text-slate-700 font-medium">{resp.member || resp.person || resp.role_or_person}</span>
+                                <span className="font-normal text-[#475569] mx-1.5">—</span>
+                                <span className="text-[#147D70] font-semibold">{resp.member || resp.person || resp.role_or_person}</span>
                               </>
                             )}
                           </>
@@ -338,7 +402,7 @@ export default function ScopeAgentPage({ preloadedText }) {
                           resp.member || resp.person || resp.role_or_person || resp.name || 'Unassigned'
                         )}
                       </p>
-                      <p className="text-slate-500 text-[11px]">
+                      <p className="text-[#334155] text-xs mt-0.5">
                         {resp.role
                           ? (resp.responsibility !== resp.role ? resp.responsibility : null)
                           : resp.responsibility}
@@ -350,19 +414,20 @@ export default function ScopeAgentPage({ preloadedText }) {
                   </div>
                 ))
                 ) : (
-                  <p className="text-xs text-slate-400 italic py-2">
+                  <p className="text-xs text-[#475569] italic py-2">
                     Not specified — no explicit team responsibilities documented.
                   </p>
                 )}
               </div>
             </div>
           </div>
+          </div>
 
           {/* Raw JSON Debug toggle */}
-          <div className="pt-2 flex justify-end">
+          <div className="mt-2.5 flex justify-end">
             <button
               onClick={() => setShowRaw(!showRaw)}
-              className="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-1"
+              className="text-xs text-[#334155] hover:text-[#147D70] flex items-center gap-1 cursor-pointer"
             >
               <Code className="w-3.5 h-3.5" />
               {showRaw ? 'Hide Raw JSON' : 'View Raw API Response'}
@@ -370,7 +435,7 @@ export default function ScopeAgentPage({ preloadedText }) {
           </div>
 
           {showRaw && (
-            <pre className="p-4 bg-slate-900 text-slate-100 rounded-xl text-xs font-mono overflow-x-auto">
+            <pre className="mt-2.5 p-4 bg-[#F8FAFC] border border-[#DCE1DA] text-[#172638] rounded-lg text-xs font-mono overflow-x-auto">
               {JSON.stringify(data, null, 2)}
             </pre>
           )}

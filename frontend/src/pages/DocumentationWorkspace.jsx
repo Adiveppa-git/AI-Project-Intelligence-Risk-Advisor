@@ -83,6 +83,7 @@ export default function DocumentationWorkspace({
   onNavigate,
   entryView = 'workspace',
   knowledgeVersion = 0,
+  activeProjectId = null,
 }) {
   // Source selection state ('existing_report' | 'uploaded_documents' | 'raw_text')
   const [sourceMode, setSourceMode] = useState(
@@ -125,7 +126,7 @@ export default function DocumentationWorkspace({
     try {
       setLoadingDocs(true);
       setDocsError(null);
-      const res = await api.getDocuments();
+      const res = await api.getDocuments(activeProjectId ? { projectId: activeProjectId } : {});
       const stats = computeDocumentStats(res);
       setUploadedDocs(stats.documents);
       setSelectedDocIds((prev) => reconcileSelectedDocIds(prev, stats.documents));
@@ -134,12 +135,12 @@ export default function DocumentationWorkspace({
     } finally {
       setLoadingDocs(false);
     }
-  }, []);
+  }, [activeProjectId]);
 
   useEffect(() => {
     let active = true;
     api
-      .getDocuments()
+      .getDocuments(activeProjectId ? { projectId: activeProjectId } : {})
       .then((res) => {
         if (!active) return;
         const stats = computeDocumentStats(res);
@@ -154,7 +155,7 @@ export default function DocumentationWorkspace({
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeProjectId]);
 
   useEffect(() => {
     if (knowledgeVersion <= 0) return;
@@ -219,7 +220,11 @@ export default function DocumentationWorkspace({
       setGenerating(true);
       setError(null);
       setSuccessInfo(null);
-      const response = await api.generateDocumentation(built.payload);
+      const finalPayload =
+        sourceMode === 'uploaded_documents' && activeProjectId
+          ? { ...built.payload, project_id: activeProjectId }
+          : built.payload;
+      const response = await api.generateDocumentation(finalPayload);
       setBundle(response);
       setSuccessInfo({
         bundleId: response.bundle_id,
@@ -295,13 +300,13 @@ export default function DocumentationWorkspace({
       {/* A. Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <FileText className="w-6 h-6 text-indigo-600" />
+          <h1 className="text-2xl font-bold text-[#172638] tracking-tight flex items-center gap-2.5">
+            <FileText className="w-6 h-6 text-[#147D70]" />
             <span>
               {entryView === 'generate' ? 'Documentation Generation' : 'Documentation Workspace'}
             </span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[#334155] mt-1">
             {entryView === 'generate'
               ? 'Select an analyzed report, indexed documents, or raw text to synthesize evidence-grounded project deliverables.'
               : 'Generate structured, evidence-grounded project documents from your analyzed project data.'}
@@ -310,10 +315,10 @@ export default function DocumentationWorkspace({
 
         {successInfo && (
           <div
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 shrink-0"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#ECF5F0] border border-[#A7D7BE] text-xs font-semibold text-[#1E5C40] shrink-0"
             data-testid="generation-success-indicator"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
             <span>
               Generated {successInfo.count} document{successInfo.count === 1 ? '' : 's'}
             </span>
@@ -322,14 +327,14 @@ export default function DocumentationWorkspace({
       </div>
 
       {/* Configuration Card: Source Mode + Document Type Selection + Generate Button */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-6">
+      <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 sm:p-6 shadow-sm space-y-6">
         {/* B. Source Selection */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-800">
+            <h2 className="text-sm font-bold text-[#172638]">
               1. Select Documentation Source
             </h2>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-xs text-[#334155]">
               Choose one source mode per generation request
             </span>
           </div>
@@ -339,15 +344,15 @@ export default function DocumentationWorkspace({
             <button
               type="button"
               onClick={() => handleSelectSourceMode('existing_report')}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
                 sourceMode === 'existing_report'
-                  ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/30'
-                  : 'border-slate-200 bg-white hover:bg-slate-50'
+                  ? 'border-[#147D70] bg-[#E7F4F2]/75 ring-1 ring-[#147D70]/35'
+                  : 'border-[#DCE1DA] bg-[#F9FAF8] hover:bg-[#EFF2EE] hover:border-[#147D70]/40'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="text-xs font-bold text-[#172638] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#147D70]" />
                   Existing Project Analysis
                 </span>
                 {latestReport ? (
@@ -356,7 +361,7 @@ export default function DocumentationWorkspace({
                   <Badge variant="secondary" size="sm">None yet</Badge>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+              <p className="text-xs text-[#334155] mt-1 leading-snug">
                 Reuse an existing Multi-Agent Intelligence Report without rerunning agents.
               </p>
             </button>
@@ -364,22 +369,22 @@ export default function DocumentationWorkspace({
             <button
               type="button"
               onClick={() => handleSelectSourceMode('uploaded_documents')}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
                 sourceMode === 'uploaded_documents'
-                  ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/30'
-                  : 'border-slate-200 bg-white hover:bg-slate-50'
+                  ? 'border-[#147D70] bg-[#E7F4F2]/75 ring-1 ring-[#147D70]/35'
+                  : 'border-[#DCE1DA] bg-[#F9FAF8] hover:bg-[#EFF2EE] hover:border-[#147D70]/40'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="text-xs font-bold text-[#172638] flex items-center gap-1.5">
+                  <Database className="w-3.5 h-3.5 text-[#147D70]" />
                   Uploaded Documents
                 </span>
                 <Badge variant="primary" size="sm" data-testid="uploaded-docs-selected-count">
                   {normalizedSelectedDocIds.length}/{uploadedDocs.length}
                 </Badge>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+              <p className="text-xs text-[#334155] mt-1 leading-snug">
                 Select one or multiple indexed RAG documents (charters, notes, CSV tasks).
               </p>
             </button>
@@ -387,20 +392,20 @@ export default function DocumentationWorkspace({
             <button
               type="button"
               onClick={() => handleSelectSourceMode('raw_text')}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
                 sourceMode === 'raw_text'
-                  ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/30'
-                  : 'border-slate-200 bg-white hover:bg-slate-50'
+                  ? 'border-[#147D70] bg-[#E7F4F2]/75 ring-1 ring-[#147D70]/35'
+                  : 'border-[#DCE1DA] bg-[#F9FAF8] hover:bg-[#EFF2EE] hover:border-[#147D70]/40'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="text-xs font-bold text-[#172638] flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[#147D70]" />
                   Raw Text Input
                 </span>
                 <Badge variant="secondary" size="sm">Direct</Badge>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+              <p className="text-xs text-[#334155] mt-1 leading-snug">
                 Paste project charter, risk logs, or CSV tasks directly for live synthesis.
               </p>
             </button>
@@ -408,19 +413,19 @@ export default function DocumentationWorkspace({
 
           {/* Mode-specific Source Controls */}
           {sourceMode === 'existing_report' && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60">
+            <div className="p-4 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8]">
               {latestReport ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-xs font-bold text-[#172638]">
                         {latestReport.project_title || 'Analyzed Project Report'}
                       </span>
                       <Badge variant={latestReport.project_health || 'Healthy'} size="sm">
                         {latestReport.project_health} ({latestReport.overall_health_score}/100)
                       </Badge>
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-[#334155]">
                       Sources: {latestReport.sources_analyzed?.join(', ') || 'Direct text analysis'} · Will synthesize directly from this report without rerunning agents.
                     </p>
                   </div>
@@ -428,7 +433,7 @@ export default function DocumentationWorkspace({
                     <button
                       type="button"
                       onClick={() => onNavigate('orchestrator')}
-                      className="text-xs font-medium text-indigo-600 hover:text-indigo-800 shrink-0 cursor-pointer"
+                      className="text-xs font-semibold text-[#147D70] hover:text-[#10665B] shrink-0 cursor-pointer"
                     >
                       View in Orchestrator
                     </button>
@@ -436,13 +441,13 @@ export default function DocumentationWorkspace({
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="flex items-start gap-2.5 text-slate-600">
-                    <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2.5 text-[#1E293B]">
+                    <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold text-slate-800">
+                      <p className="font-bold text-[#172638]">
                         No active Multi-Agent Analysis report found in this session.
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-xs text-[#334155] mt-0.5">
                         Run an analysis in Multi-Agent Analysis first, or switch to Uploaded Documents / Raw Text.
                       </p>
                     </div>
@@ -451,7 +456,7 @@ export default function DocumentationWorkspace({
                     <button
                       type="button"
                       onClick={() => onNavigate('orchestrator')}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-[#147D70] hover:bg-[#10665B] text-white text-xs font-semibold shrink-0 cursor-pointer"
                     >
                       Go to Multi-Agent Analysis
                     </button>
@@ -462,9 +467,9 @@ export default function DocumentationWorkspace({
           )}
 
           {sourceMode === 'uploaded_documents' && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <div className="p-4 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-700">
+                <span className="text-xs font-bold text-[#172638]">
                   Indexed Knowledge Base Documents ({uploadedDocs.length})
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -477,11 +482,11 @@ export default function DocumentationWorkspace({
                           setSelectedDocIds(extractValidDocumentIds(uploadedDocs));
                         }}
                         data-testid="select-all-docs-btn"
-                        className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        className="text-xs font-semibold text-[#147D70] hover:text-[#10665B] cursor-pointer"
                       >
                         Select All ({uploadedDocs.length})
                       </button>
-                      <span className="text-slate-300">|</span>
+                      <span className="text-[#CBD5E1]">|</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -489,7 +494,7 @@ export default function DocumentationWorkspace({
                           setSelectedDocIds([]);
                         }}
                         data-testid="clear-docs-btn"
-                        className="text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                        className="text-xs font-semibold text-[#334155] hover:text-[#172638] cursor-pointer"
                       >
                         Clear
                       </button>
@@ -499,34 +504,34 @@ export default function DocumentationWorkspace({
                     type="button"
                     onClick={fetchUploadedDocs}
                     disabled={loadingDocs}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CED5CC] bg-white hover:bg-[#EFF2EE] text-xs font-semibold text-[#172638] cursor-pointer"
                   >
-                    <RefreshCw className={`w-3 h-3 ${loadingDocs ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-3 h-3 text-[#147D70] ${loadingDocs ? 'animate-spin' : ''}`} />
                     <span>Refresh</span>
                   </button>
                 </div>
               </div>
 
               {docsError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="p-2.5 rounded-lg bg-[#FDF1F0] border border-[#E8AEAA] text-xs text-[#991B1B] flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
                   <span>{docsError}</span>
                 </div>
               )}
 
               {loadingDocs && uploadedDocs.length === 0 ? (
-                <p className="text-xs text-slate-500 py-3">Loading indexed documents...</p>
+                <p className="text-xs text-[#334155] py-3">Loading indexed documents...</p>
               ) : uploadedDocs.length === 0 ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2 text-xs text-slate-600">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2 text-xs text-[#334155]">
                   <div className="flex items-center gap-2">
-                    <FolderOpen className="w-4 h-4 text-slate-400" />
+                    <FolderOpen className="w-4 h-4 text-[#147D70]" />
                     <span>No indexed documents are currently available in ChromaDB.</span>
                   </div>
                   {typeof onNavigate === 'function' && (
                     <button
                       type="button"
                       onClick={() => onNavigate('upload')}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-white border border-[#CED5CC] hover:bg-[#EFF2EE] text-xs font-semibold text-[#172638] cursor-pointer"
                     >
                       Upload & Index Documents
                     </button>
@@ -544,10 +549,10 @@ export default function DocumentationWorkspace({
                         key={docId || `${doc.filename || 'doc'}-${idx}`}
                         htmlFor={inputId}
                         data-testid={`doc-option-${docId || idx}`}
-                        className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                        className={`flex items-start gap-2.5 p-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
                           isChecked
-                            ? 'bg-white border-indigo-400 shadow-2xs'
-                            : 'bg-white/70 border-slate-200 hover:bg-white'
+                            ? 'bg-[#E7F4F2] border-[#147D70] shadow-xs'
+                            : 'bg-white border-[#DCE1DA] hover:bg-[#EFF2EE]'
                         }`}
                       >
                         <input
@@ -557,11 +562,11 @@ export default function DocumentationWorkspace({
                           disabled={!docId}
                           onChange={() => handleToggleDocId(docId)}
                           data-testid={`doc-checkbox-${docId || idx}`}
-                          className="mt-0.5 accent-indigo-600 cursor-pointer"
+                          className="mt-0.5 accent-[#147D70] cursor-pointer"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-medium text-slate-800 truncate" title={doc.filename}>
+                            <span className="font-semibold text-[#172638] truncate" title={doc.filename}>
                               {doc.filename}
                             </span>
                             {formatBadge && (
@@ -570,7 +575,7 @@ export default function DocumentationWorkspace({
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                          <div className="text-[11px] text-[#334155] font-mono truncate mt-0.5">
                             {doc.chunk_count ?? 0} chunks · {docId ? `${docId.slice(0, 8)}...` : 'No ID'}
                           </div>
                         </div>
@@ -582,7 +587,7 @@ export default function DocumentationWorkspace({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold text-[#334155] mb-1">
                     Optional Focus Query
                   </label>
                   <input
@@ -590,12 +595,12 @@ export default function DocumentationWorkspace({
                     value={docQuery}
                     onChange={(e) => setDocQuery(e.target.value)}
                     placeholder="e.g., Extract deliverables, milestones, schedule risks, and completed CSV tasks"
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-1.5 rounded-md border border-[#CED5CC] bg-white text-xs text-[#172638] placeholder:text-[#64748B] focus:outline-hidden focus:ring-2 focus:ring-[#147D70]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Retrieval Chunks (top_k): <span className="font-mono font-bold text-indigo-600">{topK}</span>
+                  <label className="block text-xs font-semibold text-[#334155] mb-1">
+                    Retrieval Chunks (top_k): <span className="font-mono font-bold text-[#147D70]">{topK}</span>
                   </label>
                   <input
                     type="range"
@@ -603,7 +608,7 @@ export default function DocumentationWorkspace({
                     max="30"
                     value={topK}
                     onChange={(e) => setTopK(Number(e.target.value))}
-                    className="w-full accent-indigo-600 cursor-pointer mt-1.5"
+                    className="w-full accent-[#147D70] cursor-pointer mt-1.5"
                   />
                 </div>
               </div>
@@ -611,10 +616,10 @@ export default function DocumentationWorkspace({
           )}
 
           {sourceMode === 'raw_text' && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <div className="p-4 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                  <label htmlFor="raw-filename-input" className="text-xs font-medium text-slate-600 shrink-0">
+                  <label htmlFor="raw-filename-input" className="text-xs font-semibold text-[#334155] shrink-0">
                     Optional Filename:
                   </label>
                   <input
@@ -623,11 +628,11 @@ export default function DocumentationWorkspace({
                     value={rawFilename}
                     onChange={(e) => setRawFilename(e.target.value)}
                     placeholder="e.g., project_charter.txt"
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 max-w-xs w-full"
+                    className="px-2.5 py-1 rounded-md border border-[#CED5CC] bg-white text-xs font-mono text-[#172638] placeholder:text-[#64748B] focus:outline-hidden focus:ring-2 focus:ring-[#147D70] max-w-xs w-full"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-slate-400">Load input text:</span>
+                  <span className="text-xs text-[#334155]">Load input text:</span>
                   {SAMPLE_DATASETS.slice(0, 3).map((sample) => (
                     <button
                       key={sample.id}
@@ -637,7 +642,7 @@ export default function DocumentationWorkspace({
                         setRawFilename(sample.filename);
                         setError(null);
                       }}
-                      className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 text-[11px] font-medium text-slate-600 cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-white border border-[#CED5CC] hover:bg-[#E7F4F2] hover:text-[#0F5D53] hover:border-[#A7D7BE] text-xs font-semibold text-[#1E293B] cursor-pointer"
                     >
                       {sample.format}
                     </button>
@@ -650,31 +655,31 @@ export default function DocumentationWorkspace({
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder="Paste project proposal, meeting notes, status updates, or CSV task lines..."
-                className="w-full p-3.5 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 leading-relaxed"
+                className="w-full p-3.5 rounded-lg border border-[#CED5CC] bg-white text-xs font-mono text-[#172638] placeholder:text-[#64748B] focus:outline-hidden focus:ring-2 focus:ring-[#147D70] leading-relaxed"
               />
             </div>
           )}
         </div>
 
         {/* C. Document Type Selection */}
-        <div className="space-y-3 pt-2 border-t border-slate-100">
+        <div className="space-y-3 pt-2 border-t border-[#DCE1DA]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-800">
+            <h2 className="text-sm font-bold text-[#172638]">
               2. Select Documents to Generate ({selectedDocTypes.length}/{DOCUMENT_TYPE_OPTIONS.length})
             </h2>
-            <div className="flex items-center gap-2 text-[11px]">
+            <div className="flex items-center gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setSelectedDocTypes(DEFAULT_DOCUMENT_TYPES)}
-                className="font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                className="font-semibold text-[#147D70] hover:text-[#10665B] cursor-pointer"
               >
                 Select All Three
               </button>
-              <span className="text-slate-300">|</span>
+              <span className="text-[#CBD5E1]">|</span>
               <button
                 type="button"
                 onClick={() => setSelectedDocTypes([])}
-                className="font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="font-semibold text-[#334155] hover:text-[#172638] cursor-pointer"
               >
                 Clear All
               </button>
@@ -688,21 +693,21 @@ export default function DocumentationWorkspace({
                 <label
                   key={opt.id}
                   data-testid={`doc-type-option-${opt.id}`}
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
+                  className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition-all ${
                     checked
-                      ? 'border-indigo-400 bg-indigo-50/50 shadow-2xs'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-[#147D70] bg-[#E7F4F2]/75 shadow-xs'
+                      : 'border-[#DCE1DA] bg-[#F9FAF8] hover:bg-[#EFF2EE]'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => handleToggleDocType(opt.id)}
-                    className="mt-0.5 accent-indigo-600 cursor-pointer"
+                    className="mt-0.5 accent-[#147D70] cursor-pointer"
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900">{opt.label}</div>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    <div className="text-xs font-bold text-[#172638]">{opt.label}</div>
+                    <p className="text-xs text-[#334155] mt-0.5 leading-snug">
                       {opt.description}
                     </p>
                   </div>
@@ -712,7 +717,7 @@ export default function DocumentationWorkspace({
           </div>
 
           {selectedDocTypes.length === 0 && (
-            <p className="text-xs text-rose-600 font-medium flex items-center gap-1.5">
+            <p className="text-xs text-[#A83832] font-semibold flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>Select at least one document type to enable generation.</span>
             </p>
@@ -720,16 +725,16 @@ export default function DocumentationWorkspace({
         </div>
 
         {/* D. Generate Documentation Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#DCE1DA]">
+          <div className="text-xs text-[#334155]">
             {!validationPreview.valid ? (
-              <span className="text-amber-700">{validationPreview.error}</span>
+              <span className="text-[#8F5D0D] font-medium">{validationPreview.error}</span>
             ) : (
               <span>
                 Ready to synthesize{' '}
-                <strong className="text-slate-700">{selectedDocTypes.length}</strong>{' '}
+                <strong className="text-[#172638]">{selectedDocTypes.length}</strong>{' '}
                 document{selectedDocTypes.length === 1 ? '' : 's'} via{' '}
-                <span className="font-mono text-indigo-700">
+                <span className="font-mono font-semibold text-[#147D70]">
                   {sourceMode.replace('_', ' ')}
                 </span>
                 .
@@ -742,7 +747,7 @@ export default function DocumentationWorkspace({
             onClick={handleGenerate}
             disabled={generating || !validationPreview.valid}
             data-testid="generate-documentation-btn"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#147D70] hover:bg-[#10665B] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
           >
             {generating ? (
               <>
@@ -760,11 +765,11 @@ export default function DocumentationWorkspace({
 
         {error && (
           <div
-            className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2"
+            className="p-3.5 rounded-lg bg-[#FDF1F0] border border-[#E8AEAA] text-xs text-[#991B1B] flex items-start gap-2"
             role="alert"
             data-testid="documentation-error-alert"
           >
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -774,17 +779,17 @@ export default function DocumentationWorkspace({
       {bundle && (
         <div className="space-y-6" data-testid="documentation-bundle-results">
           {/* Bundle Metadata & Combined Markdown Export Strip */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-[#172638]">
                   {bundle.project_title || 'Project Documentation Bundle'}
                 </h2>
                 <Badge variant="primary" size="sm">
                   {countGeneratedDocuments(bundle)} Generated
                 </Badge>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#334155]">
                 <span>Sources analyzed:</span>
                 {Array.isArray(bundle.sources_analyzed) && bundle.sources_analyzed.length > 0 ? (
                   bundle.sources_analyzed.map((src, idx) => (
@@ -793,7 +798,7 @@ export default function DocumentationWorkspace({
                     </Badge>
                   ))
                 ) : (
-                  <span className="italic text-slate-400">None reported</span>
+                  <span className="italic text-[#475569]">None reported</span>
                 )}
               </div>
             </div>
@@ -803,16 +808,16 @@ export default function DocumentationWorkspace({
                 type="button"
                 onClick={handleCopyAll}
                 disabled={!combinedMarkdown}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CED5CC] bg-[#F9FAF8] hover:bg-[#EFF2EE] disabled:opacity-50 text-xs font-semibold text-[#172638] cursor-pointer"
               >
                 {combinedCopyState === 'copied' ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">Copied Combined MD</span>
+                    <Check className="w-3.5 h-3.5 text-[#059669]" />
+                    <span className="text-[#1E5C40]">Copied Combined MD</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-slate-500" />
+                    <Copy className="w-3.5 h-3.5 text-[#147D70]" />
                     <span>Copy All Markdown</span>
                   </>
                 )}
@@ -822,11 +827,11 @@ export default function DocumentationWorkspace({
                 type="button"
                 onClick={handleDownloadAll}
                 disabled={!combinedMarkdown}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#147D70] hover:bg-[#10665B] disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
               >
                 {combinedDownloadState === 'downloaded' ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-3.5 h-3.5 text-[#A7F3D0]" />
                     <span>Downloaded Bundle</span>
                   </>
                 ) : (
@@ -840,8 +845,8 @@ export default function DocumentationWorkspace({
           </div>
 
           {exportError && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3 rounded-lg bg-[#FDF1F0] border border-[#E8AEAA] text-xs text-[#991B1B] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
               <span>{exportError}</span>
             </div>
           )}
@@ -867,7 +872,7 @@ export default function DocumentationWorkspace({
                   : 'Project Start/End: Not specified in source'
               }
               icon={Target}
-              accentClass="bg-blue-50 text-blue-600 border-blue-100"
+              accentClass="bg-[#EFF6FB] text-[#1D4ED8] border-[#BFDBFE]"
               badge={
                 <Badge variant="low" size="sm">
                   {(scopeDoc.deliverables || []).length} Deliverables
@@ -880,27 +885,27 @@ export default function DocumentationWorkspace({
               <div className="space-y-5 text-xs">
                 {/* Explicit Project-Level Dates vs Deliverable/Milestone Target Window */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <div className="p-3.5 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#334155] block">
                       Project-Level Start / End Dates (Explicit in Source)
                     </span>
-                    <div className="font-mono font-semibold text-slate-800">
+                    <div className="font-mono font-bold text-[#172638]">
                       {scopeDoc.start_date || 'Not specified'} to {scopeDoc.end_date || 'Not specified'}
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-[#334155]">
                       {scopeDoc.start_date === 'Not specified' || scopeDoc.end_date === 'Not specified'
                         ? 'Explicit project start/end dates omitted from source (kept as Not specified, never inferred).'
                         : 'Explicitly confirmed in source charter.'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-lg border border-indigo-100 bg-indigo-50/40 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block">
+                  <div className="p-3.5 rounded-md border border-[#A7D7BE] bg-[#E7F4F2]/75 space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F5D53] block">
                       Deliverable &amp; Milestone Target Window
                     </span>
-                    <div className="font-mono font-semibold text-indigo-900">
+                    <div className="font-mono font-bold text-[#172638]">
                       {scopeDoc.deliverable_milestone_date_range || 'Not specified'}
                     </div>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-[#1E293B]">
                       {scopeDoc.deliverable_milestone_date_range && scopeDoc.deliverable_milestone_date_range !== 'Not specified'
                         ? 'Span across extracted deliverable deadlines & milestone target dates (distinct from project start/end).'
                         : 'No deliverable or milestone target dates extracted.'}
@@ -940,36 +945,36 @@ export default function DocumentationWorkspace({
 
                 {/* Deliverables */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Deliverables ({(scopeDoc.deliverables || []).length})
                   </h3>
                   {scopeDoc.deliverables?.length > 0 ? (
-                    <div className="overflow-x-auto rounded-lg border border-slate-200">
-                      <table className="min-w-full divide-y divide-slate-200 text-xs">
-                        <thead className="bg-slate-50">
+                    <div className="overflow-x-auto rounded-lg border border-[#DCE1DA]">
+                      <table className="min-w-full divide-y divide-[#DCE1DA] text-xs">
+                        <thead className="bg-[#EFF2EE]">
                           <tr>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">ID</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Deliverable</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Owner</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Deadline</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Source Status</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Evidence</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">ID</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Deliverable</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Owner</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Deadline</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Source Status</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Evidence</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
+                        <tbody className="divide-y divide-[#DCE1DA] bg-white">
                           {scopeDoc.deliverables.map((d, idx) => {
                             const statusLabel = formatSourceStatusLabel(d.status);
                             const dl = d.deadline !== 'Not specified' ? d.deadline : d.target_date || 'Not specified';
                             const pastDue = isPastDueNonCompleted(dl, d.status, assessmentDateIso);
                             return (
-                            <tr key={d.deliverable_id || idx}>
-                              <td className="px-3 py-2 font-mono text-slate-500">{d.deliverable_id}</td>
-                              <td className="px-3 py-2 font-medium text-slate-900">{renderSafeText(d.name)}</td>
-                              <td className="px-3 py-2 text-slate-700">{d.owner || 'Unknown'}</td>
-                              <td className="px-3 py-2 font-mono text-slate-600">
+                            <tr key={d.deliverable_id || idx} className="hover:bg-[#F9FAF8]">
+                              <td className="px-3 py-2 font-mono font-bold text-[#147D70]">{d.deliverable_id}</td>
+                              <td className="px-3 py-2 font-semibold text-[#172638]">{renderSafeText(d.name)}</td>
+                              <td className="px-3 py-2 text-[#1E293B]">{d.owner || 'Unknown'}</td>
+                              <td className="px-3 py-2 font-mono text-[#334155]">
                                 <span>{dl}</span>
                                 {pastDue && (
-                                  <span className="ml-1.5 inline-block text-[10px] font-sans font-semibold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                  <span className="ml-1.5 inline-block text-[10px] font-sans font-semibold px-1.5 py-0.2 rounded bg-[#FDF6EA] text-[#8F5D0D] border border-[#E6C78A]">
                                     Past due
                                   </span>
                                 )}
@@ -1001,26 +1006,26 @@ export default function DocumentationWorkspace({
                 {/* Milestones & Important Deadlines */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                       Milestones ({(scopeDoc.milestones || []).length})
                     </h3>
                     {scopeDoc.milestones?.length > 0 ? (
                       <div className="space-y-2">
                         {scopeDoc.milestones.map((m, idx) => (
-                          <div key={m.milestone_id || idx} className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1.5">
+                          <div key={m.milestone_id || idx} className="p-3 rounded-md border border-[#DCE1DA] bg-[#F9FAF8] space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-slate-900">
-                                <span className="font-mono text-indigo-600 mr-1.5">{m.milestone_id}</span>
+                              <span className="font-bold text-[#172638]">
+                                <span className="font-mono text-[#147D70] mr-1.5">{m.milestone_id}</span>
                                 {m.name}
                               </span>
                               <Badge variant={m.status || 'pending'} size="sm">{m.status || 'pending'}</Badge>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#334155]">
                               <span>
-                                Owner: <strong>{m.owner || 'Unknown'}</strong> · Target:{' '}
-                                <span className="font-mono">{m.target_date || 'Not specified'}</span>
+                                Owner: <strong className="text-[#172638]">{m.owner || 'Unknown'}</strong> · Target:{' '}
+                                <span className="font-mono tabular-nums text-[#147D70]">{m.target_date || 'Not specified'}</span>
                                 {isPastDueNonCompleted(m.target_date, m.status, assessmentDateIso) && (
-                                  <span className="ml-1.5 inline-block text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                  <span className="ml-1.5 inline-block text-[10px] font-semibold px-1.5 py-0.2 rounded bg-[#FDF6EA] text-[#8F5D0D] border border-[#E6C78A]">
                                     Past due
                                   </span>
                                 )}
@@ -1042,19 +1047,19 @@ export default function DocumentationWorkspace({
 
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                         Important Deadlines ({(scopeDoc.important_deadlines || []).length})
                       </h3>
                       {scopeDoc.important_deadlines?.length > 0 ? (
                         <div className="space-y-1.5">
                           {scopeDoc.important_deadlines.map((dl, idx) => (
-                            <div key={idx} className="p-2.5 rounded-lg border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+                            <div key={idx} className="p-2.5 rounded-md border border-[#DCE1DA] bg-[#F9FAF8] flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <span className="font-medium text-slate-900">{dl.title}</span>
-                                <span className="text-[11px] text-slate-500 ml-2">Owner: {dl.owner || 'Unknown'}</span>
+                                <span className="font-semibold text-[#172638]">{dl.title}</span>
+                                <span className="text-xs text-[#334155] ml-2">Owner: {dl.owner || 'Unknown'}</span>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-indigo-700 font-semibold">{dl.date}</span>
+                                <span className="font-mono tabular-nums text-[#147D70] font-bold">{dl.date}</span>
                                 <EvidenceTrigger
                                   evidence={dl.evidence}
                                   label={dl.title}
@@ -1070,16 +1075,16 @@ export default function DocumentationWorkspace({
                     </div>
 
                     <div className="space-y-2">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                         Team Responsibilities ({(scopeDoc.responsibilities || []).length})
                       </h3>
                       {scopeDoc.responsibilities?.length > 0 ? (
                         <div className="space-y-1.5">
                           {scopeDoc.responsibilities.map((r, idx) => (
-                            <div key={idx} className="p-2.5 rounded-lg border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+                            <div key={idx} className="p-2.5 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <strong className="text-slate-900">{r.role_or_person}:</strong>{' '}
-                                <span className="text-slate-700">{r.responsibility}</span>
+                                <strong className="text-[#172638]">{r.role_or_person}:</strong>{' '}
+                                <span className="text-[#1E293B]">{r.responsibility}</span>
                               </div>
                               <EvidenceTrigger
                                 evidence={r.evidence}
@@ -1106,7 +1111,7 @@ export default function DocumentationWorkspace({
               title="Risk Register"
               subtitle={`${riskDoc.total_risks || 0} identified risk finding(s)`}
               icon={AlertTriangle}
-              accentClass="bg-amber-50 text-amber-600 border-amber-100"
+              accentClass="bg-[#FDF6EA] text-[#8F5D0D] border-[#E6C78A]"
               badge={
                 <Badge variant={riskDoc.overall_risk_level || 'Low'} size="sm">
                   Overall: {riskDoc.overall_risk_level || 'Low'}
@@ -1121,7 +1126,7 @@ export default function DocumentationWorkspace({
               <div className="space-y-4 text-xs">
                 {riskDoc.category_breakdown && Object.keys(riskDoc.category_breakdown).length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                       Categories:
                     </span>
                     {Object.entries(riskDoc.category_breakdown).map(([cat, count]) => (
@@ -1137,16 +1142,16 @@ export default function DocumentationWorkspace({
                     {riskDoc.entries.map((entry, idx) => (
                       <div
                         key={entry.risk_id || idx}
-                        className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2.5"
+                        className="p-4 rounded-xl border border-[#DCE1DA] bg-[#F9FAF8] space-y-2.5"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
+                            <span className="font-mono font-bold text-[#147D70] bg-white border border-[#DCE1DA] px-2 py-0.5 rounded">
                               {entry.risk_id}
                             </span>
                             <Badge variant={entry.severity} size="sm">{entry.severity}</Badge>
                             <Badge variant="secondary" size="sm">{entry.category}</Badge>
-                            <h3 className="font-bold text-slate-900 text-sm">{entry.title}</h3>
+                            <h3 className="font-bold text-[#172638] text-sm">{entry.title}</h3>
                           </div>
                           <EvidenceTrigger
                             evidence={entry.supporting_evidence}
@@ -1156,42 +1161,60 @@ export default function DocumentationWorkspace({
                           />
                         </div>
 
-                        <p className="text-slate-700 leading-relaxed">{entry.description}</p>
+                        <p className="text-[#1E293B] leading-relaxed">{entry.description}</p>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
-                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
-                            <span className="text-slate-400 block">Explicit Likelihood (Source)</span>
-                            <span className="font-semibold text-slate-800 break-words">{entry.likelihood || 'Not specified'}</span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                          <div className="p-2.5 rounded-lg bg-white border border-[#DCE1DA] min-w-0">
+                            <span className="text-[#334155] text-[11px] block">Explicit Likelihood (Source)</span>
+                            <span className="font-semibold text-[#172638] break-words">{entry.likelihood || 'Not specified'}</span>
                           </div>
-                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
-                            <span className="text-slate-400 block">Owner ({OWNER_SOURCE_LABELS[entry.owner_source] || 'Derived'})</span>
+                          <div className="p-2.5 rounded-lg bg-white border border-[#DCE1DA] min-w-0">
+                            <span className="text-[#334155] text-[11px] block">Owner ({OWNER_SOURCE_LABELS[entry.owner_source] || 'Derived'})</span>
                             <span className="font-semibold text-slate-800 break-words">{entry.owner || 'Unassigned'}</span>
                           </div>
-                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
-                            <span className="text-slate-400 block">Source Status (Explicit)</span>
-                            <span className="font-semibold text-slate-800 break-words">{entry.source_status || 'Not specified'}</span>
+                          <div className="p-2.5 rounded-lg bg-white border border-[#DCE1DA] min-w-0">
+                            <span className="text-[#334155] text-[11px] block">Source Status (Explicit)</span>
+                            <span className="font-semibold text-[#172638] break-words">{entry.source_status || 'Not specified'}</span>
                           </div>
-                          <div className="p-2 rounded-lg bg-white border border-slate-200 min-w-0" title={entry.status_rationale}>
-                            <span className="text-slate-400 block">Derived Status (Rule-Based)</span>
-                            <span className={`font-semibold break-words ${entry.derived_status === 'Blocked' ? 'text-rose-700' : 'text-amber-700'}`}>
+                          <div className="p-2.5 rounded-lg bg-white border border-[#DCE1DA] min-w-0" title={entry.status_rationale}>
+                            <span className="text-[#334155] text-[11px] block">Derived Status (Rule-Based)</span>
+                            <span className={`font-semibold break-words ${entry.derived_status === 'Blocked' ? 'text-[#A83832]' : 'text-[#8F5D0D]'}`}>
                               {entry.derived_status || entry.status || 'Open'}
                             </span>
                             {entry.status_rationale && (
-                              <span className="block text-[10px] text-slate-400 mt-0.5 leading-tight">
+                              <span className="block text-[11px] text-[#475569] mt-0.5 leading-tight">
                                 {entry.status_rationale}
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                          <div className="p-2.5 rounded-lg bg-white border border-slate-200">
-                            <span className="font-semibold text-slate-700">Potential Impact: </span>
-                            <span className="text-slate-600">{entry.potential_impact || 'Not specified'}</span>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                          <div className="p-2.5 rounded-lg bg-white border border-[#DCE1DA]">
+                            <span className="font-bold text-[#8F5D0D]">Potential Impact: </span>
+                            <span className="text-[#1E293B]">{entry.potential_impact || 'Not specified'}</span>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-white border border-slate-200">
-                            <span className="font-semibold text-slate-700">Mitigation / Response: </span>
-                            <span className="text-slate-600">{entry.mitigation || 'Not specified'}</span>
+                          <div className="p-2.5 rounded-lg bg-white border border-[#DCE1DA] space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span className="font-bold text-[#1E5C40]">Mitigation / Response:</span>
+                              {entry.mitigation_source === 'source_supported' && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#ECF5F0] text-[#1E5C40] border border-[#A7D7BE]">
+                                  Source-supported
+                                </span>
+                              )}
+                              {entry.mitigation_source === 'ai_generated' && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E7F4F2] text-[#0F5D53] border border-[#A7D7BE]">
+                                  AI-generated recommendation
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[#1E293B]">{entry.mitigation || 'Not specified'}</div>
+                            {entry.ai_recommended_mitigation && (
+                              <div className="pt-1 border-t border-[#DCE1DA] text-[11px] text-[#334155]">
+                                <span className="font-bold text-[#147D70]">AI-generated recommendation: </span>
+                                <span>{entry.ai_recommended_mitigation}</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1211,7 +1234,7 @@ export default function DocumentationWorkspace({
               title="Action Item List"
               subtitle={`Total: ${actionDoc.total_actions || 0} · Open: ${actionDoc.open_count || 0} · Completed: ${actionDoc.completed_count || 0} · Unassigned: ${actionDoc.unassigned_count || 0}`}
               icon={ListChecks}
-              accentClass="bg-emerald-50 text-emerald-600 border-emerald-100"
+              accentClass="bg-[#ECF5F0] text-[#1E5C40] border-[#A7D7BE]"
               badge={
                 <Badge variant="primary" size="sm">
                   {actionDoc.total_actions || 0} Actions
@@ -1225,20 +1248,20 @@ export default function DocumentationWorkspace({
             >
               <div className="space-y-4 text-xs">
                 {actionDoc.action_items?.length > 0 ? (
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
-                    <table className="min-w-full divide-y divide-slate-200 text-xs">
-                      <thead className="bg-slate-50">
+                  <div className="overflow-x-auto rounded-lg border border-[#DCE1DA]">
+                    <table className="min-w-full divide-y divide-[#DCE1DA] text-xs">
+                      <thead className="bg-[#EFF2EE]">
                         <tr>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">ID</th>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">Action Item</th>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">Assigned Owner</th>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">Deadline</th>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">Priority</th>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">Status</th>
-                          <th className="px-3 py-2 text-left font-semibold text-slate-600">Evidence</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">ID</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Action Item</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Assigned Owner</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Deadline</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Priority</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Status</th>
+                          <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Evidence</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 bg-white">
+                      <tbody className="divide-y divide-[#DCE1DA] bg-white">
                         {actionDoc.action_items.map((item, idx) => {
                           const owner = getAssigneeName(item) || 'Unassigned';
                           const deadline =
@@ -1249,25 +1272,25 @@ export default function DocumentationWorkspace({
                             ? item.supporting_evidence
                             : item.evidence || [];
                           return (
-                            <tr key={item.action_id || idx}>
-                              <td className="px-3 py-2 font-mono text-slate-500">{item.action_id}</td>
-                              <td className="px-3 py-2 font-medium text-slate-900">
+                            <tr key={item.action_id || idx} className="hover:bg-[#F9FAF8]">
+                              <td className="px-3 py-2 font-mono font-bold text-[#147D70]">{item.action_id}</td>
+                              <td className="px-3 py-2 font-semibold text-[#172638]">
                                 {renderSafeText(item.description || item.action)}
                               </td>
-                              <td className="px-3 py-2 text-slate-700">
-                                <span className="font-medium">{owner}</span>
+                              <td className="px-3 py-2 text-[#1E293B]">
+                                <span className="font-semibold">{owner}</span>
                                 <span className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded border ${
                                   owner.toLowerCase() === 'unassigned' || owner.toLowerCase() === 'unknown'
-                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                    : 'bg-slate-50 text-slate-500 border-slate-200'
+                                    ? 'bg-[#FDF6EA] text-[#8F5D0D] border-[#E6C78A]'
+                                    : 'bg-[#F9FAF8] text-[#334155] border-[#CED5CC]'
                                 }`}>
                                   {owner.toLowerCase() === 'unassigned' || owner.toLowerCase() === 'unknown' ? 'Unassigned' : 'Explicit'}
                                 </span>
                               </td>
-                              <td className="px-3 py-2 font-mono text-slate-600">
+                              <td className="px-3 py-2 font-mono text-[#334155]">
                                 <span>{deadline}</span>
                                 {isPastDueNonCompleted(deadline, item.current_status, assessmentDateIso) && (
-                                  <span className="ml-1.5 inline-block text-[10px] font-sans font-semibold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                  <span className="ml-1.5 inline-block text-[10px] font-sans font-semibold px-1.5 py-0.2 rounded bg-[#FDF6EA] text-[#8F5D0D] border border-[#E6C78A]">
                                     Past due
                                   </span>
                                 )}
@@ -1298,17 +1321,17 @@ export default function DocumentationWorkspace({
 
                 {actionDoc.pending_decisions?.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                       Pending Decisions ({actionDoc.pending_decisions.length})
                     </h3>
                     <div className="space-y-2">
                       {actionDoc.pending_decisions.map((dec, idx) => (
-                        <div key={dec.decision_id || idx} className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2">
+                        <div key={dec.decision_id || idx} className="p-3 rounded-md border border-[#DCE1DA] bg-[#F9FAF8] flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <span className="font-mono font-bold text-indigo-700 mr-2">{dec.decision_id}</span>
-                            <span className="text-slate-800 font-medium">{renderSafeText(dec.description || dec.title)}</span>
-                            <span className="text-[11px] text-slate-500 ml-2">
-                              Decision Maker: <strong>{dec.decision_maker || 'Unknown'}</strong> · Deadline: {dec.deadline || 'Not specified'}
+                            <span className="font-mono font-bold text-[#147D70] mr-2">{dec.decision_id}</span>
+                            <span className="text-[#172638] font-semibold">{renderSafeText(dec.description || dec.title)}</span>
+                            <span className="text-xs text-[#334155] ml-2">
+                              Decision Maker: <strong className="text-[#172638]">{dec.decision_maker || 'Unknown'}</strong> · Deadline: {dec.deadline || 'Not specified'}
                             </span>
                           </div>
                           <EvidenceTrigger
@@ -1332,7 +1355,7 @@ export default function DocumentationWorkspace({
               title="Project Status Report"
               subtitle={`Generated ${statusDoc.generated_at ? new Date(statusDoc.generated_at).toLocaleString() : 'N/A'}`}
               icon={ClipboardList}
-              accentClass="bg-purple-50 text-purple-600 border-purple-100"
+              accentClass="bg-[#EFF2EE] text-[#172638] border-[#CED5CC]"
               badge={
                 <Badge variant={statusDoc.project_health || 'Healthy'} size="sm">
                   {statusDoc.project_health} ({statusDoc.overall_health_score}/100)
@@ -1347,21 +1370,21 @@ export default function DocumentationWorkspace({
                 {(() => {
                   const healthStyle = getClassificationStyle(statusDoc.project_health || 'Healthy');
                   return (
-                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center gap-4">
-                      <div className={`w-16 h-16 rounded-xl border flex flex-col items-center justify-center shrink-0 ${healthStyle.bg} ${healthStyle.border}`}>
-                        <span className={`text-xl font-black ${healthStyle.accentText}`}>
+                    <div className="p-4 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] flex flex-col sm:flex-row sm:items-center gap-4">
+                      <div className={`w-16 h-16 rounded-lg border flex flex-col items-center justify-center shrink-0 tabular-nums ${healthStyle.bg} ${healthStyle.border}`}>
+                        <span className={`text-xl font-black ${healthStyle.text}`}>
                           {statusDoc.overall_health_score}
                         </span>
-                        <span className="text-[9px] font-bold uppercase text-slate-500">/ 100</span>
+                        <span className="text-[10px] font-bold uppercase text-[#334155]">/ 100</span>
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900">Overall Project Health:</span>
+                          <span className="font-bold text-[#172638]">Overall Project Health:</span>
                           <Badge variant={statusDoc.project_health || 'Healthy'} size="sm">
                             {statusDoc.project_health}
                           </Badge>
                         </div>
-                        <p className="text-slate-700 leading-relaxed">
+                        <p className="text-[#1E293B] leading-relaxed">
                           {statusDoc.executive_summary || 'Executive summary unavailable.'}
                         </p>
                       </div>
@@ -1378,33 +1401,33 @@ export default function DocumentationWorkspace({
 
                 {/* Completed Work (includes Phase 2.2 CSV completed task extraction) */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155] flex items-center gap-1.5">
+                    <FileCheck2 className="w-3.5 h-3.5 text-[#059669]" />
                     <span>Completed Work ({(statusDoc.completed_work || []).length})</span>
                   </h3>
                   {statusDoc.completed_work?.length > 0 ? (
-                    <div className="overflow-x-auto rounded-lg border border-slate-200">
-                      <table className="min-w-full divide-y divide-slate-200 text-xs">
-                        <thead className="bg-slate-50">
+                    <div className="overflow-x-auto rounded-lg border border-[#DCE1DA]">
+                      <table className="min-w-full divide-y divide-[#DCE1DA] text-xs">
+                        <thead className="bg-[#EFF2EE]">
                           <tr>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">ID</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Completed Item</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Source Type</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Owner</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Date</th>
-                            <th className="px-3 py-2 text-left font-semibold text-slate-600">Evidence</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">ID</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Completed Item</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Source Type</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Owner</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Date</th>
+                            <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Evidence</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
+                        <tbody className="divide-y divide-[#DCE1DA] bg-white">
                           {statusDoc.completed_work.map((cw, idx) => (
-                            <tr key={`${cw.item_id}-${idx}`}>
-                              <td className="px-3 py-2 font-mono text-slate-500">{cw.item_id}</td>
-                              <td className="px-3 py-2 font-medium text-slate-900">{cw.title}</td>
+                            <tr key={`${cw.item_id}-${idx}`} className="hover:bg-[#F9FAF8]">
+                              <td className="px-3 py-2 font-mono font-bold text-[#1E5C40]">{cw.item_id}</td>
+                              <td className="px-3 py-2 font-semibold text-[#172638]">{cw.title}</td>
                               <td className="px-3 py-2">
                                 <Badge variant="completed" size="sm">{cw.source_type}</Badge>
                               </td>
-                              <td className="px-3 py-2 text-slate-700">{cw.owner || 'Unknown'}</td>
-                              <td className="px-3 py-2 font-mono text-slate-600">{cw.completed_or_target_date || 'Not specified'}</td>
+                              <td className="px-3 py-2 text-[#1E293B]">{cw.owner || 'Unknown'}</td>
+                              <td className="px-3 py-2 font-mono text-[#334155]">{cw.completed_or_target_date || 'Not specified'}</td>
                               <td className="px-3 py-2">
                                 <EvidenceTrigger
                                   evidence={cw.evidence}
@@ -1427,25 +1450,25 @@ export default function DocumentationWorkspace({
                 {/* Top Risks & Active Blockers */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155] flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5 text-[#D97706]" />
                       <span>Top Risks ({(statusDoc.top_risks || []).length})</span>
                     </h3>
                     {statusDoc.top_risks?.length > 0 ? (
                       <div className="space-y-2">
                         {statusDoc.top_risks.map((r, idx) => (
-                          <div key={r.risk_id || idx} className="p-3 rounded-lg border border-slate-200 bg-white space-y-1">
+                          <div key={r.risk_id || idx} className="p-3 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-slate-900">
-                                <span className="font-mono text-slate-500 mr-1.5">{r.risk_id}</span>
+                              <span className="font-bold text-[#172638]">
+                                <span className="font-mono text-[#147D70] mr-1.5">{r.risk_id}</span>
                                 {r.title}
                               </span>
                               <Badge variant={r.severity} size="sm">{r.severity}</Badge>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#334155]">
                               <span className="min-w-0 break-words">
-                                Owner: <strong className="break-words">{r.owner || 'Unassigned'}</strong>{' '}
-                                <span className="text-slate-400">({OWNER_SOURCE_LABELS[r.owner_source] || 'Derived'})</span> · Derived: <strong>{r.derived_status || r.status}</strong> · Source: <strong>{r.source_status || 'Not specified'}</strong>
+                                Owner: <strong className="break-words text-[#172638]">{r.owner || 'Unassigned'}</strong>{' '}
+                                <span className="text-[#475569]">({OWNER_SOURCE_LABELS[r.owner_source] || 'Derived'})</span> · Derived: <strong className="text-[#8F5D0D]">{r.derived_status || r.status}</strong> · Source: <strong className="text-[#1E293B]">{r.source_status || 'Not specified'}</strong>
                               </span>
                               <EvidenceTrigger
                                 evidence={r.supporting_evidence}
@@ -1463,24 +1486,24 @@ export default function DocumentationWorkspace({
                   </div>
 
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <AlertOctagon className="w-3.5 h-3.5 text-rose-600" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155] flex items-center gap-1.5">
+                      <AlertOctagon className="w-3.5 h-3.5 text-[#DC2626]" />
                       <span>Active Blockers ({(statusDoc.active_blockers || []).length})</span>
                     </h3>
                     {statusDoc.active_blockers?.length > 0 ? (
                       <div className="space-y-2">
                         {statusDoc.active_blockers.map((b, idx) => (
-                          <div key={b.blocker_id || idx} className="p-3 rounded-lg border border-rose-200/80 bg-rose-50/30 space-y-1">
+                          <div key={b.blocker_id || idx} className="p-3 rounded-lg border border-[#E8AEAA] bg-[#FDF1F0]/65 space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-slate-900">
-                                <span className="font-mono text-rose-700 mr-1.5">{b.blocker_id}</span>
+                              <span className="font-bold text-[#172638]">
+                                <span className="font-mono text-[#A83832] mr-1.5">{b.blocker_id}</span>
                                 {renderSafeText(b.title || b.description)}
                               </span>
                               <Badge variant={b.severity || 'High'} size="sm">{b.severity || 'High'}</Badge>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#1E293B]">
                               <span className="flex items-center gap-1">
-                                <User className="w-3 h-3 text-slate-400" />
+                                <User className="w-3 h-3 text-[#147D70]" />
                                 <span>{b.assigned_owner || b.owner || 'Unassigned'}</span>
                               </span>
                               <EvidenceTrigger
@@ -1501,15 +1524,15 @@ export default function DocumentationWorkspace({
                 {/* Delayed Activities & Key Recommendations */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-amber-600" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155] flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#D97706]" />
                       <span>Delayed Activities ({(statusDoc.delayed_activities || []).length})</span>
                     </h3>
                     {Array.isArray(statusDoc.delayed_activities) && statusDoc.delayed_activities.length > 0 ? (
                       <div className="space-y-2">
                         {statusDoc.delayed_activities.map((act, idx) => (
-                          <div key={idx} className="p-2.5 rounded-lg border border-slate-200 bg-white">
-                            <p className="font-medium text-slate-800">{renderSafeText(act)}</p>
+                          <div key={idx} className="p-2.5 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8]">
+                            <p className="font-semibold text-[#172638]">{renderSafeText(act)}</p>
                           </div>
                         ))}
                       </div>
@@ -1519,12 +1542,12 @@ export default function DocumentationWorkspace({
                   </div>
 
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155] flex items-center gap-1.5">
+                      <TrendingUp className="w-3.5 h-3.5 text-[#147D70]" />
                       <span>Key Recommendations ({(statusDoc.recommendations || []).length})</span>
                     </h3>
                     {statusDoc.recommendations?.length > 0 ? (
-                      <ol className="list-decimal pl-5 space-y-1.5 p-3 rounded-lg border border-indigo-100 bg-indigo-50/40 text-slate-800">
+                      <ol className="list-decimal pl-5 space-y-1.5 p-3 rounded-lg border border-[#A7D7BE] bg-[#E7F4F2]/75 text-[#172638]">
                         {statusDoc.recommendations.map((rec, idx) => (
                           <li key={idx} className="leading-relaxed">
                             {rec}
@@ -1547,7 +1570,7 @@ export default function DocumentationWorkspace({
               title="User Stories"
               subtitle={`Derived from deliverables, objectives, in-scope boundaries, and milestones (${userStoriesDoc.total_stories} stories)`}
               icon={Sparkles}
-              accentClass="bg-indigo-50 text-indigo-600 border-indigo-100"
+              accentClass="bg-[#E7F4F2] text-[#0F5D53] border-[#A7D7BE]"
               badge={
                 <Badge variant="info" size="sm">
                   {userStoriesDoc.total_stories} Stor{userStoriesDoc.total_stories === 1 ? 'y' : 'ies'}
@@ -1564,14 +1587,14 @@ export default function DocumentationWorkspace({
                   {userStoriesDoc.stories.map((story) => (
                     <div
                       key={story.story_id}
-                      className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2"
+                      className="p-3.5 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                          <span className="font-mono font-bold text-[#0F5D53] bg-[#E7F4F2] border border-[#A7D7BE] px-2 py-0.5 rounded">
                             {story.story_id}
                           </span>
-                          <span className="font-bold text-slate-900">{story.title}</span>
+                          <span className="font-bold text-[#172638] text-[13px]">{story.title}</span>
                           <Badge variant="secondary" size="sm">
                             {story.source_type}
                           </Badge>
@@ -1584,33 +1607,33 @@ export default function DocumentationWorkspace({
                           onInspect={handleOpenEvidence}
                         />
                       </div>
-                      <p className="text-slate-800 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                      <p className="text-[#172638] leading-relaxed bg-white p-3 rounded-lg border border-[#DCE1DA]">
                         {story.user_story}
                       </p>
-                      <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center gap-4 text-xs text-[#334155]">
                         <span>
-                          Role: <strong className="text-slate-700">{story.role}</strong>{' '}
+                          Role: <strong className="text-[#147D70]">{story.role}</strong>{' '}
                           ({story.role_source === 'explicit_responsibility' ? 'Explicit source role' : 'Derived stakeholder'})
                         </span>
                         <span>
-                          Owner: <strong className="text-slate-700">{story.owner || 'Unassigned'}</strong>
+                          Owner: <strong className="text-[#172638]">{story.owner || 'Unassigned'}</strong>
                         </span>
                         <span>
-                          Target Date: <strong className="font-mono text-slate-700">{story.target_date || 'Not specified'}</strong>
+                          Target Date: <strong className="font-mono text-[#147D70]">{story.target_date || 'Not specified'}</strong>
                         </span>
                       </div>
-                      <div className="pt-1 border-t border-slate-100">
-                        <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                      <div className="pt-1.5 border-t border-[#DCE1DA]">
+                        <span className="text-xs font-bold text-[#334155] block mb-1">
                           Source-Verified Acceptance Constraints:
                         </span>
                         {story.acceptance_criteria?.length > 0 ? (
-                          <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-700">
+                          <ul className="list-disc pl-4 space-y-0.5 text-xs text-[#1E293B]">
                             {story.acceptance_criteria.map((ac, i) => (
                               <li key={i}>{ac}</li>
                             ))}
                           </ul>
                         ) : (
-                          <span className="text-[11px] text-slate-400 italic">
+                          <span className="text-xs text-[#475569] italic">
                             Not specified in source documents (not fabricated).
                           </span>
                         )}
@@ -1631,7 +1654,7 @@ export default function DocumentationWorkspace({
               title="Completed Work Report"
               subtitle={`Verified completed deliverables, milestones, action items, and CSV tasks (${completedWorkDoc.total_completed} items)`}
               icon={FileCheck2}
-              accentClass="bg-emerald-50 text-emerald-600 border-emerald-100"
+              accentClass="bg-[#ECF5F0] text-[#1E5C40] border-[#A7D7BE]"
               badge={
                 <Badge variant="completed" size="sm">
                   {completedWorkDoc.total_completed} Completed
@@ -1644,28 +1667,28 @@ export default function DocumentationWorkspace({
               missingInformation={completedWorkDoc.missing_information}
             >
               {completedWorkDoc.items?.length > 0 ? (
-                <div className="overflow-x-auto rounded-lg border border-slate-200 text-xs">
-                  <table className="min-w-full divide-y divide-slate-200">
-                    <thead className="bg-slate-50">
+                <div className="overflow-x-auto rounded-lg border border-[#DCE1DA] text-xs">
+                  <table className="min-w-full divide-y divide-[#DCE1DA]">
+                    <thead className="bg-[#EFF2EE]">
                       <tr>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-600">ID</th>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-600">Completed Item</th>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-600">Source Type</th>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-600">Owner</th>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-600">Date</th>
-                        <th className="px-3 py-2 text-left font-semibold text-slate-600">Evidence</th>
+                        <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">ID</th>
+                        <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Completed Item</th>
+                        <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Source Type</th>
+                        <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Owner</th>
+                        <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Date</th>
+                        <th className="px-3 py-2.5 text-left font-bold text-[#1E293B]">Evidence</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
+                    <tbody className="divide-y divide-[#DCE1DA] bg-white">
                       {completedWorkDoc.items.map((cw, idx) => (
-                        <tr key={`${cw.item_id}-${idx}`}>
-                          <td className="px-3 py-2 font-mono text-slate-500">{cw.item_id}</td>
-                          <td className="px-3 py-2 font-medium text-slate-900">{cw.title}</td>
+                        <tr key={`${cw.item_id}-${idx}`} className="hover:bg-[#F9FAF8]">
+                          <td className="px-3 py-2 font-mono font-bold text-[#1E5C40]">{cw.item_id}</td>
+                          <td className="px-3 py-2 font-semibold text-[#172638]">{cw.title}</td>
                           <td className="px-3 py-2">
                             <Badge variant="completed" size="sm">{cw.source_type}</Badge>
                           </td>
-                          <td className="px-3 py-2 text-slate-700">{cw.owner || 'Unknown'}</td>
-                          <td className="px-3 py-2 font-mono text-slate-600">{cw.completed_or_target_date || 'Not specified'}</td>
+                          <td className="px-3 py-2 text-[#1E293B]">{cw.owner || 'Unknown'}</td>
+                          <td className="px-3 py-2 font-mono text-[#334155]">{cw.completed_or_target_date || 'Not specified'}</td>
                           <td className="px-3 py-2">
                             <EvidenceTrigger
                               evidence={cw.evidence}
@@ -1702,7 +1725,7 @@ export default function DocumentationWorkspace({
 
 function UnavailableSection({ message }) {
   return (
-    <div className="p-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 text-[11px] text-slate-500 italic">
+    <div className="p-3 rounded-lg border border-dashed border-[#CED5CC] bg-[#F9FAF8] text-xs text-[#334155] italic">
       {message}
     </div>
   );
@@ -1711,8 +1734,8 @@ function UnavailableSection({ message }) {
 function TraceStatementList({ title, items = [], emptyMessage, onInspect }) {
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-        <Layers className="w-3.5 h-3.5 text-indigo-500" />
+      <h3 className="text-xs font-bold uppercase tracking-wider text-[#334155] flex items-center gap-1.5">
+        <Layers className="w-3.5 h-3.5 text-[#147D70]" />
         <span>{title} ({Array.isArray(items) ? items.length : 0})</span>
       </h3>
       {Array.isArray(items) && items.length > 0 ? (
@@ -1720,9 +1743,9 @@ function TraceStatementList({ title, items = [], emptyMessage, onInspect }) {
           {items.map((item, idx) => (
             <li
               key={idx}
-              className="p-2.5 rounded-lg border border-slate-200 bg-white flex flex-wrap items-start justify-between gap-2"
+              className="p-2.5 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] flex flex-wrap items-start justify-between gap-2"
             >
-              <span className="text-slate-800 leading-relaxed flex-1 min-w-[160px]">
+              <span className="text-[#172638] leading-relaxed flex-1 min-w-[160px]">
                 {renderSafeText(item?.text ?? item)}
               </span>
               <EvidenceTrigger

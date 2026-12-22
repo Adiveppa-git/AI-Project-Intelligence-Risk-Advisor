@@ -1275,3 +1275,42 @@ def test_milestone2_schedule_delay_single_penalty_and_blocker_severity_agreement
     )
     assert med_sched.score == 78
     assert any("0 Critical, 1 High, 1 Medium" in f for f in med_sched.negative_factors)
+
+
+def test_scope_clarity_reconciles_explicit_pending_deliverables_and_excludes_unknown_or_completed() -> None:
+    """Scope Clarity counts strictly Pending deliverables (3 -> -9 pts), excluding Completed and Unknown rows."""
+    orchestrator = AgentOrchestratorService(rag_service=None)
+    scope = ScopeAnalysisResult(
+        project_title="Enterprise Cloud Analytics Platform (ECAP)",
+        objectives=[f"Objective {i}" for i in range(1, 9)],
+        in_scope=["Kubernetes"],
+        out_of_scope=["Mainframe"],
+        expected_deliverables=[
+            DeliverableItem(deliverable_id="DEL-001", name="Telemetry Ingestion Pipeline", owner="Priya Nair", deadline="2026-08-15", status="completed"),
+            DeliverableItem(deliverable_id="DEL-002", name="Unified RBAC Gateway", owner="Vikram Rao", deadline="2026-09-30", status="delayed"),
+            DeliverableItem(deliverable_id="DEL-003", name="Real-Time Dashboard", owner="Sneha Reddy", deadline="2026-11-15", status="in_progress"),
+            DeliverableItem(deliverable_id="DEL-004", name="Automated Data Warehouse Sync", owner="Ananya Iyer", deadline="2026-12-01", status="unknown"),
+            DeliverableItem(deliverable_id="DEL-005", name="Budget Optimization", owner="Rohan Mehta", deadline="2026-11-01", status="pending"),
+            DeliverableItem(deliverable_id="DEL-006", name="Cloud Infrastructure", owner="Neha Kapoor", deadline="2026-11-10", status="pending"),
+            DeliverableItem(deliverable_id="DEL-007", name="System Reliability", owner="Arjun Reddy", deadline="2026-11-20", status="pending"),
+            DeliverableItem(deliverable_id="DEL-008", name="Deployment Pipeline", owner="Rahul Sharma", deadline="2026-12-05", status="in_progress"),
+        ],
+        milestones=[
+            MilestoneItem(milestone_id="MLS-001", name="Milestone 1", target_date="2026-08-30", owner="Priya Nair", status="completed"),
+            MilestoneItem(milestone_id="MLS-002", name="Milestone 2", target_date="2026-10-15", owner="Vikram Rao", status="delayed"),
+            MilestoneItem(milestone_id="MLS-003", name="Milestone 3", target_date="2026-12-10", owner="Rahul Sharma", status="pending"),
+        ],
+        pending_deliverables=[
+            "Telemetry Ingestion Pipeline | Priya Nair | 2026-08-15 | Completed",
+            "Budget Optimization",
+            "Cloud Infrastructure",
+            "System Reliability",
+        ],
+        confidence_score=0.9,
+    )
+
+    dim = orchestrator._calculate_scope_clarity(scope)
+    assert any("3 pending deliverable(s) require scope/delivery completion (-9 pts)." in f for f in dim.negative_factors)
+    assert not any("4 pending deliverable" in f for f in dim.negative_factors)
+    assert dim.score == 91
+

@@ -1,0 +1,10 @@
+Record ID,Record Type,Title,Owner,Planned Date,Forecast Date,Actual Completion Date,Status,Timeline Classification,Linked Objectives,Acceptance Criteria,Source Evidence
+DEL-01,Deliverable,gNMI/VES Streaming Telemetry Collectors,Raghavendra Rao,2026-09-20,2026-09-18,2026-09-18,Completed,Completed Historical,OBJ-01,15s cadence verified across Pune/Mumbai core.,TN-CH-01; TN-PRG-08
+DEL-02,Deliverable,Neo4j Root-Cause Alarm Correlation Engine,Naveen Choudhary,2026-12-05,2027-01-28,Not completed,Overdue / Blocked,Blocked / Overdue,OBJ-02,>= 82% alarm compression under simulated fiber cut.,TN-CH-01; TN-PRG-08
+DEL-03,Deliverable,ClickHouse PRB Capacity & AIOps Forecaster,Shalini Saxena,2026-12-18,2027-01-12,Not completed,Overdue / In progress,Overdue (Target Elapsed),OBJ-01,Flags sectors > 85% PRB congestion cleanly 7 days ahead.,TN-CH-01; TN-PRG-08
+DEL-04,Deliverable,NOC Alarm Storm & B2B Slice SLA Console,Pallavi Gokhale,2027-02-05,2027-02-05,Not completed,In progress,Active Work,OBJ-03,"NOC war-room renders 5,000 events/s without UI lag.",TN-CH-01; TN-PRG-08
+DEL-05,Deliverable,TRAI QoS Automated Reporting Pack,Farah Siddiqui,2027-03-10,2027-03-20,Not completed,Upcoming,Upcoming Planned,OBJ-04,Matches historical manual TRAI KPI sample reconciliation.,TN-CH-01; TN-PRG-08
+MS-01,Milestone,RAN Streaming Collectors Operational,Raghavendra Rao,2026-09-25,2026-09-25,2026-09-22,Completed,Completed Historical,OBJ-01..OBJ-04,All 3 metro collector pods online.,TN-CH-01; TN-PRG-08
+MS-02,Milestone,82% Alarm Compression Topology Gate,Naveen Choudhary,2026-12-10,2027-01-30,Not completed,Delayed / Overdue,Overdue (Target Elapsed),OBJ-01..OBJ-04,Vendor-B optical rings mapped into Neo4j.,TN-CH-01; TN-PRG-08
+MS-03,Milestone,B2B Enterprise Slice SLA Staging Sign-Off,Sanjay Verma,2027-02-15,2027-02-22,Not completed,At Risk,Active Work,OBJ-01..OBJ-04,100% synthetic failover alerts verified.,TN-CH-01; TN-PRG-08
+MS-04,Milestone,3-Circle NOC Production Handover,Ramesh Shetty,2027-03-20,2027-03-20,Not completed,Upcoming,Upcoming Planned,OBJ-01..OBJ-04,NOC MTTR benchmark <= 10 min achieved.,TN-CH-01; TN-PRG-08

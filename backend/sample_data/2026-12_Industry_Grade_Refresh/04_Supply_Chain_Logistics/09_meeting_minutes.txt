@@ -1,0 +1,47 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — Intelligent Supply Chain Visibility and Logistics Optimization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-SC-2026-04
+- Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
+- Organization (Synthetic): BharatGati Freight & Cold-Chain Ltd. (Synthetic Enterprise — Chennai & Bhiwandi)
+- Document ID: SC-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-18
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-18
+- Author & Responsible Owner: Manish Tiwari
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: SC-PRG-08, SC-BLK-14, SC-ACT-17
+- Meeting ID: MTG-SC-2026-12-18
+- Meeting Date: 2026-12-18
+- Attendees: Manish Tiwari (Supply Chain Program Manager), Anita Deshmukh (Logistics Business Analyst), Harish Menon (Enterprise Integration Architect), Nandini Krishnan (Senior Data & Forecasting Engineer), Deepak Nair (Backend Systems Developer), Tanvi Patwardhan (Control Tower UI Developer), Ashok Chawla (Regional Fleet & Warehouse Operations Manager), Neha Kapoor (QA & EDI Verification Engineer)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: 3 Tier-1 hauliers fail EDI 856 ASN lot-batch mandatory schema validation (Owner: Anita Deshmukh, Severity: High, Target: 2027-01-12, State: Active).
+- Blocker BLK-002: Cold-chain IoT gateway firmware v1.9 drops buffered alerts during LTE handoff (MS-02 missed 2026-12-15) (Owner: Harish Menon, Severity: Critical, Target: 2026-12-15, State: Overdue / Blocked).
+
+## Risks Raised & Reviewed
+- RSK-001 (Dependency | High | P:4 I:4): Tier-1 transporter legacy ERP lacks mandatory EDI 856 lot-batch segment — Owner: Anita Deshmukh; Mitigation: Provide lightweight portal CSV upload bridge for laggard hauliers..
+- RSK-002 (Bottleneck | Critical | P:4 I:5): NH-44 highway LTE cellular handoff drops cause delayed cold-chain excursion alerts — Owner: Harish Menon; Mitigation: Roll out gateway firmware v2.1 ring-buffer persistence across 650 trucks..
+- RSK-003 (Budget | High | P:4 I:3): Reefer gateway hardware shipment customs clearance overrun — Owner: Ashok Chawla; Mitigation: Split procurement across domestic Bengaluru sensor integrator..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Retain LightGBM weekly horizon tuning with MAPE <= 11% exit target (Decision Maker: Nandini Krishnan, Target Date: 2026-11-12).
+- DEC-002 [Pending Decision]: Select commercial weather routing enterprise tier vs internal cached IMD feed (Decision Maker: Unassigned, Target Date: 2027-01-09).
+
+## Action Items
+- ACT-001: Deepak Nair — Deploy Dock Scheduling Core at Bhiwandi & Chennai (Deliverable: DEL-01, Due: 2026-10-28, Priority: High, Status: Completed).
+- ACT-002: Harish Menon — Flash IoT Gateway Ring-Buffer Firmware v2.1 (Deliverable: DEL-02, Due: 2026-12-15, Priority: Critical, Status: In progress).
+- ACT-003: Unassigned — Build GST e-Way Bill Dead-Letter Retry Monitor (Deliverable: DEL-03, Due: 2026-12-30, Priority: High, Status: Pending).
+- ACT-004: Anita Deshmukh — Launch Fallback Portal CSV Bridge for 3 Hauliers (Deliverable: DEL-03, Due: 2027-01-28, Priority: High, Status: In progress).
+- ACT-005: Tanvi Patwardhan — Optimize Control Tower Map Pin Clustering (Deliverable: DEL-05, Due: 2027-01-20, Priority: Medium, Status: In progress).

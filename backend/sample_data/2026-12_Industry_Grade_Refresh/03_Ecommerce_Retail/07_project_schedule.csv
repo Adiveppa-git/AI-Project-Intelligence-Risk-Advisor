@@ -1,0 +1,7 @@
+Activity ID,WBS Code,Activity Name,Deliverable ID,Milestone ID,Owner,Planned Start,Due Date,Actual Completion Date,Status,Progress Percentage,Schedule Variance Status,Predecessors,Timeline Classification,Source Evidence
+SCH-001,WBS-1.1,Deploy ElasticSearch 1.4M SKU Index,DEL-01,MS-01,Pranav Kulkarni,2026-06-20,2026-08-22,2026-08-20,Completed,100%,0,None,Completed Historical,01_project_charter.pdf (As of 2026-12-21)
+SCH-002,WBS-2.1,Verify 85-Store Redis Atomic Inventory Sync,DEL-02,MS-02,Devendra Patel,2026-08-25,2026-10-14,2026-10-12,Completed,100%,0,ACT-001,Completed Historical,13_deliverable_and_milestone_register.csv (As of 2026-12-21)
+SCH-003,WBS-3.1,Verify Dual-PSP Circuit Breaker & GST IRN Flow,DEL-03,MS-03,Swati Joshi,2026-10-05,2026-11-19,2026-11-18,Completed,100%,0,ACT-002,Completed Historical,10_test_and_quality_report.pdf (As of 2026-12-21)
+SCH-004,WBS-4.1,Verify Backup PSP Webhook Whitelist,DEL-05,MS-04,Gaurav Mishra,2026-12-16,2027-01-09,Not completed,In progress,60%,On-Plan,ACT-003,Active Work,14_issue_and_blocker_register.txt (As of 2026-12-21)
+SCH-005,WBS-5.1,"Execute 4,500 Orders/Min Republic Day Soak Test",DEL-05,MS-05,Gaurav Mishra,2027-01-10,2027-01-16,Not completed,Pending,0%,On-Plan,ACT-004,Upcoming Planned,12_sprint_planning_notes.txt (As of 2026-12-21)
+SCH-006,WBS-6.1,Add Playwright Tests for Promo Banners,DEL-05,MS-05,Ritika Malhotra,2026-12-22,2027-01-10,Not completed,Pending,20%,On-Plan,None,Upcoming Planned,10_test_and_quality_report.pdf (As of 2026-12-21)

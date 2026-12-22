@@ -61,11 +61,12 @@ describe('overview dashboard chart data', () => {
     assert.equal(getRiskAssessmentMatrixData(null), null);
   });
 
-  it('counts milestone progress without inferring missing or at-risk statuses', () => {
+  it('counts milestone progress with distinct delayed and overdue statuses without inferring missing statuses', () => {
     const data = getMilestoneProgressChartData([
       { status: 'completed' },
       { status: 'pending' },
       { status: 'delayed' },
+      { status: 'overdue' },
       { status: 'in_progress' },
       { status: 'at risk' },
       {},
@@ -73,13 +74,28 @@ describe('overview dashboard chart data', () => {
 
     assert.deepEqual(data.counts, {
       Completed: 1,
+      'In Progress': 1,
       Pending: 1,
       Delayed: 1,
-      'In Progress': 1,
+      Overdue: 1,
     });
     assert.equal(data.unclassified, 2);
     assert.equal(getMilestoneProgressChartData(null), null);
     assert.equal(getMilestoneProgressChartData([]).total, 0);
+
+    const ecapMilestones = getMilestoneProgressChartData([
+      { milestone_id: 'MLS-001', status: 'completed' },
+      { milestone_id: 'MLS-002', status: 'delayed' },
+      { milestone_id: 'MLS-003', status: 'overdue' },
+    ]);
+    assert.deepEqual(ecapMilestones.counts, {
+      Completed: 1,
+      'In Progress': 0,
+      Pending: 0,
+      Delayed: 1,
+      Overdue: 1,
+    });
+    assert.equal(ecapMilestones.total, 3);
   });
 
   it('counts action status categories and leaves unrecognized statuses separate', () => {
@@ -150,6 +166,7 @@ describe('overview dashboard chart data', () => {
     );
     assert.match(analyticsSrc, /riskSummary/);
     assert.match(analyticsSrc, /Highest-score/);
+    assert.match(analyticsSrc, /Overdue:/);
 
     const riskPageSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src/pages/RiskAgentPage.jsx'),

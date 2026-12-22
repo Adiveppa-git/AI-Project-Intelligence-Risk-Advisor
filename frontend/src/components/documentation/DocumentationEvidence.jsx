@@ -47,11 +47,11 @@ export function EvidenceTrigger({
       <button
         type="button"
         onClick={() => onInspect(verifiedSnippets, `${label} — Verified Source Snippet`, primaryFile)}
-        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-[11px] font-medium text-emerald-800 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-[#2F7D5B]/35 bg-[#ECF5F0] hover:bg-[#DDF0E6] text-[11px] font-semibold text-[#1E5C40] transition-colors cursor-pointer"
         title="Verified supporting excerpt extracted from source document — click to inspect snippet"
       >
-        <FileSearch className="w-3 h-3 shrink-0 text-emerald-700" />
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Snippet:</span>
+        <FileSearch className="w-3 h-3 shrink-0 text-[#2F7D5B]" />
+        <span className="text-[10px] font-bold uppercase tracking-wide text-[#2F7D5B]">Snippet:</span>
         <span>
           {primaryFile ? primaryFile : `${count} snippet${count === 1 ? '' : 's'}`}
         </span>
@@ -68,7 +68,7 @@ export function EvidenceTrigger({
     const docDisplay = validFiles[0] || 'Source document';
     return (
       <span
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-200 bg-sky-50 text-[11px] font-medium text-sky-700"
+        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-sky-200 bg-sky-50 text-[11px] font-semibold text-sky-800"
         title="Document reference only — no narrow verbatim source excerpt was linked to this item"
       >
         <Info className="w-3 h-3 shrink-0" />
@@ -79,10 +79,10 @@ export function EvidenceTrigger({
 
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-[11px] text-slate-500"
+      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-[#DCE1DA] bg-[#F8FAFC] text-[11px] font-medium text-[#334155]"
       title="No explicit supporting snippet or document attribution extracted"
     >
-      <HelpCircle className="w-3 h-3 shrink-0 text-slate-400" />
+      <HelpCircle className="w-3 h-3 shrink-0 text-[#475569]" />
       <span>Unverified / No snippet</span>
     </span>
   );
@@ -116,12 +116,12 @@ export default function DocumentationEvidence({
     >
       {/* Partial Failures Warning */}
       {failures.length > 0 && (
-        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/70 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-rose-900">
-            <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+        <div className="p-4 rounded-lg border border-[#D65B55]/30 bg-[#FDF1F0] space-y-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#A43832]">
+            <ShieldAlert className="w-4 h-4 text-[#D65B55] shrink-0" />
             <span>Partial Agent Failures Detected ({failures.length})</span>
           </div>
-          <ul className="list-disc pl-5 space-y-1 text-xs text-rose-800">
+          <ul className="list-disc pl-5 space-y-1 text-xs text-[#7E2823]">
             {failures.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}
@@ -132,19 +132,19 @@ export default function DocumentationEvidence({
       {/* Conflicting Evidence Panel */}
       {conflicts.length > 0 && (
         <div
-          className="bg-white rounded-xl border border-amber-200 p-5 shadow-xs space-y-3"
+          className="bg-white rounded-lg border border-[#E3A13A]/50 p-5 shadow-xs space-y-3"
           data-testid="conflicting-evidence-panel"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-100">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E3A13A]/25">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-[#FEF7EA] border border-[#E3A13A]/35 text-[#8F5D0D] flex items-center justify-center">
                 <GitCompare className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-[#172638]">
                   Conflicting Evidence Across Sources
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-[#334155]">
                   Divergent source statements are preserved transparently without silent overwrites.
                 </p>
               </div>
@@ -158,14 +158,14 @@ export default function DocumentationEvidence({
             {conflicts.map((conflict, idx) => (
               <div
                 key={conflict.conflict_id || idx}
-                className="p-3.5 rounded-xl border border-amber-200/80 bg-amber-50/40 space-y-2.5 text-xs"
+                className="p-3.5 rounded-lg border border-[#E3A13A]/40 bg-[#FEF7EA]/60 space-y-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded text-[11px]">
+                    <span className="font-mono font-bold text-[#8F5D0D] bg-[#FEF7EA] border border-[#E3A13A]/40 px-1.5 py-0.5 rounded text-xs">
                       {conflict.conflict_id || `CONF-${idx + 1}`}
                     </span>
-                    <span className="font-semibold text-slate-900">{conflict.topic}</span>
+                    <span className="font-bold text-[#172638]">{conflict.topic}</span>
                     {conflict.conflict_type && (
                       <Badge variant="secondary" size="sm">
                         {String(conflict.conflict_type).replace(/_/g, ' ')}
@@ -181,23 +181,23 @@ export default function DocumentationEvidence({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  <div className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Source A: <span className="font-mono text-indigo-700">{conflict.source_a || 'Unknown'}</span>
+                  <div className="p-3 rounded-md bg-white border border-[#DCE1DA] space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#334155]">
+                      Source A: <span className="font-mono text-[#147D70]">{conflict.source_a || 'Unknown'}</span>
                     </div>
-                    <p className="text-slate-700 leading-relaxed">{conflict.statement_a}</p>
+                    <p className="text-[#1E293B] leading-relaxed">{conflict.statement_a}</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Source B: <span className="font-mono text-indigo-700">{conflict.source_b || 'Unknown'}</span>
+                  <div className="p-3 rounded-md bg-white border border-[#DCE1DA] space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#334155]">
+                      Source B: <span className="font-mono text-[#147D70]">{conflict.source_b || 'Unknown'}</span>
                     </div>
-                    <p className="text-slate-700 leading-relaxed">{conflict.statement_b}</p>
+                    <p className="text-[#1E293B] leading-relaxed">{conflict.statement_b}</p>
                   </div>
                 </div>
 
                 {conflict.resolution_note && (
-                  <p className="text-[11px] text-amber-900">
-                    <span className="font-semibold">Verification Note:</span> {conflict.resolution_note}
+                  <p className="text-xs text-[#78490A]">
+                    <span className="font-bold">Verification Note:</span> {conflict.resolution_note}
                   </p>
                 )}
               </div>
@@ -209,21 +209,21 @@ export default function DocumentationEvidence({
       {/* Missing / Unverified Information Panel */}
       {missing.length > 0 && (
         <div
-          className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-2.5"
+          className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-xs space-y-2.5"
           data-testid="missing-information-panel"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              <AlertTriangle className="w-4 h-4 text-[#E3A13A] shrink-0" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#172638]">
                 Missing or Unverified Source Information ({missing.length})
               </h3>
             </div>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-xs text-[#334155]">
               Distinguishes missing from source, not extracted, derived, and conflicting · No values fabricated
             </span>
           </div>
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-slate-600 list-disc pl-5">
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-[#334155] list-disc pl-5">
             {missing.map((gap, idx) => (
               <li key={idx} className="leading-relaxed">
                 {gap}

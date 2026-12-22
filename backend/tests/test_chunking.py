@@ -81,3 +81,16 @@ def test_multiline_chunking_prefers_line_boundaries_over_midline_spaces() -> Non
     for ch in chunks:
         for chunk_line in ch.text.splitlines():
             assert chunk_line.startswith("- Deliverable "), f"Split mid-line: {chunk_line!r}"
+
+
+def test_chunking_does_not_split_immediately_after_honorifics() -> None:
+    """Chunk boundaries must not split honorific titles (Dr., Mr., Mrs., Ms., Prof.) from the person's name."""
+    service = DocumentChunkingService(chunk_size=90, chunk_overlap=15)
+    text = (
+        "Team staffing and deliverable owners are confirmed for the industrial automation rollout. "
+        "Reviewer Dr. Arvind Narayan and Prof. Meera Krishnan approve final calibration metrics."
+    )
+    chunks = service.chunk_document({"document_id": "hon-doc", "text": text})
+    assert len(chunks) >= 2
+    assert not any(c.text.rstrip().endswith(("Dr.", "Mr.", "Mrs.", "Ms.", "Prof.")) for c in chunks)
+

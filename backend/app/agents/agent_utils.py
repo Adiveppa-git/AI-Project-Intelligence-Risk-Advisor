@@ -103,10 +103,15 @@ def parse_structured_task_row(line: str) -> dict[str, str] | None:
             }
 
     # Case 2: Semicolon or Key: Value delimited format (e.g. Row 1: Task ID: TSK-101; Task Name: ...)
+    # Guard against half-split CSV chunk fragments starting mid-row without status/state fields
+    if line_lower.startswith("row ") and "task id:" in line_lower and "status:" not in line_lower and "state:" not in line_lower:
+        return None
+
     if (
         "task id:" in line_lower
         or "task name:" in line_lower
-        or (line_lower.startswith("row ") and ("status:" in line_lower or "state:" in line_lower))
+        or "task title:" in line_lower
+        or (line_lower.startswith("row ") and ("status:" in line_lower or "state:" in line_lower) and "risk id:" not in line_lower and "record type: deliverable" not in line_lower and "record type: milestone" not in line_lower)
     ):
         fields: dict[str, str] = {}
         parts = re.split(r";\s*", clean_l)
@@ -118,37 +123,51 @@ def parse_structured_task_row(line: str) -> dict[str, str] | None:
                 fields[k] = v
         t_id = fields.get("task id", fields.get("id", fields.get("key", "")))
         t_name = fields.get(
-            "task name",
-            fields.get("title", fields.get("name", fields.get("task", fields.get("summary", "")))),
+            "task title",
+            fields.get(
+                "task name",
+                fields.get("title", fields.get("name", fields.get("task", fields.get("summary", "")))),
+            ),
         )
         if t_name or t_id:
+            placeholder_vals = {"", "not completed", "not specified", "n/a", "na", "none", "pending", "-", "tbd"}
+            raw_comp = (
+                fields.get("completion date")
+                or fields.get("completed date")
+                or fields.get("actual completion date")
+                or fields.get("completed_at")
+                or fields.get("date completed")
+                or ""
+            ).strip()
+            raw_due = (
+                fields.get("deadline")
+                or fields.get("due date")
+                or fields.get("target date")
+                or ""
+            ).strip()
+            status_str = fields.get("status", fields.get("state", "Pending")).strip()
+            if status_str.lower() in {"completed", "complete", "done"} and raw_comp.lower() not in placeholder_vals:
+                resolved_deadline = raw_comp
+            elif raw_due and raw_due.lower() not in placeholder_vals:
+                resolved_deadline = raw_due
+            elif raw_comp and raw_comp.lower() not in placeholder_vals:
+                resolved_deadline = raw_comp
+            else:
+                resolved_deadline = "Not specified"
+
+            raw_notes = fields.get("notes") or fields.get("mitigation or next action") or fields.get("description") or ""
             return {
                 "task_id": t_id,
                 "task id": t_id,
                 "task_name": t_name,
                 "task name": t_name,
-                "deliverable": fields.get("deliverable", ""),
+                "deliverable": fields.get("deliverable", fields.get("deliverable id", "")),
                 "owner": fields.get("owner", fields.get("assigned to", fields.get("assignee", "Unassigned"))),
                 "priority": fields.get("priority", "Medium"),
-                "status": fields.get("status", fields.get("state", "Pending")),
-                "deadline": fields.get(
-                    "completion date",
-                    fields.get(
-                        "completed date",
-                        fields.get(
-                            "actual completion date",
-                            fields.get(
-                                "completed_at",
-                                fields.get(
-                                    "date completed",
-                                    fields.get("deadline", fields.get("due date", fields.get("target date", "Not specified"))),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
+                "status": status_str or "Pending",
+                "deadline": resolved_deadline,
                 "dependencies": fields.get("dependencies", ""),
-                "notes": fields.get("notes", ""),
+                "notes": raw_notes,
             }
 
     return None
@@ -254,6 +273,43 @@ def get_semantic_risk_cluster_key(text: str, title: str = "", category: str = ""
     key_words = sorted(list(dict.fromkeys(words))[:4])
     cat_tag = (category or "gen").lower()[:4]
     return f"{cat_tag}_{'_'.join(key_words)}" if key_words else normalize_content_key(text)
+
+
+def unwrap_pdf_continuation_lines(text: str) -> str:
+    """Rejoin indented wrapped continuation lines inside PDF bullets/items onto one logical line."""
+    if not text or "\n" not in text:
+        return text
+    lines = text.splitlines()
+    merged: list[str] = []
+    for ln in lines:
+        stripped = ln.strip()
+        cur_indent = len(ln) - len(ln.lstrip())
+        is_indented_cont = (
+            bool(merged)
+            and bool(stripped)
+            and not stripped.endswith(":")
+            and not re.match(
+                r"^(?:[-*•–—#\|]|Row\s+\d+|BLK-\d+|ISS-\d+|DEC-\d+|RSK-\d+|MS-\d+|DEL-\d+|ACT-\d+|\d+[\.\)]\s)",
+                stripped,
+                re.IGNORECASE,
+            )
+            and not re.match(
+                r"^(?:Project|Scope|Objectives?|Goals?|Deliverables?|Milestones?|Timeline|Blockers?|Risks?|Action\s+Items?|Pending\s+Decisions?|Team\s+Responsibilities?)\s*[:=-]?$",
+                stripped,
+                re.IGNORECASE,
+            )
+        )
+        if is_indented_cont:
+            prev = merged[-1]
+            prev_indent = len(prev) - len(prev.lstrip())
+            prev_s = prev.lstrip()
+            prev_is_item = bool(re.match(r"^(?:[-*•–—]|BLK-\d+|ISS-\d+|DEC-\d+|RSK-\d+|MS-\d+|DEL-\d+|ACT-\d+)", prev_s, re.IGNORECASE))
+            unclosed_paren = prev.count("(") > prev.count(")")
+            if (prev_is_item and cur_indent > prev_indent) or unclosed_paren:
+                merged[-1] = prev.rstrip() + " " + stripped
+                continue
+        merged.append(ln)
+    return "\n".join(merged)
 
 
 def clean_text(text: str) -> str:
@@ -379,17 +435,18 @@ EXCLUDED_PERSON_TOKENS = {
 
 
 def extract_owner_or_person(text: str) -> str:
-    """Extract assigned owner or responsible person from line or snippet. Never invent names."""
+    """Extract assigned owner or responsible person from line or snippet. Preserves honorifics; never invents names."""
+    person_pat = r"(?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2}"
     patterns = [
-        r"(?:Owner|Assigned\s*(?:to)?|Lead|Responsible|Assignee|POC|Author|Decision\s*Maker)\s*[:=-]\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)",
-        r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:owns|to\s+[a-z]+|is\s+responsible\s+for|leads)\b",
-        r"\((?:Owner\s*[:=-]\s*)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\)",
+        rf"(?:Owner|Assigned\s*(?:to)?|Lead|Responsible|Assignee|POC|Author|Decision\s*Maker)\s*[:=-]\s*({person_pat})",
+        rf"\b({person_pat})\s+(?:owns|to\s+[a-z]+|is\s+responsible\s+for|leads)\b",
+        rf"\((?:Owner\s*[:=-]\s*)?({person_pat})\)",
     ]
     for pattern in patterns:
         match = re.search(pattern, text)
         if match:
             candidate = match.group(1).strip()
-            if candidate.lower() not in EXCLUDED_PERSON_TOKENS and len(candidate.split()) <= 3:
+            if candidate.lower() not in EXCLUDED_PERSON_TOKENS and len(candidate.split()) <= 4:
                 return candidate
     return "Unknown"
 
@@ -506,9 +563,9 @@ MILESTONE_STATUS_RANK: dict[str, int] = {
 def canonical_milestone_key(name: str) -> str:
     """Normalize milestone labels so cross-document variants of the same milestone match cleanly."""
     clean = (name or "").strip()
-    m_num = re.search(r"\b(?:Milestone\s*(\d+)|M(\d+))\b", clean, re.IGNORECASE)
+    m_num = re.search(r"\b(?:Milestone\s*(\d+)|MS-?(\d+)|M(\d+))\b", clean, re.IGNORECASE)
     if m_num:
-        return f"milestone_{m_num.group(1) or m_num.group(2)}"
+        return f"milestone_{m_num.group(1) or m_num.group(2) or m_num.group(3)}"
     clean = re.sub(r"\s*\([^)]*\)", "", clean).strip().lower()
     return re.sub(r"[^a-z0-9]+", " ", clean).strip()
 

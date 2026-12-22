@@ -1,0 +1,36 @@
+# Project Proposal — Enterprise Digital Banking Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-BF-2026-01
+- Project Title: Enterprise Digital Banking Modernization Platform
+- Organization (Synthetic): Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune)
+- Document ID: BF-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-04-20): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-04-20
+- Last Updated Date: 2026-04-20
+- Reporting Period / Effective Date: 2026-04-20
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-04-20; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Kavita Deshpande & Siddharth Iyer
+- Reviewer & Approver: Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: BF-CH-01, BF-BUD-18
+
+## Executive Business Case
+
+Narmada FinServe Bank's legacy batch DB2 core posting engine causes 4-hour overnight reconciliation lags across IMPS/UPI and corporate RTGS transfers, inflating mainframe MIPS operating costs and preventing real-time anomaly blocking.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Replace overnight DB2 batch posting with an event-driven Kafka + PostgreSQL ledger sustaining 12,000 TPS at p99 <= 180 ms.
+- OBJ-02: Migrate 4.2M synthetic retail and SME customer accounts via zero-downtime dual-write reconciliation with 0.00 INR variance.
+- OBJ-03: Deliver ISO-20022 payment APIs and NPCI UPI settlement adapters with full idempotency and audit traceability.
+- OBJ-04: Enforce hardware HSM tokenization and DPDP consent-aware masking prior to Q1 2027 wave cutover.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 18.50 Crore (INR 1,850.00 Lakhs)
+- Proposed Target Window: 2026-05-01 to 2027-03-31
+- Delivery Model: Joint Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune) engineering & Sahyadri InfoSystems Pvt. Ltd.
+- Indian Calendar Assumption: Standard Indian banking IT calendar: 5-day week (Mon-Fri, IST 09:30-18:30), 2nd/4th Saturday settlement freeze exclusions applied to cutover windows.

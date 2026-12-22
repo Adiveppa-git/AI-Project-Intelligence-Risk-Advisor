@@ -38,8 +38,11 @@ function classifyStatus(status) {
   ) {
     return 'Completed';
   }
-  if (['delayed', 'delay', 'overdue'].includes(normalized) || normalized.startsWith('overdue_')) {
+  if (['delayed', 'delay'].includes(normalized)) {
     return 'Delayed';
+  }
+  if (normalized === 'overdue' || normalized.startsWith('overdue_')) {
+    return 'Overdue';
   }
   if (['in_progress', 'active'].includes(normalized) || normalized.startsWith('in_progress_')) {
     return 'In Progress';
@@ -204,7 +207,7 @@ export function getRiskAssessmentMatrixData(risks) {
 export function getMilestoneProgressChartData(milestones) {
   return createStatusCounts(
     milestones,
-    ['Completed', 'Pending', 'Delayed', 'In Progress'],
+    ['Completed', 'In Progress', 'Pending', 'Delayed', 'Overdue'],
     (milestone) => classifyStatus(milestone?.status)
   );
 }

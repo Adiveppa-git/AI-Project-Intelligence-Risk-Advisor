@@ -145,77 +145,77 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <Database className="w-6 h-6 text-indigo-600" />
+        <h1 className="text-2xl font-bold text-[#172638] tracking-tight flex items-center gap-2">
+          <Database className="w-6 h-6 text-[#147D70]" />
           RAG Knowledge Base & Vector Retrieval
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Semantic dense retrieval powered by <strong>ChromaDB</strong> and <strong>sentence-transformers (all-MiniLM-L6-v2)</strong>. Generates 384-dimensional dense vectors to match queries against project documentation via cosine similarity.
+        <p className="text-sm text-[#334155] mt-1">
+          Semantic dense retrieval powered by <strong className="text-[#172638]">ChromaDB</strong> and <strong className="text-[#172638]">sentence-transformers (all-MiniLM-L6-v2)</strong>. Generates 384-dimensional dense vectors to match queries against project documentation via cosine similarity.
         </p>
       </div>
 
       {/* Vector Store Status & Indexing Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* ChromaDB Status Card */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div className="bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Database className="w-4 h-4 text-indigo-600" />
+              <h3 className="font-bold text-[#172638] text-sm flex items-center gap-2">
+                <Database className="w-4 h-4 text-[#147D70]" />
                 ChromaDB Vector Store
               </h3>
               <button
                 onClick={fetchStatus}
-                className="text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                className="text-[#334155] hover:text-[#147D70] transition cursor-pointer"
                 title="Refresh Status"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? 'animate-spin text-indigo-600' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? 'animate-spin text-[#147D70]' : ''}`} />
               </button>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Collection Name</span>
-                <span className="font-mono font-semibold text-slate-800">{status?.collection_name || 'project_chunks'}</span>
+            <div className="space-y-2 text-xs tabular-nums">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
+                <span className="text-[#334155]">Collection Name</span>
+                <span className="font-mono font-bold text-[#172638]">{status?.collection_name || 'project_chunks'}</span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Embedding Model</span>
-                <span className="font-mono text-slate-800">{status?.embedding_model || 'all-MiniLM-L6-v2'}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
+                <span className="text-[#334155]">Embedding Model</span>
+                <span className="font-mono text-[#147D70] font-semibold">{status?.embedding_model || 'all-MiniLM-L6-v2'}</span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Vector Dimensions</span>
-                <span className="font-mono text-slate-800">384-dim dense float32</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
+                <span className="text-[#334155]">Vector Dimensions</span>
+                <span className="font-mono text-[#1E293B]">384-dim dense float32</span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Indexed Chunks</span>
-                <span className="font-mono font-bold text-indigo-600 text-sm">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
+                <span className="text-[#334155]">Indexed Chunks</span>
+                <span className="font-mono font-extrabold text-[#0F5D53] text-sm">
                   {status?.indexed_chunks ?? 0} chunks
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1">
-                <span className="text-slate-500">Distance Metric</span>
-                <span className="font-mono text-slate-700">Cosine Distance (HNSW)</span>
+              <div className="flex items-center justify-between py-1.5">
+                <span className="text-[#334155]">Distance Metric</span>
+                <span className="font-mono text-[#1E293B]">Cosine Distance (HNSW)</span>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">Persistence Directory</span>
-            <span className="font-mono text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded truncate max-w-[200px]" title={status?.storage_path || 'backend/data/chroma'}>
+          <div className="mt-4 pt-3 border-t border-[#DCE1DA] flex items-center justify-between">
+            <span className="text-xs text-[#334155]">Persistence Directory</span>
+            <span className="font-mono text-[11px] text-[#0F5D53] bg-[#F9FAF8] border border-[#DCE1DA] px-2 py-0.5 rounded truncate max-w-[200px]" title={status?.storage_path || 'backend/data/chroma'}>
               {status?.storage_path ? status.storage_path.split('\\').slice(-3).join('/') : 'backend/data/chroma'}
             </span>
           </div>
         </div>
 
         {/* Ingestion & Chunking Box */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-2 bg-white rounded-lg border border-[#DCE1DA] p-5 shadow-sm flex flex-col justify-between">
           <div>
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-2">
-              <Upload className="w-4 h-4 text-blue-600" />
+            <h3 className="font-bold text-[#172638] text-sm flex items-center gap-2 mb-2">
+              <Upload className="w-4 h-4 text-[#147D70]" />
               Index New Document into Knowledge Base
             </h3>
-            <p className="text-xs text-slate-500 mb-3">
-              Chunks document into boundary-aware segments with sliding overlap, encodes embeddings with <code>all-MiniLM-L6-v2</code>, and persists vectors into ChromaDB:
+            <p className="text-xs text-[#334155] mb-3">
+              Chunks document into boundary-aware segments with sliding overlap, encodes embeddings with <code className="text-[#0F5D53] font-semibold">all-MiniLM-L6-v2</code>, and persists vectors into ChromaDB:
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -223,12 +223,12 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                 type="file"
                 accept=".pdf,.docx,.csv,.txt"
                 onChange={(e) => setIndexFile(e.target.files[0])}
-                className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                className="text-xs text-[#334155] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#CED5CC] file:text-xs file:font-semibold file:bg-[#F9FAF8] file:text-[#172638] hover:file:bg-[#EFF2EE] cursor-pointer"
               />
               <button
                 onClick={handleIndexFile}
                 disabled={!indexFile || indexing}
-                className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-1.5 bg-[#147D70] hover:bg-[#10665B] disabled:opacity-50 text-white font-semibold text-xs rounded-md transition flex items-center gap-1.5 cursor-pointer"
               >
                 {indexing ? (
                   <>
@@ -246,8 +246,8 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
           </div>
 
           {indexSuccess && (
-            <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="mt-3 p-3 bg-[#ECF5F0] border border-[#A7D7BE] rounded-lg text-[#1E5C40] text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
               <span>{indexSuccess}</span>
             </div>
           )}
@@ -255,16 +255,16 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
       </div>
 
       {/* Semantic Search Interface */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+      <div className="bg-white rounded-lg border border-[#DCE1DA] p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Search className="w-5 h-5 text-indigo-600" />
+          <h2 className="text-base font-bold text-[#172638] flex items-center gap-2">
+            <Search className="w-5 h-5 text-[#147D70]" />
             Interactive Semantic Search
           </h2>
           <div className="flex flex-wrap items-center gap-4 text-xs">
             {/* Metadata Document Filter */}
-            <div className="flex items-center gap-1.5 text-slate-600">
-              <Filter className="w-3.5 h-3.5 text-slate-400" />
+            <div className="flex items-center gap-1.5 text-[#334155]">
+              <Filter className="w-3.5 h-3.5 text-[#147D70]" />
               <span>Scope:</span>
               <select
                 value={selectedFilter}
@@ -275,7 +275,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                   setError(null);
                   if (query.trim()) handleSearch(query, nextFilter);
                 }}
-                className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-700 font-medium focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                className="bg-[#F9FAF8] border border-[#CED5CC] rounded-md px-2.5 py-1 text-xs text-[#172638] font-medium focus:ring-1 focus:ring-[#147D70] cursor-pointer"
               >
                 <option value="ALL">All Indexed Documents ({indexedDocs.length})</option>
                 {Array.from(new Set(indexedDocs.map((d) => d.filename).filter(Boolean))).map((fname) => (
@@ -287,17 +287,17 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
             </div>
 
             {/* Top K Chunks Slider */}
-            <div className="flex items-center gap-1.5 text-slate-600">
-              <Sliders className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-1.5 text-[#334155]">
+              <Sliders className="w-3.5 h-3.5 text-[#147D70]" />
               <span>Top K:</span>
-              <span className="font-bold text-indigo-600 font-mono w-4">{topK}</span>
+              <span className="font-bold text-[#147D70] font-mono tabular-nums w-4">{topK}</span>
               <input
                 type="range"
                 min="1"
                 max="10"
                 value={topK}
                 onChange={(e) => setTopK(Number(e.target.value))}
-                className="w-20 accent-indigo-600 cursor-pointer"
+                className="w-20 accent-[#147D70] cursor-pointer"
               />
             </div>
           </div>
@@ -306,20 +306,20 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
         {/* Search Input Bar */}
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               placeholder="Ask a question about deliverables, schedule risks, owners, or blockers..."
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+              className="w-full pl-10 pr-4 py-2 bg-[#F9FAF8] border border-[#CED5CC] rounded-lg text-sm text-[#172638] placeholder:text-[#64748B] focus:outline-hidden focus:ring-2 focus:ring-[#147D70] focus:bg-white transition"
             />
           </div>
           <button
             onClick={() => handleSearch()}
             disabled={searching || !query.trim()}
-            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition shadow-xs flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="px-4 py-2 bg-[#147D70] hover:bg-[#10665B] disabled:opacity-50 text-white font-semibold text-sm rounded-lg transition shadow-xs flex items-center gap-2 whitespace-nowrap cursor-pointer"
           >
             {searching ? (
               <>
@@ -337,7 +337,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
 
         {/* Suggested Queries */}
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-xs text-slate-400 font-medium">Try asking:</span>
+          <span className="text-xs text-[#334155] font-semibold">Try asking:</span>
           {QUICK_QUERIES.map((q, i) => (
             <button
               key={i}
@@ -345,7 +345,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                 setQuery(q);
                 handleSearch(q);
               }}
-              className="text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 px-2.5 py-1 rounded-lg border border-slate-200 transition cursor-pointer"
+              className="text-xs bg-[#F9FAF8] hover:bg-[#E7F4F2] hover:text-[#0F5D53] hover:border-[#A7D7BE] text-[#1E293B] px-2.5 py-1 rounded-md border border-[#DCE1DA] transition cursor-pointer"
             >
               {q}
             </button>
@@ -353,8 +353,8 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
         </div>
 
         {error && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div className="p-3.5 bg-[#FDF1F0] border border-[#E8AEAA] rounded-lg text-[#991B1B] text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -362,16 +362,16 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
 
       {/* Search Results Display */}
       {results && (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="bg-white rounded-lg border border-[#DCE1DA] p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#DCE1DA]">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
+              <h3 className="font-bold text-[#172638] text-sm">
                 Retrieved Context Results ({results.results?.length || 0} chunks)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Query: <span className="italic font-medium text-slate-700">"{results.query}"</span>
+              <p className="text-xs text-[#334155] mt-0.5">
+                Query: <span className="italic font-semibold text-[#172638]">"{results.query}"</span>
                 {selectedFilter !== 'ALL' && (
-                  <span className="ml-2 text-indigo-600 font-semibold">• Filtered by {selectedFilter}</span>
+                  <span className="ml-2 text-[#147D70] font-semibold">• Filtered by {selectedFilter}</span>
                 )}
               </p>
             </div>
@@ -379,7 +379,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
           </div>
 
           {results.results?.length === 0 ? (
-            <div className="text-center py-8 text-slate-400 text-sm">
+            <div className="text-center py-8 text-[#334155] text-sm">
               No matching chunks found for the current query and filter.
             </div>
           ) : (
@@ -393,26 +393,26 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                 return (
                   <div
                     key={item.chunk_id || idx}
-                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-indigo-300 transition-all space-y-2 group"
+                    className="p-4 rounded-lg border border-[#DCE1DA] bg-[#F9FAF8] hover:border-[#147D70]/55 transition-all space-y-2 group"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-[10px]">
+                        <span className="w-6 h-6 rounded-md bg-[#E7F4F2] border border-[#A7D7BE] text-[#0F5D53] font-bold flex items-center justify-center text-xs tabular-nums">
                           #{idx + 1}
                         </span>
                         
                         {/* Filename & Chunk Index */}
-                        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-                          <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <div className="flex items-center gap-1.5 font-bold text-[#172638]">
+                          <FileText className="w-3.5 h-3.5 text-[#147D70] shrink-0" />
                           <span>{docName}</span>
-                          <span className="font-mono text-slate-400 text-[11px] font-normal">
+                          <span className="font-mono text-[#334155] text-xs font-normal">
                             (Chunk #{chunkNum})
                           </span>
                         </div>
 
                         {/* Chunk ID Pill */}
                         <span 
-                          className="font-mono text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded truncate max-w-[110px]"
+                          className="font-mono text-[11px] text-[#334155] bg-white border border-[#DCE1DA] px-1.5 py-0.5 rounded truncate max-w-[120px]"
                           title={`Chunk ID: ${item.chunk_id}`}
                         >
                           ID: {item.chunk_id ? `${item.chunk_id.slice(0, 8)}...` : `idx-${idx}`}
@@ -420,14 +420,14 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <div className="text-right">
+                        <div className="text-right tabular-nums">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-slate-500 text-[11px]">Similarity:</span>
-                            <strong className="text-indigo-600 font-mono text-xs">{simValue.toFixed(4)}</strong>
+                            <span className="text-[#334155] text-xs">Similarity:</span>
+                            <strong className="text-[#0F5D53] font-mono text-xs">{simValue.toFixed(4)}</strong>
                             <Badge variant={simBadge.variant} size="xs">{simBadge.label}</Badge>
                           </div>
                           {item.distance !== undefined && (
-                            <span className="text-[10px] text-slate-400 font-mono block">
+                            <span className="text-[11px] text-[#475569] font-mono block">
                               Cosine Distance: {item.distance.toFixed(4)}
                             </span>
                           )}
@@ -440,7 +440,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                             confidence: simValue.toFixed(4),
                             source: `${docName} • Chunk ID: ${item.chunk_id || 'ChromaDB'}`
                           })}
-                          className="text-slate-500 hover:text-indigo-600 flex items-center gap-1 font-medium text-xs px-2.5 py-1 rounded bg-white border border-slate-200 shadow-2xs hover:border-indigo-300 transition cursor-pointer"
+                          className="text-[#172638] hover:text-[#147D70] flex items-center gap-1 font-semibold text-xs px-2.5 py-1 rounded bg-white border border-[#CED5CC] hover:border-[#147D70]/60 transition cursor-pointer"
                         >
                           <Maximize2 className="w-3.5 h-3.5" />
                           Inspect Chunk
@@ -448,7 +448,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-700 font-sans leading-relaxed whitespace-pre-wrap select-text pl-7">
+                    <p className="text-[13px] text-[#1E293B] font-sans leading-relaxed whitespace-pre-wrap select-text pl-8">
                       {item.text}
                     </p>
                   </div>

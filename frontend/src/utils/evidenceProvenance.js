@@ -28,16 +28,16 @@ export function getFileFormatBadge(filename) {
   if (!filename || typeof filename !== 'string') return null;
   const lower = filename.toLowerCase();
   if (lower.endsWith('.pdf')) {
-    return { ext: 'PDF', color: 'bg-rose-100 text-rose-700 border-rose-200' };
+    return { ext: 'PDF', color: 'bg-rose-100 text-rose-800 border-rose-200' };
   }
   if (lower.endsWith('.docx') || lower.endsWith('.doc')) {
-    return { ext: 'DOCX', color: 'bg-blue-100 text-blue-700 border-blue-200' };
+    return { ext: 'DOCX', color: 'bg-blue-100 text-blue-800 border-blue-200' };
   }
   if (lower.endsWith('.csv')) {
-    return { ext: 'CSV', color: 'bg-emerald-100 text-emerald-700 border-emerald-200' };
+    return { ext: 'CSV', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
   }
   if (lower.endsWith('.txt')) {
-    return { ext: 'TXT', color: 'bg-amber-100 text-amber-800 border-amber-200' };
+    return { ext: 'TXT', color: 'bg-amber-100 text-amber-900 border-amber-200' };
   }
   return null;
 }

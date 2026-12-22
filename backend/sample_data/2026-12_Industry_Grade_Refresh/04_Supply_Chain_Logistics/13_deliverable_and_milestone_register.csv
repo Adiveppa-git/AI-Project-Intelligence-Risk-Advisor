@@ -1,0 +1,10 @@
+Record ID,Record Type,Title,Owner,Planned Date,Forecast Date,Actual Completion Date,Status,Timeline Classification,Linked Objectives,Acceptance Criteria,Source Evidence
+DEL-01,Deliverable,12-DC Dock Scheduling & Gate Check-In Core,Deepak Nair,2026-10-30,2026-10-28,2026-10-28,Completed,Completed Historical,OBJ-02,Pilot hubs at Bhiwandi & Sriperumbudur operating live.,SC-CH-01; SC-PRG-08
+DEL-02,Deliverable,Fleet ELD GPS & Cold-Chain Telemetry Stream,Harish Menon,2026-12-10,2027-01-19,Not completed,Overdue / Degraded,Overdue (Target Elapsed),OBJ-01,< 1.5% packet loss across NH-44 corridor over 14-day soak.,SC-CH-01; SC-PRG-08
+DEL-03,Deliverable,Tier-1 Carrier EDI 856/214 & e-Way Bill Hub,Anita Deshmukh,2027-01-25,2027-02-22,Not completed,Blocked / At Risk,Blocked,OBJ-03,8 of 8 Tier-1 carriers pass automated EDI ASN verification.,SC-CH-01; SC-PRG-08
+DEL-04,Deliverable,LightGBM Safety-Stock Forecasting Engine,Nandini Krishnan,2027-03-05,2027-03-05,Not completed,In progress,Active Work,OBJ-04,Backtest MAPE <= 11% across top 500 SKUs.,SC-CH-01; SC-PRG-08
+DEL-05,Deliverable,Network-Wide Control Tower Rollout,Tanvi Patwardhan,2027-05-01,2027-05-15,Not completed,Upcoming,Upcoming Planned,"OBJ-01, OBJ-02",All 12 hubs active on single Control Tower glass.,SC-CH-01; SC-PRG-08
+MS-01,Milestone,Bhiwandi & Chennai Pilot Dock Hub Active,Deepak Nair,2026-11-05,2026-11-05,2026-11-03,Completed,Completed Historical,OBJ-01..OBJ-04,Turnaround reduction verified.,SC-CH-01; SC-PRG-08
+MS-02,Milestone,Cold-Chain 650-Truck Stream Certification Gate,Harish Menon,2026-12-15,2027-01-22,Not completed,Delayed / Overdue,Overdue (Target Elapsed),OBJ-01..OBJ-04,NH-44 dead-zone buffering verified.,SC-CH-01; SC-PRG-08
+MS-03,Milestone,Tier-1 EDI ASN Onboarding Complete,Anita Deshmukh,2027-02-05,2027-02-25,Not completed,At Risk,Active Work,OBJ-01..OBJ-04,100% synthetic EDI compliance test pass.,SC-CH-01; SC-PRG-08
+MS-04,Milestone,Full 12-DC Network Production Cutover,Manish Tiwari,2027-05-15,2027-05-15,Not completed,Upcoming,Upcoming Planned,OBJ-01..OBJ-04,Operations director go-live sign-off.,SC-CH-01; SC-PRG-08

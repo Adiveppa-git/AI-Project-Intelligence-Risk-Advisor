@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { MessageSquare, X } from 'lucide-react';
+import { Bot, MessageSquare, X } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import OverviewDashboard from './pages/OverviewDashboard';
@@ -15,7 +15,14 @@ import ArchitectureOverview from './pages/ArchitectureOverview';
 import { api } from './services/api';
 
 export default function App() {
+  const DEFAULT_PROJECT_ID = 'prj-ecap-2026-00';
   const [activeTab, setActiveTab] = useState('overview');
+  const [selectedScope, setSelectedScope] = useState(DEFAULT_PROJECT_ID); // '__portfolio__' | project_id
+  const [activeProjectId, setActiveProjectId] = useState(DEFAULT_PROJECT_ID);
+  const [projects, setProjects] = useState([]);
+  const [portfolioSummary, setPortfolioSummary] = useState(null);
+  const [portfolioLoading, setPortfolioLoading] = useState(false);
+  const [analyzingPortfolio, setAnalyzingPortfolio] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantInitialized, setAssistantInitialized] = useState(false);
@@ -69,13 +76,25 @@ export default function App() {
       setRagError(err.message || 'RAG status 503');
     }
 
-    // 3. Agent status check
+    // 3. Agent status check & multi-project portfolio summary
     try {
       const agentRes = await api.getAgentStatus();
       setAgentStats(agentRes);
     } catch {
       // Non-critical background status
+    }
+
+    try {
+      setPortfolioLoading(true);
+      const summaryRes = await api.getPortfolioSummary();
+      if (summaryRes && Array.isArray(summaryRes.projects)) {
+        setPortfolioSummary(summaryRes);
+        setProjects(summaryRes.projects);
+      }
+    } catch {
+      // Non-critical if portfolio endpoint is initializing
     } finally {
+      setPortfolioLoading(false);
       if (isManual) setIsRefreshing(false);
     }
   }, []);
@@ -84,15 +103,20 @@ export default function App() {
     setLatestReportLoading(true);
     setLatestReportError(null);
     try {
-      const report = await api.getLatestReport();
-      setLatestReport(report);
+      if (!activeProjectId || activeProjectId === DEFAULT_PROJECT_ID) {
+        const report = await api.getLatestReport();
+        setLatestReport(report);
+      } else {
+        const report = await api.getLatestReport({ projectId: activeProjectId });
+        setLatestReport(report);
+      }
     } catch (err) {
       console.warn('Latest analysis report could not be restored:', err.message);
       setLatestReportError(err.message || 'Could not load the latest analysis report.');
     } finally {
       setLatestReportLoading(false);
     }
-  }, []);
+  }, [activeProjectId]);
 
   useEffect(() => {
     // Initial fetch on application load via microtask to avoid synchronous setState in effect
@@ -159,6 +183,31 @@ export default function App() {
     fetchGlobalStatus(true);
   }, [fetchGlobalStatus]);
 
+  const handleSelectScope = useCallback((nextScope) => {
+    if (!nextScope) return;
+    setSelectedScope(nextScope);
+    if (nextScope !== '__portfolio__') {
+      setActiveProjectId(nextScope);
+    }
+  }, []);
+
+  const handleAnalyzePortfolio = useCallback(async () => {
+    if (analyzingPortfolio) return;
+    try {
+      setAnalyzingPortfolio(true);
+      const summaryRes = await api.analyzePortfolio({});
+      if (summaryRes && Array.isArray(summaryRes.projects)) {
+        setPortfolioSummary(summaryRes);
+        setProjects(summaryRes.projects);
+      }
+      await fetchLatestReport();
+    } catch (err) {
+      console.warn('Portfolio analysis failed:', err?.message);
+    } finally {
+      setAnalyzingPortfolio(false);
+    }
+  }, [analyzingPortfolio, fetchLatestReport]);
+
   const handleRefreshOverview = useCallback(() => {
     fetchGlobalStatus(true);
     fetchLatestReport();
@@ -178,6 +227,8 @@ export default function App() {
             sessionKnowledgeDirty={sessionKnowledgeDirty}
             ragStatus={ragStats}
             latestReport={latestReport}
+            activeProjectId={activeProjectId}
+            projects={projects}
           />
         );
       case 'health_intelligence':
@@ -192,6 +243,8 @@ export default function App() {
             sessionKnowledgeDirty={sessionKnowledgeDirty}
             ragStatus={ragStats}
             latestReport={latestReport}
+            activeProjectId={activeProjectId}
+            projects={projects}
           />
         );
       case 'documentation':
@@ -202,6 +255,8 @@ export default function App() {
             onNavigate={handleNavigate}
             entryView="workspace"
             knowledgeVersion={knowledgeVersion}
+            activeProjectId={activeProjectId}
+            projects={projects}
           />
         );
       case 'upload':
@@ -213,6 +268,8 @@ export default function App() {
             latestReport={latestReport}
             ragStatus={ragStats}
             sessionKnowledgeDirty={sessionKnowledgeDirty}
+            activeProjectId={activeProjectId}
+            projects={projects}
           />
         );
       case 'rag':
@@ -225,19 +282,28 @@ export default function App() {
       case 'scope':
         return (
           <ScopeAgentPage 
-            preloadedText={sharedText} 
+            preloadedText={sharedText}
+            knowledgeVersion={knowledgeVersion}
+            onNavigate={handleNavigate}
+            activeProjectId={activeProjectId}
           />
         );
       case 'risks':
         return (
           <RiskAgentPage 
-            preloadedText={sharedText} 
+            preloadedText={sharedText}
+            knowledgeVersion={knowledgeVersion}
+            onNavigate={handleNavigate}
+            activeProjectId={activeProjectId}
           />
         );
       case 'blockers':
         return (
           <BlockerAgentPage 
-            preloadedText={sharedText} 
+            preloadedText={sharedText}
+            knowledgeVersion={knowledgeVersion}
+            onNavigate={handleNavigate}
+            activeProjectId={activeProjectId}
           />
         );
       case 'architecture':
@@ -258,6 +324,14 @@ export default function App() {
             sessionKnowledgeDirty={sessionKnowledgeDirty}
             onRefresh={handleRefreshOverview}
             isRefreshing={isRefreshing}
+            selectedScope={selectedScope}
+            activeProjectId={activeProjectId}
+            projects={projects}
+            portfolioSummary={portfolioSummary}
+            portfolioLoading={portfolioLoading}
+            analyzingPortfolio={analyzingPortfolio}
+            onSelectScope={handleSelectScope}
+            onAnalyzePortfolio={handleAnalyzePortfolio}
             onOpenAssistant={() => {
               setAssistantInitialized(true);
               setAssistantOpen((open) => !open);
@@ -268,7 +342,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen bg-slate-50 font-sans antialiased text-slate-900 overflow-hidden">
+    <div className="flex h-screen bg-[#F3F5F2] font-sans antialiased text-[#172638] overflow-hidden">
       {/* Sidebar Navigation */}
       <Sidebar 
         activeTab={activeTab} 
@@ -280,7 +354,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#F3F5F2]">
         {/* Top Header with live FastAPI and independent ChromaDB status */}
         <Header 
           activeTab={activeTab} 
@@ -288,15 +362,18 @@ export default function App() {
           systemStatus={healthStatus}
           ragStatus={ragStats}
           ragError={ragError}
+          projects={projects}
+          selectedScope={selectedScope}
+          onSelectScope={handleSelectScope}
           onNavigate={handleNavigate}
           onToggleSidebar={() => setMobileSidebarOpen((open) => !open)}
           onRefreshStatus={() => fetchGlobalStatus(true)}
           isRefreshing={isRefreshing}
         />
 
-        {/* Scrollable Page Body */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-7xl mx-auto">
+        {/* Scrollable Page Body with balanced top/bottom spacing and clearance for floating Ask AI button */}
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-12 sm:pb-14">
+          <div className="max-w-[1440px] mx-auto">
             {renderActivePage()}
           </div>
         </main>
@@ -309,29 +386,32 @@ export default function App() {
           aria-label="Project Q&A Assistant"
           aria-hidden={!assistantOpen}
           data-testid="assistant-popup"
-          className={`fixed bottom-[5.25rem] right-3 sm:right-6 z-[60] flex h-[min(42rem,calc(100vh-7rem))] w-[calc(100vw-1.5rem)] max-w-[26rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ${
+          className={`fixed bottom-[5.25rem] right-3 sm:right-6 z-[60] flex h-[min(42rem,calc(100vh-7rem))] w-[calc(100vw-1.5rem)] max-w-[27rem] flex-col overflow-hidden rounded-xl border border-[#CED5CC] bg-white shadow-2xl ${
             assistantOpen ? '' : 'hidden'
           }`}
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
-              <MessageSquare className="h-4 w-4 text-indigo-600" />
+          <div className="flex shrink-0 items-center justify-between border-b border-[#24374F] bg-[#172638] px-4 py-3 text-white">
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <MessageSquare className="h-4 w-4 text-[#5FC7B8]" />
               <span>Project Q&amp;A Assistant</span>
             </div>
             <button
               type="button"
               onClick={() => setAssistantOpen(false)}
               aria-label="Close assistant"
-              className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800"
+              className="rounded-md p-1.5 text-[#CBD5E1] transition-colors hover:bg-[#22354D] hover:text-white cursor-pointer"
               data-testid="assistant-popup-close"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden p-2 sm:p-3">
+          <div className="min-h-0 flex-1 overflow-hidden bg-[#F3F5F2] p-2 sm:p-3">
             <AssistantChatPage
               compact
               knowledgeVersion={knowledgeVersion}
+              selectedScope={selectedScope}
+              activeProjectId={activeProjectId}
+              projects={projects}
               onNavigate={(...args) => {
                 setAssistantOpen(false);
                 handleNavigate(...args);
@@ -341,21 +421,26 @@ export default function App() {
         </section>
       )}
 
-      <button
-        type="button"
-        onClick={() => {
-          setAssistantInitialized(true);
-          setAssistantOpen((open) => !open);
-        }}
-        aria-expanded={assistantOpen}
-        aria-controls="project-assistant-popup"
-        aria-label={assistantOpen ? 'Close Ask AI assistant' : 'Open Ask AI assistant'}
-        className="fixed bottom-4 right-3 sm:right-6 z-[60] inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-900/20 transition-colors hover:bg-indigo-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2"
-        data-testid="assistant-floating-trigger"
-      >
-        <MessageSquare className="h-4 w-4" />
-        <span>Ask AI</span>
-      </button>
+      <div className="group fixed bottom-4 right-3 sm:right-6 z-[60] inline-flex max-w-[calc(100vw-1.5rem)] items-center gap-2.5">
+        <span className="inline-flex items-center rounded-full border border-[#DCE1DA] bg-white/95 px-3.5 py-1.5 sm:px-4 sm:py-2 text-[13px] sm:text-sm font-semibold tracking-tight text-[#172638] shadow-sm backdrop-blur-xs whitespace-nowrap transition-all duration-200 group-hover:border-[#0F766E]/40 group-hover:bg-white group-hover:shadow-md">
+          24×7 AI Assistant
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setAssistantInitialized(true);
+            setAssistantOpen((open) => !open);
+          }}
+          aria-expanded={assistantOpen}
+          aria-controls="project-assistant-popup"
+          aria-label={assistantOpen ? 'Close Ask AI assistant' : 'Open Ask AI assistant'}
+          title="Ask AI"
+          className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/25 bg-[#0F766E] text-white shadow-lg shadow-[#0F766E]/30 transition-all duration-200 hover:scale-105 hover:bg-[#138A80] active:scale-95 focus:outline-hidden focus:ring-2 focus:ring-[#0F766E] focus:ring-offset-2 cursor-pointer"
+          data-testid="assistant-floating-trigger"
+        >
+          <Bot className="h-6 w-6 text-white" />
+        </button>
+      </div>
     </div>
   );
 }

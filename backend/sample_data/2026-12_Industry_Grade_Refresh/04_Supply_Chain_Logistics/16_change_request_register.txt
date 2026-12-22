@@ -1,0 +1,26 @@
+# Change Request & Scope Variance Register — Intelligent Supply Chain Visibility and Logistics Optimization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-SC-2026-04
+- Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
+- Organization (Synthetic): BharatGati Freight & Cold-Chain Ltd. (Synthetic Enterprise — Chennai & Bhiwandi)
+- Document ID: SC-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Anita Deshmukh
+- Reviewer & Approver: Manish Tiwari & Ashok Chawla
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: SC-CH-01, SC-BRD-02, SC-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-11-01]: Integrate ULIP Unified Logistics Interface Tracking Feed — Cost Impact: +INR 0.40 Crore, Schedule Impact: +12 days, Proposer: Harish Menon (Included in DEL-02 corridor visibility.)
+- CR-02 [Pending Approval | Submitted: 2026-12-17]: Secondary Domestic BLE Sensor Kit Emergency Purchase — Cost Impact: +INR 1.25 Crore, Schedule Impact: +20 days, Proposer: Ashok Chawla (Triggered by RSK-003 port customs hold.)
+
+## Documented Cross-Source Variances / Conflicts
+- LightGBM Forecast Accuracy & MS-02 Telemetry Readiness — 11_sprint_review_report.docx (Historical Snapshot: 2026-12-08) says: Sprint 4 reported 92% truck stream ping coverage on test bench and forecast MAPE 10.6%. | 08_monthly_progress_report.pdf (Reporting Date: 2026-12-21) says: Field soak on NH-44 exposed LTE handoff packet drops causing MS-02 to slip past 2026-12-15 into 2027-01-22.

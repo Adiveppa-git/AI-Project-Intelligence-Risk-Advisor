@@ -1,0 +1,34 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-10) — Enterprise Workforce and Human Capital Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HR-2026-07
+- Project Title: Enterprise Workforce and Human Capital Management Platform
+- Organization (Synthetic): Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida)
+- Document ID: HR-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-10
+- Author & Responsible Owner: Sunita Bhattacharya
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: HR-PRG-08, HR-SR-11, HR-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-002 [Critical | In progress]: Fix Maharashtra Feb PT & LWF Slab Rounding — Owner: Faisal Khan, Due: 2026-12-15, Dependencies: None
+- ACT-003 [High | In progress]: Migrate SCIM Offboarding to Event-Driven AD Webhook — Owner: Abhishek Khanna, Due: 2027-01-12, Dependencies: ACT-001
+- ACT-004 [Medium | Pending]: Curate 2027 State Statutory Holiday & LWF Lookup — Owner: Unassigned, Due: 2027-01-09, Dependencies: None
+- ACT-005 [Medium | In progress]: Fix Midnight Roster Overtime Anchor Rule — Owner: Devika Sen, Due: 2027-01-15, Dependencies: None
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (Critical): State Professional Tax & LWF rounding mismatch stalls MS-2 Parallel Run #1 — Mitigation: Patch state PT/LWF rounding table and re-run 9,500-payslip synthetic diff.
+- RSK-002 (High): Legacy Active Directory DC sync timeout breaks 15-min SCIM offboarding SLA — Mitigation: Switch SCIM offboarding directly to webhook-triggered AD Graph API.
+- RSK-003 (High): INR 0.95 Crore budget overrun from extended parallel vendor license — Mitigation: Negotiate 60-day bridge extension discount with incumbent payroll vendor.

@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
@@ -15,6 +15,7 @@ from app.services.document_ingestion import (
     DocumentIngestionError,
     DocumentIngestionService,
 )
+from app.services.project_registry import resolve_project_identity
 from app.services.rag_pipeline import RAGPipelineService
 from app.services.vector_store import VectorStoreError
 
@@ -31,11 +32,13 @@ rag_service = RAGPipelineService()
 )
 async def upload_document(
     file: UploadFile = File(...),
+    project_id: str | None = Form(default=None),
+    project_name: str | None = Form(default=None),
 ) -> IngestedDocument:
     content = await file.read(DEFAULT_MAX_FILE_SIZE_BYTES + 1)
     await file.close()
     try:
-        return await run_in_threadpool(ingestion_service.ingest, file.filename, content)
+        document = await run_in_threadpool(ingestion_service.ingest, file.filename, content)
     except DocumentIngestionError as exc:
         message = str(exc)
         code = (
@@ -46,6 +49,21 @@ async def upload_document(
             else 422
         )
         raise HTTPException(status_code=code, detail=message) from exc
+    text_pid, text_ptitle = rag_service._extract_explicit_project_identity(document.text)
+    resolved_pid, _, resolved_pname = resolve_project_identity(
+        explicit_project_id=project_id,
+        explicit_project_name=project_name,
+        extracted_project_id=text_pid,
+        extracted_title_slug=text_ptitle,
+    )
+    if resolved_pid or resolved_pname:
+        document = document.model_copy(
+            update={
+                "project_id": resolved_pid or document.project_id,
+                "project_name": resolved_pname or document.project_name,
+            }
+        )
+    return document
 
 
 @router.get(
@@ -53,9 +71,9 @@ async def upload_document(
     response_model=UploadedDocumentsResponse,
     summary="List all uploaded and indexed documents",
 )
-def list_documents() -> UploadedDocumentsResponse:
+def list_documents(project_id: str | None = None) -> UploadedDocumentsResponse:
     try:
-        docs = rag_service.list_documents()
+        docs = rag_service.list_documents(project_id=project_id)
         total_chunks = sum(d.get("chunk_count", 0) for d in docs)
         return UploadedDocumentsResponse(
             documents=[UploadedDocumentItem(**d) for d in docs],

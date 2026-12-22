@@ -19,6 +19,8 @@ class ProjectChatRequest(BaseModel):
     conversation_history: list[ChatMessage] = Field(default_factory=list)
     document_id: str | None = None
     document_ids: list[str] = Field(default_factory=list)
+    project_id: str | None = None
+    scope_mode: Literal["project", "portfolio"] | None = None
     top_k: int = Field(default=8, ge=1, le=25)
     text: str | None = None
     filename: str | None = None
@@ -62,6 +64,7 @@ class ProjectChatResponse(BaseModel):
         "milestones",
         "deliverables",
         "action_items",
+        "progress_submission",
         "general",
     ] = "general"
     has_sufficient_evidence: bool = True
@@ -70,5 +73,6 @@ class ProjectChatResponse(BaseModel):
     citations: list[ChatCitation] = Field(default_factory=list)
     sources_analyzed: list[str] = Field(default_factory=list)
     follow_up_suggestions: list[str] = Field(default_factory=list)
+    project_id: str | None = None
     project_title: str | None = None
     detected_projects: list[str] = Field(default_factory=list)

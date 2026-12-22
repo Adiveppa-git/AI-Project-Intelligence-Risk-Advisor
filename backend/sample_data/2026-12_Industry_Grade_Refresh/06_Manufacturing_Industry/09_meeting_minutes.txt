@@ -1,0 +1,46 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — Smart Manufacturing and Industrial IoT Monitoring Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-MF-2026-06
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Organization (Synthetic): Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan)
+- Document ID: MF-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-17
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-17
+- Author & Responsible Owner: Rajendra Kulkarni
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: MF-PRG-08, MF-BLK-14, MF-ACT-17
+- Meeting ID: MTG-MF-2026-12-18
+- Meeting Date: 2026-12-17
+- Attendees: Rajendra Kulkarni (Manufacturing IT Program Manager), Priyanka Rao (MES / Manufacturing Process Analyst), Venkatesh Murthy (OT/IoT Edge Architect), Dr. Arvind Narayan (Industrial ML Engineer), Meera Krishnan (IIoT Data & Backend Developer), Kunal Deshmukh (Plant Floor HMI / Dashboard Developer), Supriya Hegde (Plant Operations & Reliability Manager), Samir Abbas (IIoT QA & PLC Validation Engineer)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: Plant 4 OEM OPC-UA license key activation delayed by 2 weeks (Owner: Venkatesh Murthy, Severity: Medium, Target: 2027-01-15, State: Active / Tracked).
+
+## Risks Raised & Reviewed
+- RSK-001 (Dependency | Medium | P:3 I:3): Plant 4 legacy stamping press OEM OPC-UA firmware license lead-time delay — Owner: Venkatesh Murthy; Mitigation: Pre-stage Modbus/TCP read gateway on test bench as interim adapter..
+- RSK-002 (Bottleneck | Medium | P:2 I:3): SPC Bench 4 Bluetooth caliper pairing interference near high-voltage welders — Owner: Samir Abbas; Mitigation: Mount wired USB-RS232 serial bridge at SPC Bench 4..
+- RSK-003 (Budget | Low | P:2 I:2): CMMS API concurrent user seat license quota near threshold across 4 plants — Owner: Meera Krishnan; Mitigation: Convert work-order integration to dedicated headless service account..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Trigger operator downtime reason popup only for stops > 120 seconds (Decision Maker: Priyanka Rao, Target Date: 2026-10-14).
+- DEC-002 [Pending Approval]: Approve wired USB-RS232 SPC Bench 4 bridge vs industrial BLE repeater (Decision Maker: Supriya Hegde, Target Date: 2027-01-05).
+
+## Action Items
+- ACT-001: Venkatesh Murthy — Commission DMZ MQTT Gateways (Plants 1-3) (Deliverable: DEL-01, Due: 2026-09-28, Priority: Critical, Status: Completed).
+- ACT-002: Kunal Deshmukh — Deploy 3-Shift OEE Andon Dashboards (Deliverable: DEL-02, Due: 2026-11-10, Priority: High, Status: Completed).
+- ACT-003: Dr. Arvind Narayan — Enable Spindle Vibration FFT -> CMMS Bridge (Deliverable: DEL-03, Due: 2026-12-09, Priority: High, Status: Completed).
+- ACT-004: Venkatesh Murthy — Install Plant 4 Modbus/OPC-UA Gateway & Calibrate (Deliverable: DEL-04, Due: 2027-01-25, Priority: Medium, Status: In progress).
+- ACT-005: Samir Abbas — Switch SPC Bench 4 to Wired Serial Caliper Adapter (Deliverable: DEL-04, Due: 2027-01-12, Priority: Low, Status: Pending).

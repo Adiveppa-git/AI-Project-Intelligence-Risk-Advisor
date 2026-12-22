@@ -146,6 +146,16 @@ export function getDashboardReportData(report) {
     ? blockerAnalysis.action_items
     : null;
   const actionStatusCounts = computeActionStatusCounts(actionItems);
+  const unassignedActionsCount = actionItems
+    ? actionItems.filter((item) => {
+        const owner = String(
+          item?.assigned_person ?? item?.assignee ?? item?.assigned_owner ?? item?.owner ?? ''
+        )
+          .trim()
+          .toLowerCase();
+        return !owner || owner === 'unassigned' || owner === 'unknown' || owner === 'not specified';
+      }).length
+    : null;
   const statuses = actionItems?.map((item) =>
     getMeaningfulString(item?.current_status ?? item?.status)?.toLowerCase() || null
   );
@@ -188,6 +198,7 @@ export function getDashboardReportData(report) {
     pendingDecisions,
     actionItems,
     actionStatusCounts,
+    unassignedActionsCount,
     pendingActionCount,
     scopeSummary: hasScopeFields
       ? {
@@ -204,13 +215,33 @@ export function getDashboardReportData(report) {
   };
 }
 
+function getNumericRiskScore(risk) {
+  if (typeof risk?.risk_score === 'number' && Number.isFinite(risk.risk_score)) {
+    return risk.risk_score;
+  }
+  if (
+    typeof risk?.probability === 'number' &&
+    Number.isFinite(risk.probability) &&
+    typeof risk?.impact === 'number' &&
+    Number.isFinite(risk.impact)
+  ) {
+    return risk.probability * risk.impact;
+  }
+  return -1;
+}
+
 export function sortRisksBySeverity(risks) {
   const severityOrder = new Map(VALID_SEVERITIES.map((severity, index) => [severity.toLowerCase(), index]));
   return [...risks].sort((a, b) => {
     const severityA = getMeaningfulString(a?.severity)?.toLowerCase();
     const severityB = getMeaningfulString(b?.severity)?.toLowerCase();
-    return (severityOrder.get(severityA) ?? VALID_SEVERITIES.length) -
+    const rankDiff =
+      (severityOrder.get(severityA) ?? VALID_SEVERITIES.length) -
       (severityOrder.get(severityB) ?? VALID_SEVERITIES.length);
+    if (rankDiff !== 0) {
+      return rankDiff;
+    }
+    return getNumericRiskScore(b) - getNumericRiskScore(a);
   });
 }
 
@@ -302,13 +333,21 @@ export function buildOverviewSummaryText(report, reportData) {
     Array.isArray(reportData.milestones) &&
     reportData.milestones.some((m) => Boolean(getMeaningfulString(m?.status)));
 
-  if (hasExplicitMilestoneStatus && delayedMilestones.length > 0) {
+  if (hasExplicitMilestoneStatus && delayedMilestones.length > 0 && forecasts.length > 0) {
     sentences.push(
-      `Delivery forecasts indicate potential delays across ${pluralizeCount(delayedMilestones.length, 'milestone')}.`
+      `Delivery forecasts indicate ${delayedMilestones.length} ${
+        delayedMilestones.length === 1 ? 'milestone' : 'milestones'
+      } delayed or overdue across ${pluralizeCount(forecasts.length, 'schedule forecast')}.`
+    );
+  } else if (hasExplicitMilestoneStatus && delayedMilestones.length > 0) {
+    sentences.push(
+      `Delivery status indicates ${delayedMilestones.length} ${
+        delayedMilestones.length === 1 ? 'milestone' : 'milestones'
+      } delayed or overdue.`
     );
   } else if (forecasts.length > 0) {
     sentences.push(
-      `Delivery forecasts indicate potential delays across ${pluralizeCount(forecasts.length, 'milestone')}.`
+      `Delivery forecasts indicate potential delays across ${pluralizeCount(forecasts.length, 'schedule forecast')}.`
     );
   }
 

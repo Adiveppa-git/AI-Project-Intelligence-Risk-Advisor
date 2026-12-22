@@ -1,0 +1,34 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-08) — 5G Network Operations and Service Assurance Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-TN-2026-05
+- Project Title: 5G Network Operations and Service Assurance Platform
+- Organization (Synthetic): TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR)
+- Document ID: TN-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-08
+- Author & Responsible Owner: Ramesh Shetty
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: TN-PRG-08, TN-SR-11, TN-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-002 [Critical | In progress]: Implement Vendor-B SNMPv3/LLDP Topology Bridge — Owner: Naveen Choudhary, Due: 2026-12-29, Dependencies: ACT-001
+- ACT-003 [Critical | In progress]: Tune ClickHouse Cardinality & ZSTD Compression — Owner: Shalini Saxena, Due: 2026-12-18, Dependencies: ACT-001
+- ACT-004 [High | Pending]: Submit DoT Management VRF ACL Security Request — Owner: Unassigned, Due: 2026-12-30, Dependencies: None
+- ACT-005 [Medium | In progress]: Fix NOC Heatmap 6-Hour Canvas Leak — Owner: Pallavi Gokhale, Due: 2027-01-12, Dependencies: None
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (Critical): Vendor-B unmapped optical rings cap Neo4j alarm compression at 52% vs 82% target — Mitigation: Implement Raghavendra Rao's SNMPv3 LLDP topology bridge workaround.
+- RSK-002 (Critical): ClickHouse heap exhaustion during simulated 45,000 events/sec fiber-cut storm — Mitigation: Normalize low-value interface UUID labels and expand ClickHouse shards.
+- RSK-003 (High): INR 3.60 Crore infrastructure cost overrun from unplanned ClickHouse expansion — Mitigation: Apply ZSTD(3) column compression and reserved cluster tiering.

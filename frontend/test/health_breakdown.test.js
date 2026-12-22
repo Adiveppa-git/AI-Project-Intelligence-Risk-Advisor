@@ -1,7 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   getClassificationStyle,
@@ -337,11 +339,164 @@ describe('Milestone 3 Phase 1.2: Health Breakdown Frontend Integration Tests', (
         'Detected 14 risk finding(s): 3 Schedule, 1 Budget, 2 Dependency, 2 Resource, 2 Delivery, and 4 Bottleneck.'
       )
     );
-    assert.ok(reconciled.includes('across 4 schedule forecast(s).'));
+    assert.ok(reconciled.includes('across 4 schedule forecasts.'));
     assert.ok(!reconciled.includes('(3 schedule, 1 budget)'));
     assert.ok(!reconciled.includes('on 4 milestone(s).'));
 
+    const sampleMilestones = [
+      { milestone_id: 'MLS-001', status: 'completed' },
+      { milestone_id: 'MLS-002', status: 'delayed' },
+      { milestone_id: 'MLS-003', status: 'overdue' },
+    ];
+    const reconciledWithMilestones = formatExecutiveSynthesis(
+      rawLegacySummary,
+      sampleRisks,
+      sampleForecasts,
+      sampleMilestones,
+    );
+    assert.ok(
+      reconciledWithMilestones.includes('2 milestones delayed or overdue across 4 schedule forecasts.')
+    );
+
     // Genuine milestone filter counts only actual milestone entries (2 of 4 here)
     assert.equal(countGenuineMilestoneForecasts(sampleForecasts), 2);
+  });
+
+  it('renders zero-floor penalty saturation explanation and forecast source traceability in real React SSR HTML', async () => {
+    const frontendDir = path.resolve(__dirname, '..');
+    const require = createRequire(path.join(frontendDir, 'package.json'));
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const { rolldown } = require('rolldown');
+
+    const tmpBundle = path.join(os.tmpdir(), `multi_agent_health_ssr_${process.pid}_${Date.now()}.cjs`);
+    const bundle = await rolldown({
+      input: path.join(frontendDir, 'src/pages/MultiAgentPage.jsx'),
+      external: ['react', 'react-dom', 'lucide-react'],
+      transform: { define: { 'import.meta': '{}' } },
+    });
+
+    try {
+      await bundle.write({ file: tmpBundle, format: 'cjs', exports: 'default' });
+      await bundle.close();
+
+      const moduleNode = require('node:module');
+      const prevNodePath = process.env.NODE_PATH;
+      process.env.NODE_PATH = path.join(frontendDir, 'node_modules');
+      moduleNode.Module._initPaths();
+      let MultiAgentPage;
+      try {
+        MultiAgentPage = require(tmpBundle);
+      } finally {
+        process.env.NODE_PATH = prevNodePath || '';
+        moduleNode.Module._initPaths();
+      }
+
+      const preloadedData = {
+        project_title: 'Enterprise Cloud Analytics Platform (ECAP)',
+        project_health: 'Critical',
+        overall_health_score: 18,
+        overall_health_status: 'Critical',
+        executive_summary:
+          "Consolidated Project Intelligence Report for 'Enterprise Cloud Analytics Platform (ECAP)'. Overall Project Health: Critical.",
+        health_breakdown: {
+          scope_clarity: {
+            name: 'Scope Clarity',
+            score: 90,
+            weight: 0.2,
+            weighted_contribution: 18.0,
+            status: 'Healthy',
+            positive_factors: ['Identified 8 distinct project objective(s).'],
+            negative_factors: ['3 pending deliverable(s) require scope/delivery completion (-9 pts).'],
+            explanation: 'Scope Clarity scored 90/100 (Healthy).',
+          },
+          timeline_risk: {
+            name: 'Timeline Risk',
+            score: 0,
+            weight: 0.4,
+            weighted_contribution: 0.0,
+            status: 'Critical',
+            positive_factors: [],
+            negative_factors: ['3 schedule risk(s) detected (0 Critical, 3 High; -42 pts).'],
+            explanation:
+              'Timeline Risk scored 0/100 (Critical); raw calculated score -38/100 was clamped at the 0/100 zero-floor.',
+          },
+          blocker_impact: {
+            name: 'Blocker Impact',
+            score: 0,
+            weight: 0.4,
+            weighted_contribution: 0.0,
+            status: 'Critical',
+            positive_factors: [],
+            negative_factors: ['3 active blocker(s) detected (-65 pts; cap -65 max).'],
+            explanation:
+              'Blocker Impact scored 0/100 (Critical); raw calculated score -5/100 was clamped at the 0/100 zero-floor.',
+          },
+          overall_score: 18,
+          classification: 'Critical',
+          scoring_rationale:
+            'Overall Health Score = 18/100 (Critical), derived from weighted dimensions: Scope Clarity 90/100 × 20% (18.00) + Timeline Risk 0/100 × 40% (0.00) + Blocker Impact 0/100 × 40% (0.00) = 18.00.',
+        },
+        risk_analysis: {
+          overall_risk_level: 'Critical',
+          risks: [
+            {
+              risk_id: 'RSK-007',
+              title: 'Database migration staging run delayed',
+              category: 'Bottleneck',
+              severity: 'High',
+              supporting_evidence: [{ filename: 'meeting_notes.txt' }, { filename: 'task_list.csv' }],
+            },
+          ],
+          delayed_milestones_forecast: [
+            {
+              milestone_name: 'Database migration',
+              actual_deadline: 'Date not specified',
+              forecasted_date: 'Date not specified',
+              delay_severity: 'Medium',
+              predicted_delay_reason:
+                "Schedule risk/delay indicator detected: 'Activity: Database migration staging run is delayed by 10 days (Risk ID: RSK-007).' Target date not stated in source.",
+              supporting_evidence: [{ filename: 'meeting_notes.txt', snippet: 'Activity: Database migration...' }],
+            },
+          ],
+        },
+        blocker_analysis: {
+          action_items: [
+            {
+              action_id: 'ACT-009',
+              description: 'Execute Staging Database Migration',
+              deadline: '2026-09-30',
+              source_document: 'task_list.csv',
+            },
+          ],
+        },
+      };
+
+      const healthHtml = renderToStaticMarkup(
+        React.createElement(MultiAgentPage, {
+          focusView: 'health',
+          preloadedData,
+        })
+      );
+      assert.ok(healthHtml.includes('3 pending deliverable(s) require scope/delivery completion (-9 pts).'));
+      assert.ok(healthHtml.includes('0/100 indicates penalty saturation at the floor'));
+
+      const risksHtml = renderToStaticMarkup(
+        React.createElement(MultiAgentPage, {
+          focusView: 'health',
+          preloadedData,
+          initialTab: 'risks',
+        })
+      );
+      assert.ok(risksHtml.includes('Date not specified in activity record'));
+      assert.ok(risksHtml.includes('meeting_notes.txt'));
+      assert.ok(risksHtml.includes('Related task deadline (task_list.csv):'));
+      assert.ok(risksHtml.includes('ACT-009 — Execute Staging Database Migration'));
+      assert.ok(risksHtml.includes('2026-09-30'));
+      assert.ok(healthHtml.includes('mt-2.5 flex justify-end'));
+      assert.ok(!healthHtml.includes('pb-12 sm:pb-16'));
+    } finally {
+      fs.rmSync(tmpBundle, { force: true });
+    }
   });
 });

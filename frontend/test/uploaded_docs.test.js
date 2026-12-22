@@ -10,7 +10,12 @@ import {
   computeDocumentStats,
   extractSelectedFiles,
   validateSelectedFiles,
+  getFileExtension,
   runSequentialFileOperations,
+  createInitialBatchProgress,
+  applyBatchProgressStart,
+  applyBatchProgressComplete,
+  getUploadedDocumentDetails,
 } from '../src/utils/documentUtils.js';
 import { getFileFormatBadge } from '../src/utils/evidenceProvenance.js';
 
@@ -241,7 +246,7 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
     });
   });
 
-  describe('Uploaded Documents Initial Slicing and View All Toggle Logic', () => {
+  describe('Uploaded Documents Scrollable List Rendering (No Toggle)', () => {
     const mockDocs = [
       { document_id: '1', filename: 'doc1.pdf', chunk_count: 3 },
       { document_id: '2', filename: 'doc2.docx', chunk_count: 2 },
@@ -251,35 +256,25 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       { document_id: '6', filename: 'doc6.docx', chunk_count: 2 },
     ];
 
-    it('initially limits display to top 3 documents when list has more than 3 items', () => {
-      const showAllDocs = false;
-      const displayedDocs = showAllDocs ? mockDocs : mockDocs.slice(0, 3);
-      assert.equal(displayedDocs.length, 3);
-      assert.deepEqual(displayedDocs.map(d => d.filename), ['doc1.pdf', 'doc2.docx', 'doc3.csv']);
-    });
+    it('renders all uploaded documents inside the scrollable list without View All / Show Less slicing', () => {
+      const stats = computeDocumentStats({
+        total_documents: mockDocs.length,
+        total_chunks: mockDocs.reduce((sum, d) => sum + d.chunk_count, 0),
+        documents: mockDocs,
+      });
+      assert.equal(stats.documents.length, 6);
+      assert.deepEqual(
+        stats.documents.map((d) => d.filename),
+        ['doc1.pdf', 'doc2.docx', 'doc3.csv', 'doc4.txt', 'doc5.pdf', 'doc6.docx']
+      );
 
-    it('displays all documents when showAllDocs toggle is true', () => {
-      const showAllDocs = true;
-      const displayedDocs = showAllDocs ? mockDocs : mockDocs.slice(0, 3);
-      assert.equal(displayedDocs.length, 6);
-      assert.equal(displayedDocs[5].filename, 'doc6.docx');
-    });
-
-    it('correctly calculates remaining items count for View All button', () => {
-      const remainingCount = mockDocs.length - 3;
-      assert.equal(remainingCount, 3);
-      const buttonText = `View All (${mockDocs.length} Documents) • +${remainingCount} more`;
-      assert.equal(buttonText, 'View All (6 Documents) • +3 more');
-    });
-
-    it('does not require toggle button when list has 3 or fewer documents', () => {
-      const shortList = mockDocs.slice(0, 3);
-      const shouldShowButton = shortList.length > 3;
-      assert.equal(shouldShowButton, false);
-
-      const showAll = false;
-      const displayedDocs = showAll ? shortList : shortList.slice(0, 3);
-      assert.equal(displayedDocs.length, 3);
+      const uploadSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+        'utf8'
+      );
+      assert.ok(uploadSrc.includes('overflow-y-auto'));
+      assert.ok(uploadSrc.includes('uploadedDocs.map('));
+      assert.doesNotMatch(uploadSrc, /Show Less|View All|showAllDocs|displayedDocs|uploaded-docs-toggle/);
     });
 
     it('formats document and indexed chunk counts with correct singular/plural badges', () => {
@@ -300,13 +295,13 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       assert.equal(chunkBadgePlural, '17 Indexed Chunks');
     });
 
-    it('maps backend IngestedDocument text and uploaded_at fields cleanly in DocumentUpload', () => {
+    it('maps backend IngestedDocument text cleanly in DocumentUpload without rendering Parsed Document Metadata card', () => {
       const uploadSrc = fs.readFileSync(
         path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
         'utf8'
       );
       assert.ok(uploadSrc.includes('uploadResult?.extracted_text ?? uploadResult?.text'));
-      assert.ok(uploadSrc.includes('uploadResult.created_at || uploadResult.uploaded_at'));
+      assert.doesNotMatch(uploadSrc, /Parsed Document Metadata|Upload a file to inspect its parsed metadata\.|FileCheck/);
     });
 
     it('supports multiple PDF, DOCX, CSV, and TXT selection and sequential batch processing in DocumentUpload', async () => {
@@ -413,11 +408,9 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       assert.ok(uploadSrc.includes('validateSelectedFiles'));
       assert.ok(uploadSrc.includes('handleRemoveSelectedFile'));
       assert.ok(uploadSrc.includes('handleClearSelectedFiles'));
-      assert.ok(uploadSrc.includes('Detected Title'));
-      assert.ok(uploadSrc.includes('Project Name'));
-      assert.ok(uploadSrc.includes('Detected Dates'));
-      assert.ok(uploadSrc.includes('Extracted At'));
-      assert.ok(!uploadSrc.includes('Ingested At'));
+      assert.ok(uploadSrc.includes('Supported Formats Specification'));
+      assert.ok(uploadSrc.includes('Uploaded Documents'));
+      assert.ok(uploadSrc.includes('api.uploadDocument'));
       assert.ok(uploadSrc.includes('Partial Metadata Extraction'));
 
       const validation = validateSelectedFiles([
@@ -438,6 +431,138 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
         'utf8'
       );
       assert.match(multiAgentSrc, /knownDocIdsRef/);
+    });
+  });
+
+  describe('Document Ingestion UI & UX Improvements (15 Scenarios)', () => {
+    it('supports single PDF, multi-format selection, unsupported rejection, and same-batch deduplication', () => {
+      const singlePdf = validateSelectedFiles([{ name: 'project_charter.pdf', size: 9378 }]);
+      assert.equal(singlePdf.validFiles.length, 1);
+      assert.equal(singlePdf.rejectedFiles.length, 0);
+      assert.equal(singlePdf.duplicateFiles.length, 0);
+      assert.equal(singlePdf.errorMessage, null);
+      assert.equal(getFileExtension('project_charter.pdf'), '.pdf');
+
+      const multiWithDupAndBad = validateSelectedFiles([
+        { name: 'charter.pdf', size: 2048 },
+        { name: 'charter.pdf', size: 2048 },
+        { name: 'progress.docx', size: 4096 },
+        { name: 'tasks.csv', size: 1024 },
+        { name: 'notes.txt', size: 512 },
+        { name: 'diagram.png', size: 900 },
+      ]);
+      assert.equal(multiWithDupAndBad.validFiles.length, 4);
+      assert.equal(multiWithDupAndBad.duplicateFiles.length, 1);
+      assert.equal(multiWithDupAndBad.rejectedFiles.length, 1);
+      assert.equal(multiWithDupAndBad.totalBytes, 7680);
+      assert.match(multiWithDupAndBad.errorMessage, /diagram\.png/);
+      assert.match(multiWithDupAndBad.errorMessage, /Duplicate file selection ignored for charter\.pdf/);
+    });
+
+    it('tracks honest per-document progress, partial failures, duplicates, and chunk totals', async () => {
+      const batchFiles = [
+        { name: 'charter.pdf', size: 2048 },
+        { name: 'broken.docx', size: 1024 },
+        { name: 'tasks.csv', size: 512 },
+      ];
+      let progress = createInitialBatchProgress('index', batchFiles);
+      assert.equal(progress.total, 3);
+      assert.equal(progress.completed, 0);
+      assert.equal(progress.percent, 0);
+      assert.equal(progress.active, true);
+      assert.deepEqual(progress.items.map((i) => i.status), ['pending', 'pending', 'pending']);
+
+      await runSequentialFileOperations(
+        batchFiles,
+        async (item) => {
+          if (item.name === 'broken.docx') {
+            throw new Error('Corrupt DOCX archive');
+          }
+          if (item.name === 'tasks.csv') {
+            return { ingestion_status: 'duplicate_unchanged', chunks_created: 0, document: { filename: item.name, version: 1 } };
+          }
+          return { ingestion_status: 'indexed', chunks_created: 5, document: { filename: item.name, version: 1 } };
+        },
+        {
+          onItemStart: (info) => {
+            progress = applyBatchProgressStart(progress, info);
+          },
+          onItemComplete: (entry, info) => {
+            progress = applyBatchProgressComplete(progress, entry, info);
+          },
+        }
+      );
+
+      assert.equal(progress.active, false);
+      assert.equal(progress.completed, 3);
+      assert.equal(progress.succeeded, 2);
+      assert.equal(progress.failed, 1);
+      assert.equal(progress.percent, 100);
+      assert.equal(progress.totalChunksCreated, 5);
+      assert.equal(progress.items[0].status, 'indexed');
+      assert.equal(progress.items[0].chunksCreated, 5);
+      assert.equal(progress.items[1].status, 'failed');
+      assert.equal(progress.items[1].error, 'Corrupt DOCX archive');
+      assert.equal(progress.items[2].status, 'duplicate');
+    });
+
+    it('formats expandable uploaded document details strictly from real backend fields without inventing metadata', () => {
+      const realDoc = {
+        document_id: '643687e3-787f-558c-a0fe-6ab091fc54a2',
+        filename: 'project_charter.pdf',
+        file_type: 'pdf',
+        file_size_bytes: 9378,
+        uploaded_at: '2026-12-19 07:33:24.784453+00:00',
+        chunk_count: 3,
+        status: 'Indexed',
+        content_hash: '98d82a4e',
+        version: 1,
+      };
+      const details = getUploadedDocumentDetails(realDoc);
+      assert.equal(details.filename, 'project_charter.pdf');
+      assert.equal(details.format, '.pdf');
+      assert.equal(details.size, '9.2 KB');
+      assert.equal(details.status, 'Indexed');
+      assert.equal(details.chunkCount, 3);
+      assert.equal(details.version, 1);
+      assert.ok(details.extractedAt && details.extractedAt !== 'Not available');
+      assert.equal(details.metadataEntries.length, 0);
+      assert.equal(details.processingError, null);
+
+      const errorDocDetails = getUploadedDocumentDetails({
+        document_id: 'doc-err',
+        filename: 'empty.txt',
+        file_type: 'txt',
+        file_size_bytes: 0,
+        chunk_count: 0,
+        status: 'Failed',
+        processing_error: 'Document contains no extractable text.',
+      });
+      assert.equal(errorDocDetails.size, '0 B');
+      assert.equal(errorDocDetails.extractedAt, 'Not available');
+      assert.equal(errorDocDetails.processingError, 'Document contains no extractable text.');
+    });
+
+    it('wires file preview, in-flight click guards, expandable details, Delete All binary notice, and sample presets in DocumentUpload', () => {
+      const uploadSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+        'utf8'
+      );
+      assert.ok(uploadSrc.includes('data-testid="selected-files-preview"'));
+      assert.ok(uploadSrc.includes('Clear Selection'));
+      assert.ok(uploadSrc.includes('handleRemoveRejectedFile'));
+      assert.ok(uploadSrc.includes('actionInFlightRef'));
+      assert.ok(uploadSrc.includes('deleteAllInFlightRef'));
+      assert.ok(uploadSrc.includes('disabled={files.length === 0 || isProcessing}'));
+      assert.ok(uploadSrc.includes('role="progressbar"'));
+      assert.ok(uploadSrc.includes('data-testid="uploaded-doc-details"'));
+      assert.ok(uploadSrc.includes('toggleDocExpanded'));
+      assert.ok(uploadSrc.includes('Confirm Delete'));
+      assert.ok(uploadSrc.includes('Original uploaded binary files are not stored by this application.'));
+      assert.ok(uploadSrc.includes('handleSelectPreset'));
+      assert.ok(uploadSrc.includes('handleDeleteDoc'));
+      assert.ok(!uploadSrc.includes('pb-12 sm:pb-16'));
+      assert.ok(uploadSrc.includes('className="space-y-6"'));
     });
   });
 });

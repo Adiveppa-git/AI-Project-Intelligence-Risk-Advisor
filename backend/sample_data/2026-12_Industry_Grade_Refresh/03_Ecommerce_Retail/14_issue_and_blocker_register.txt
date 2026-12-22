@@ -1,0 +1,31 @@
+# Issue and Blocker Register — Omnichannel Retail Intelligence and Order Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-EC-2026-03
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Organization (Synthetic): VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru)
+- Document ID: EC-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Aditi Sengupta & Ritika Malhotra
+- Reviewer & Approver: Devendra Patel
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: EC-MTG-09, EC-RSK-15, EC-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: Medium | Status: Upcoming / Tracked]: Backup PSP sandbox webhook IP whitelist update pending Ops confirmation before Jan-14 chaos drill (Owner: Gaurav Mishra, Deliverable: DEL-05, Target: 2027-01-09, Evidence: 14_issue_and_blocker_register.txt)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: Low | State: In progress]: 2 minor visual alignment issues on Safari mobile gift-wrap toggle (Owner: Pranav Kulkarni)
+
+## Pending Management Decisions
+- DEC-003 [Pending Decision]: Confirm Jan-14 pre-sale freeze date for optional merchandising banner edits (Decision Maker: Aditi Sengupta, Target Date: 2027-01-05)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

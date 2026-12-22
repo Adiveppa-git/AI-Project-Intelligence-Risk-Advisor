@@ -599,3 +599,118 @@ def test_concurrent_five_format_indexing_and_health_checks_succeed_cleanly(
     assert dup_res.status_code == 201
     assert dup_res.json()["ingestion_status"] == "duplicate_unchanged"
     assert TestClient(app).get("/api/documents").json()["total_chunks"] == docs_res["total_chunks"]
+
+
+def test_retrieve_for_analysis_covers_full_scoped_corpus_without_duplicates(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+) -> None:
+    """Multi-agent analysis retrieval covers all scoped chunks cleanly without duplicates or noise leaks."""
+    service = RAGPipelineService(
+        chunk_size=120,
+        chunk_overlap=20,
+        storage_path=tmp_path / "analysis-retrieval-chroma",
+    )
+    service.embedding_service = embedding_service
+
+    # Register spanning 4 chunks + charter + unrelated noise document
+    long_register = "\n".join(
+        f"Row {i}: Record ID: MS-0{i}; Record Type: Milestone; Title: Stage Gate {i}; Planned Date: 2026-10-{10+i:02d}; Status: Pending"
+        for i in range(1, 7)
+    )
+    reg_doc, reg_chunks = service.index_document(make_document("13_deliverable_and_milestone_register.csv", long_register))
+    charter_doc, ch_chunks = service.index_document(make_document("01_project_charter.pdf", "Project Title: Banking Platform\nObjectives:\n- Modernize core ledger."))
+    noise_doc, _ = service.index_document(make_document("cafeteria_menu.txt", "Monday lunch menu: vegetable biryani and curd rice."))
+
+    assert reg_chunks >= 3
+    scoped = service.retrieve_for_analysis(
+        "project scope milestones risks blockers",
+        top_k=2,
+        document_ids=[reg_doc.document_id, charter_doc.document_id],
+        max_chunks=150,
+    )
+    chunk_ids = [c.chunk_id for c in scoped]
+    assert len(chunk_ids) == len(set(chunk_ids))  # zero duplicate chunk IDs
+    assert len(scoped) == reg_chunks + ch_chunks
+    assert noise_doc.document_id not in {c.document_id for c in scoped}
+
+    # Unscoped analysis excludes unrelated noise document via relevance threshold
+    unscoped = service.retrieve_for_analysis("Banking Platform milestones objectives", top_k=5, max_chunks=150)
+    assert noise_doc.document_id not in {c.document_id for c in unscoped}
+
+
+def test_identical_filename_project_aware_isolation_and_versioning(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+) -> None:
+    """Verify all 5 identical-filename cases: update, coexist, deduplicate, missing identity, and ECAP compat."""
+    service = RAGPipelineService(
+        chunk_size=1000,
+        chunk_overlap=150,
+        storage_path=tmp_path / "identical-fn-chroma",
+    )
+    service.embedding_service = embedding_service
+
+    # 1. Index Project A charter
+    bank_v1 = make_document(
+        "01_project_charter.pdf",
+        "- Project ID: PRJ-BF-2026-01\n- Project Title: Enterprise Digital Banking Modernization Platform\nCore DB2 ledger scope v1.",
+    )
+    d_bank_1, _, meta_1 = service.index_document_with_result(bank_v1)
+    assert meta_1["ingestion_status"] == "indexed"
+
+    # Case 3: Same project + identical content -> deduplicate (duplicate_unchanged)
+    _, _, meta_dup = service.index_document_with_result(
+        make_document("01_project_charter.pdf", bank_v1.text)
+    )
+    assert meta_dup["duplicate_detected"] is True
+    assert meta_dup["ingestion_status"] == "duplicate_unchanged"
+    assert len(service.list_documents()) == 1
+
+    # Case 2: Different project + identical filename -> coexists cleanly without overwriting Project A
+    ecom_doc = make_document(
+        "01_project_charter.pdf",
+        "- Project ID: PRJ-EC-2026-03\n- Project Title: Omnichannel Retail Intelligence and Order Management Platform\nRetail BOPIS checkout scope.",
+    )
+    d_ecom, _, meta_ecom = service.index_document_with_result(ecom_doc)
+    assert meta_ecom["ingestion_status"] == "indexed"
+    assert meta_ecom["replaced_previous_version"] is False
+    assert d_ecom.document_id != d_bank_1.document_id
+    assert len(service.list_documents()) == 2
+
+    # Case 1: Same project + same filename + changed content -> updates ONLY Project A cleanly
+    bank_v2 = make_document(
+        "01_project_charter.pdf",
+        "- Project ID: PRJ-BF-2026-01\n- Project Title: Enterprise Digital Banking Modernization Platform\nUpdated core DB2 ledger scope v2.",
+    )
+    d_bank_2, _, meta_bank_v2 = service.index_document_with_result(bank_v2)
+    assert meta_bank_v2["ingestion_status"] == "updated"
+    assert meta_bank_v2["replaced_previous_version"] is True
+    assert meta_bank_v2["previous_version"] == 1
+    assert d_bank_2.document_id == d_bank_1.document_id
+    docs_now = {d["document_id"]: d for d in service.list_documents()}
+    assert len(docs_now) == 2
+    assert docs_now[d_bank_1.document_id]["version"] == 2
+    assert docs_now[d_ecom.document_id]["version"] == 1
+
+    # Case 4: Missing project identity preserves filename-based fallback without guessing
+    anon_v1 = make_document("notes.txt", "Generic meeting summary line one.")
+    anon_v2 = make_document("notes.txt", "Generic meeting summary updated line two.")
+    a1, _, _ = service.index_document_with_result(anon_v1)
+    a2, _, meta_a2 = service.index_document_with_result(anon_v2)
+    assert a1.document_id == a2.document_id
+    assert meta_a2["ingestion_status"] == "updated"
+    assert meta_a2["replaced_previous_version"] is True
+
+    # Case 5: ECAP incremental upload compatibility on existing sample document
+    from pathlib import Path
+    from app.services.document_ingestion import DocumentIngestionService
+    ecap_sample = (Path(__file__).resolve().parents[1] / "sample_data" / "project_charter.pdf").read_bytes()
+    ecap_v1 = DocumentIngestionService().ingest("project_charter.pdf", ecap_sample)
+    e1, _, _ = service.index_document_with_result(ecap_v1)
+    ecap_v2 = ecap_v1.model_copy(update={"text": ecap_v1.text + "\nUpdated Milestone 3 status check.", "content_hash": None})
+    e2, _, meta_e2 = service.index_document_with_result(ecap_v2)
+    assert e1.document_id == e2.document_id
+    assert meta_e2["ingestion_status"] == "updated"
+
+

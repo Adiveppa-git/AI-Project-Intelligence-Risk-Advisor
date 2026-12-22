@@ -1,0 +1,26 @@
+# Change Request & Scope Variance Register — 5G Network Operations and Service Assurance Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-TN-2026-05
+- Project Title: 5G Network Operations and Service Assurance Platform
+- Organization (Synthetic): TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR)
+- Document ID: TN-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Farah Siddiqui
+- Reviewer & Approver: Ramesh Shetty & Sanjay Verma
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: TN-CH-01, TN-BRD-02, TN-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-12-12]: Add SNMPv3/LLDP Vendor-B Optical Bridge Module — Cost Impact: +INR 0.55 Crore, Schedule Impact: +20 days, Proposer: Raghavendra Rao (Required under DEC-001 due to Vendor-B missing YANG export.)
+- CR-02 [Pending Approval | Submitted: 2026-12-18]: Expand Delhi NCR ClickHouse Memory Cluster — Cost Impact: +INR 3.05 Crore, Schedule Impact: +10 days, Proposer: Ramesh Shetty (Linked to DEC-002 and RSK-003.)
+
+## Documented Cross-Source Variances / Conflicts
+- Root-Cause Compression Target vs Interim Optical Workaround Scope — 01_project_charter.pdf (Baseline v1.0, 2026-04-22) says: Charter assumes direct OpenConfig YANG optical ingestion achieving >= 82% compression by 2026-12-10. | 08_monthly_progress_report.pdf (2026-12-21) says: Actual compression remains 52% past 2026-12-10; workaround bridge targets 82% re-test only by 2027-01-30.

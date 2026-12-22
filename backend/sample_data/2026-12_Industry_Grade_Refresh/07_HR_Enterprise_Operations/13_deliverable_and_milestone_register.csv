@@ -1,0 +1,10 @@
+Record ID,Record Type,Title,Owner,Planned Date,Forecast Date,Actual Completion Date,Status,Timeline Classification,Linked Objectives,Acceptance Criteria,Source Evidence
+DEL-01,Deliverable,Recruitment ATS & Joiner Provisioning Module,Abhishek Khanna,2026-10-25,2026-10-24,2026-10-24,Completed,Completed Historical,OBJ-01,99% automated SCIM joiner creation < 5 min.,HR-CH-01; HR-PRG-08
+DEL-02,Deliverable,Multi-State Statutory INR Payroll Engine,Faisal Khan,2026-12-12,2027-01-24,Not completed,Overdue / Blocked,Blocked / Overdue,OBJ-02,0.00 INR delta across Parallel Run #1 and #2.,HR-CH-01; HR-PRG-08
+DEL-03,Deliverable,15-Min SCIM Offboarding & Attendance Bridge,Abhishek Khanna,2027-01-18,2027-02-05,Not completed,At Risk,Active Work,OBJ-01,Leaver revocation completes <= 15 minutes.,HR-CH-01; HR-PRG-08
+DEL-04,Deliverable,Employee Self-Service & k-Anonymity Analytics,Anjali Menon,2027-02-20,2027-02-20,Not completed,In progress,Active Work,OBJ-03,Analytics suppresses any team filter group with < 10 employees (DEC-001).,HR-CH-01; HR-PRG-08
+DEL-05,Deliverable,FY-End Payroll & Production Cutover Gate,Sunita Bhattacharya,2027-04-05,2027-04-05,Not completed,Upcoming,Upcoming Planned,OBJ-02,Two clean parallel cycles + Finance sign-off.,HR-CH-01; HR-PRG-08
+MS-01,Milestone,ATS & Core HR Master Data Live Staging,Abhishek Khanna,2026-10-30,2026-10-30,2026-10-28,Completed,Completed Historical,OBJ-01..OBJ-04,Synthetic directory synced.,HR-CH-01; HR-PRG-08
+MS-02,Milestone,Parallel Payroll Run #1 Rupee-Exact Sign-Off,Rekha Srinivasan,2026-12-15,2027-01-25,Not completed,Delayed / Overdue,Overdue (Target Elapsed),OBJ-01..OBJ-04,"0 variance across 9,500 synthetic payslips.",HR-CH-01; HR-PRG-08
+MS-03,Milestone,Parallel Payroll Run #2 & SCIM SLA Gate,Sunita Bhattacharya,2027-02-28,2027-02-28,Not completed,At Risk,Active Work,OBJ-01..OBJ-04,Both statutory & SCIM 15-min checks passed.,HR-CH-01; HR-PRG-08
+MS-04,Milestone,Production April Payroll Cutover Readiness,Sunita Bhattacharya,2027-04-05,2027-04-05,Not completed,Upcoming,Upcoming Planned,OBJ-01..OBJ-04,Zero Sev-1 payroll variances.,HR-CH-01; HR-PRG-08

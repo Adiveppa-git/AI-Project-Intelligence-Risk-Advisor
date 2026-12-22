@@ -30,6 +30,7 @@ from app.agents.agent_utils import (
     extract_owner_or_person,
     parse_structured_task_row,
     split_into_section_blocks,
+    unwrap_pdf_continuation_lines,
 )
 from app.services.rag_pipeline import RAGPipelineService
 
@@ -49,7 +50,8 @@ EXCLUDED_NON_ACTION_REGEX = re.compile(
     r"in-scope|out-of-scope|objectives\b|milestones\b|deliverables\b|"
     r"native\s+mobile\s+client|public\s+third-party|mainframe\s+connectors|"
     r"the\s+target\s+completion\s+date|milestone\s+\d+.*is\s+delayed|"
-    r"shortage\s+of\s+senior\s+site\s+reliability\s+engineers"
+    r"shortage\s+of\s+senior\s+site\s+reliability\s+engineers|"
+    r"(?:project|document|organization|revision\s+history|creation\s+date|last\s+updated\s+date|author\s*&\s*responsible|reviewer\s*&\s*approver|purpose\s*&\s*scope|supporting\s+evidence|related\s+document\s+ids?|document\s+status|qa\s+assessment\s+notes|items\s+marked\s+'unassigned'|explicitly\s+preserved\s+missing|documented\s+cross-source)\b"
     r")",
     re.IGNORECASE,
 )
@@ -123,6 +125,7 @@ class BlockerAgent:
         filename: str = "Unknown",
         document_id: str | None = None,
         document_ids: list[str] | None = None,
+        project_id: str | None = None,
     ) -> BlockerAnalysisResult:
         """Run blocker and action item analysis on direct text or via RAG retrieval."""
         if (filename == "Unknown" or not filename) and text:
@@ -149,13 +152,24 @@ class BlockerAgent:
                 if filename and filename.strip() and filename.strip().lower() not in {"unknown", "unknown document"}
                 else None
             )
-            results = self.rag_service.search(
-                search_query,
-                top_k=top_k,
-                document_id=document_id,
-                filename=search_filename,
-                document_ids=document_ids,
-            )
+            if hasattr(self.rag_service, "retrieve_for_analysis"):
+                results = self.rag_service.retrieve_for_analysis(
+                    search_query,
+                    top_k=top_k,
+                    document_id=document_id,
+                    filename=search_filename,
+                    document_ids=document_ids,
+                    project_id=project_id,
+                )
+            else:
+                results = self.rag_service.search(
+                    search_query,
+                    top_k=top_k,
+                    document_id=document_id,
+                    filename=search_filename,
+                    document_ids=document_ids,
+                    project_id=project_id,
+                )
             if results:
                 for res in results:
                     src_file = str(res.metadata.get("filename") or res.filename or "Unknown")
@@ -236,10 +250,17 @@ class BlockerAgent:
                     )
                 ]
     
+            def _split_non_honorific_sentence(m: re.Match[str]) -> str:
+                prefix_ctx = chunk_text_unwrapped[max(0, m.start() - 6) : m.start() + 2]
+                if re.search(r"(?:^|\b)(?:Dr|Mr|Ms|Prof|Mrs)\.$", prefix_ctx):
+                    return m.group(0)
+                return f"{m.group(1)}.\n"
+
+            chunk_text_unwrapped = unwrap_pdf_continuation_lines(chunk.text)
             normalized_text = re.sub(
                 r'([a-zA-Z\)])\.\s+(?=[A-Z0-9#\-\*])',
-                r'\1.\n',
-                chunk.text
+                _split_non_honorific_sentence,
+                chunk_text_unwrapped,
             )
             sections = split_into_section_blocks(normalized_text)
             raw_lines = [line.strip() for line in normalized_text.splitlines() if line.strip()]
@@ -274,6 +295,14 @@ class BlockerAgent:
                 )
                 in_delay_sec = any(k in sec_name for k in ["delay"])
     
+                # Skip Document Control metadata / Risk / Deliverable / Schedule CSV / SRS dependency-matrix lines
+                if re.match(r"^Row\s+\d+\s*:\s*(?:Risk\s+ID:|Record\s+Type\s*:\s*(?:Deliverable|Milestone)|Activity\s+ID:)", clean_l, re.IGNORECASE):
+                    continue
+                if re.match(r"^(?:RSK-\d+|CR-\d+|MS-\d+|DEL-\d+)\b", clean_no_bullet, re.IGNORECASE):
+                    continue
+                if re.match(r"^(?:ACT|FR|NFR|REQ)-\d+\b", clean_no_bullet, re.IGNORECASE) and "depends on" in line_lower:
+                    continue
+
                 # ------------------------------------------
                 # 1. Delayed Activities
                 # ------------------------------------------
@@ -450,6 +479,41 @@ class BlockerAgent:
                             )
                         )
     
+                    # Explicit structured Blocker ID pattern (e.g. "- BLK-001 [Severity: Critical | Status: Overdue / Blocked]: ..." or "- Blocker BLK-001: ...")
+                    elif re.match(r"^(?:[-*•–—]\s*)?(?:Blocker\s+)?(BLK-\d+)\b(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]*(?:Overdue|Active|Blocked)[^)]*)\))?\s*[:=-]\s*(.+)$", clean_l, re.IGNORECASE):
+                        m_blk = re.match(r"^(?:[-*•–—]\s*)?(?:Blocker\s+)?(BLK-\d+)\b(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]*(?:Overdue|Active|Blocked)[^)]*)\))?\s*[:=-]\s*(.+)$", clean_l, re.IGNORECASE)
+                        blk_tag = m_blk.group(1).upper()
+                        bracket_meta = f"{m_blk.group(2) or ''} {m_blk.group(3) or ''}".strip()
+                        body = m_blk.group(4).strip()
+                        if re.search(r"\bStatus\s*:\s*(?:resolved|closed)\b", bracket_meta, re.IGNORECASE):
+                            continue
+                        explicit_sev = None
+                        m_bsev = re.search(r"\bSeverity\s*:\s*(Critical|High|Medium|Low)\b", bracket_meta, re.IGNORECASE)
+                        if m_bsev:
+                            explicit_sev = m_bsev.group(1).title()
+                        owner = extract_owner_or_person(body)
+                        if owner == "Unknown":
+                            owner = "Unassigned"
+                        affected_items: list[str] = []
+                        m_deliv_ref = re.search(r"\bDeliverable\s*:\s*([A-Za-z0-9_-]+)", body, re.IGNORECASE)
+                        if m_deliv_ref:
+                            affected_items.append(m_deliv_ref.group(1).strip())
+                        body_no_meta = re.sub(r"\s*\((?:Owner|Deliverable|Target|Evidence)[^)]*\)\.?\s*$", "", body, flags=re.IGNORECASE).strip()
+                        b_title = body_no_meta[:78].strip() if body_no_meta else f"{blk_tag} Blocker"
+                        b_desc = f"{blk_tag}: {body_no_meta}" if body_no_meta.endswith(".") else f"{blk_tag}: {body_no_meta}."
+                        all_blocker_cands.append(
+                            BlockerItem(
+                                blocker_id=blk_tag,
+                                title=b_title,
+                                description=b_desc,
+                                status="active",
+                                severity=classify_blocker_severity(f"{bracket_meta} {body}", explicit_severity=explicit_sev),
+                                affected_activities=affected_items,
+                                assigned_owner=owner,
+                                supporting_evidence=make_evidence(line),
+                            )
+                        )
+
                     # Explicit Blocker pattern or line in blocker section
                     elif in_blocker_sec or re.search(r"\b(?:blocker(?:\s*\d+)?|impediment(?:\s*\d+)?)\s*:", line_lower) or any(k in line_lower for k in ["blocked by", "waiting for approval", "unable to proceed", "migration tests failing", "scripts failing on staging", "failing on staging", "halting integration tests"]):
                         owner = extract_owner_or_person(line)
@@ -517,6 +581,18 @@ class BlockerAgent:
                                     evidence=make_evidence(line),
                                 )
                             )
+                        elif re.match(r"^(?:[-*•–—]\s*)?(ISS-\d+)\b(?:\s*\[([^\]]+)\])?\s*[:=-]\s*(.+)$", clean_l, re.IGNORECASE):
+                            m_iss = re.match(r"^(?:[-*•–—]\s*)?(ISS-\d+)\b(?:\s*\[([^\]]+)\])?\s*[:=-]\s*(.+)$", clean_l, re.IGNORECASE)
+                            iss_tag = m_iss.group(1).upper()
+                            iss_body = re.sub(r"\s*\((?:Owner|Deliverable|Target)[^)]*\)\.?\s*$", "", m_iss.group(3).strip(), flags=re.IGNORECASE).strip()
+                            all_issue_cands.append(
+                                UnresolvedIssue(
+                                    issue_id=iss_tag,
+                                    title=f"{iss_tag}: {iss_body}",
+                                    status="unresolved",
+                                    evidence=make_evidence(line),
+                                )
+                            )
                         elif in_issue_sec or any(k in line_lower for k in ["latency spikes", "flaky", "failing test", "issue:", "defect:", "bug:", "error:", "memory out-of-bounds", "memory consumption"]):
                             iss_title = re.sub(r"^(?:[-*•–—]\s*)?(?:Issue(?:\s*\d+)?|Defect|Bug)\s*:\s*", "", clean_l, flags=re.IGNORECASE)
                             iss_title = clean_text(iss_title)
@@ -555,14 +631,22 @@ class BlockerAgent:
                             )
                         )
     
-                    elif in_decision_sec or re.search(r"\b(?:decision(?:\s*\d+)?\s*:|pending\s+decision|decision\s+pending|open\s+question)\b", line_lower):
+                    elif (
+                        in_decision_sec
+                        or re.search(r"\b(?:DEC-\d+(?:\s*\[[^\]]+\])?\s*:|decision(?:\s*\d+)?\s*:|pending\s+decision|decision\s+pending|open\s+question)\b", line_lower)
+                    ):
+                        # Skip explicitly approved, decided, or closed decisions so only unresolved/pending decisions remain
+                        if re.search(r"(?:\[\s*(?:Approved|Decided|Closed)\s*\]|\bStatus\s*:\s*(?:Approved|Decided|Closed)\b)", line, re.IGNORECASE):
+                            continue
                         maker = extract_owner_or_person(line)
+                        if maker.lower() in {"unknown", "not", "not specified", "unassigned"} or re.search(r"Decision\s*Maker\s*:\s*(?:Not\s+specified|Unassigned)", line, re.IGNORECASE):
+                            maker = "Not specified"
                         dates = extract_dates(line)
                         dl = dates[0] if dates else "Not specified"
-    
-                        clean_desc = re.sub(r"^(?:[-*•–—]\s*)?(?:Decision(?:\s*\d+)?)\s*:\s*", "", clean_l, flags=re.IGNORECASE)
+
+                        clean_desc = re.sub(r"^(?:[-*•–—]\s*)?(?:Decision(?:\s*\d+)?|DEC-\d+(?:\s*\[[^\]]+\])?)\s*:\s*", "", clean_l, flags=re.IGNORECASE)
                         clean_desc = re.sub(r"^pending\s+decision\s+(?:on|regarding)\s+", "", clean_desc, flags=re.IGNORECASE)
-                        clean_desc = re.sub(r"\s*\((?:Decision\s*Maker|Owner)[^\)]+\)\.?$", "", clean_desc, flags=re.IGNORECASE).strip()
+                        clean_desc = re.sub(r"\s*\((?:Decision\s*Maker|Owner|Target)[^\)]+\)\.?$", "", clean_desc, flags=re.IGNORECASE).strip()
                         clean_desc = clean_desc[0].upper() + clean_desc[1:] if clean_desc else clean_text(line)
                         if not clean_desc.endswith("."):
                             clean_desc += "."
@@ -577,6 +661,10 @@ class BlockerAgent:
                             )
                         )
     
+                # Skip incomplete chunk-truncated CSV rows lacking status/state fields
+                if line_lower.startswith("row ") and "task id:" in line_lower and "status:" not in line_lower and "state:" not in line_lower:
+                    continue
+
                 # ------------------------------------------
                 # 5. Action Items
                 # ------------------------------------------
@@ -613,8 +701,9 @@ class BlockerAgent:
                     else:
                         # Narrative action pattern: "[Person/Role] must [action] by [deadline]"
                         clean_item = re.sub(r"^[-*•–—\s]*", "", clean_l)
+                        hon_person = r"(?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2}"
                         m_must = re.search(
-                            r"^(?:The\s+)?([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?|[Pp]roject\s+[Mm]anager)\s+must\s+(.+?)(?:\s+by\s+([0-9]{4}-[0-9]{2}-[0-9]{2}))?\s*[\.]?$",
+                            rf"^(?:The\s+)?({hon_person}|[Pp]roject\s+[Mm]anager)\s+must\s+(.+?)(?:\s+by\s+([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}))?\s*[\.]?$",
                             clean_item,
                             re.IGNORECASE,
                         )
@@ -650,18 +739,44 @@ class BlockerAgent:
                                 )
                             )
                         # Meeting notes action item or line in Action Items section
-                        elif in_action_sec or re.search(r"^(?:[-*•–—]\s*)?Action\s*Items?(?:\s*\d+)?\s*:", clean_item, re.IGNORECASE):
+                        elif in_action_sec or re.search(r"^(?:[-*•–—]\s*)?(?:Action\s*Items?(?:\s*\d+)?|ACT-\d+(?:\s*\([^)]+\))?)\s*:", clean_item, re.IGNORECASE):
                             if len(clean_item) > 3:
-                                is_completed = bool(re.search(r"\[x\]|completed\s+task|done", clean_item, re.IGNORECASE))
+                                is_completed = bool(re.search(r"\[x\]|completed\s+task|\bstatus\s*:\s*completed\b|\bcompleted\s*:\s*\d{4}-\d{2}-\d{2}\b|\bdone\b", clean_item, re.IGNORECASE))
                                 stat: Literal["Pending", "In progress", "Completed", "Unresolved"] = "Completed" if is_completed else "Pending"
-    
+                                if re.search(r"\bstatus\s*:\s*(?:in\s+progress|in-progress)\b", clean_item, re.IGNORECASE):
+                                    stat = "In progress"
+                                elif re.search(r"\bstatus\s*:\s*blocked\b", clean_item, re.IGNORECASE):
+                                    stat = "Unresolved"
+
                                 clean_act = re.sub(r"^(?:\[[\sXx]\]\s*)?(?:Completed\s+task\s*:\s*)?", "", clean_item, flags=re.IGNORECASE)
                                 clean_act = re.sub(r"^(?:Action\s*Items?(?:\s*\d+)?\s*:\s*)?", "", clean_act, flags=re.IGNORECASE).strip()
-    
-                                owner = extract_owner_or_person(clean_act)
+
+                                # Support "- ACT-003 (Ananya Chatterjee): ..." or "- ACT-003: Dr. Arvind Narayan — ..."
+                                # Never treat parenthesized record IDs such as (DEL-01) or (MS-02) as a person owner.
+                                owner = "Unknown"
+                                m_act_id_paren = re.match(r"^ACT-\d+\s*\(([^)]+)\)\s*:\s*(.+)$", clean_act, re.IGNORECASE)
+                                if m_act_id_paren:
+                                    cand_own = m_act_id_paren.group(1).strip()
+                                    if (
+                                        cand_own.lower() not in {"unassigned", "not specified", "unknown"}
+                                        and not re.match(r"^(?:DEL|MS|RSK|BLK|ISS|DEC|WBS|CR|FR|NFR|ACT|SCH)-?\d+$", cand_own, re.IGNORECASE)
+                                    ):
+                                        owner = cand_own
+                                    clean_act = m_act_id_paren.group(2).strip()
+                                    if owner == "Unknown":
+                                        owner = extract_owner_or_person(clean_act)
+                                else:
+                                    m_act_id_dash = re.match(rf"^ACT-\d+\s*:\s*({hon_person})\s*[—–-]\s*(.+)$", clean_act, re.IGNORECASE)
+                                    if m_act_id_dash:
+                                        owner = m_act_id_dash.group(1).strip()
+                                        clean_act = m_act_id_dash.group(2).strip()
+                                    else:
+                                        clean_act = re.sub(r"^ACT-\d+\s*:\s*", "", clean_act, flags=re.IGNORECASE).strip()
+                                        owner = extract_owner_or_person(clean_act)
+
                                 priority: Literal["Critical", "High", "Medium", "Low"] = "Medium"
                                 deadline = "Not specified"
-    
+
                                 m_meta = re.search(r"\((.+?)\)\s*$", clean_act)
                                 if m_meta:
                                     meta_str = m_meta.group(1)
@@ -671,30 +786,34 @@ class BlockerAgent:
                                         p_val = m_prio.group(1).title()
                                         if p_val in ["Critical", "High", "Medium", "Low"]:
                                             priority = p_val
-                                    m_dl = re.search(r"Deadline\s*:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", meta_str, re.IGNORECASE)
+                                    m_dl = re.search(r"(?:Deadline|Due(?:\s+Date)?|Target(?:\s+Date)?)\s*:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", meta_str, re.IGNORECASE)
                                     if m_dl:
                                         deadline = m_dl.group(1)
-                                    m_asgn = re.search(r"Assigned\s*(?:to)?\s*:\s*([A-Za-z\s]+)", meta_str, re.IGNORECASE)
+                                    m_asgn = re.search(rf"(?:Assigned\s*(?:to)?|Owner)\s*:\s*({hon_person})", meta_str, re.IGNORECASE)
                                     if m_asgn:
                                         owner = m_asgn.group(1).strip()
-    
+                                    if re.search(r"\bStatus\s*:\s*Completed\b", meta_str, re.IGNORECASE):
+                                        stat = "Completed"
+
                                 # Check "Bob Martinez to submit..." or "Alice Chen to fix..."
-                                m_to = re.match(r"^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+to\s+(.+)$", clean_act)
+                                m_to = re.match(rf"^({hon_person})\s+to\s+(.+)$", clean_act)
                                 if m_to:
                                     if owner == "Unknown" or owner == "Unassigned":
                                         owner = m_to.group(1).strip()
                                     clean_act = m_to.group(2).strip()
-    
+
                                 if deadline == "Not specified":
-                                    m_by = re.search(r"\bby\s+([0-9]{4}-[0-9]{2}-[0-9]{2})\b", clean_act)
+                                    m_by = re.search(r"(?:\bby\s+|\bTarget\s*:\s*|\bDue\s*:\s*)([0-9]{4}-[0-9]{2}-[0-9]{2})\b", clean_act, re.IGNORECASE)
                                     if m_by:
                                         deadline = m_by.group(1)
-                                        clean_act = re.sub(r"\s+by\s+[0-9]{4}-[0-9]{2}-[0-9]{2}", "", clean_act).strip()
-    
+                                        clean_act = re.sub(r"\s*[-–—]?\s*(?:\bby\s+|\bTarget\s*:\s*|\bDue\s*:\s*)[0-9]{4}-[0-9]{2}-[0-9]{2}.*$", "", clean_act, flags=re.IGNORECASE).strip()
+
                                 clean_act = re.sub(r"\s*\((?:Owner\s*:\s*)?[^\)]+\)\.?$", "", clean_act).strip()
                                 clean_act = re.sub(r"^[-*•–—\s]+", "", clean_act).strip()
                                 desc = clean_act[0].upper() + clean_act[1:] if clean_act else clean_item
-    
+                                if len(clean_text(desc)) < 6 or re.match(r"^(?:Dr|Mr|Mrs|Ms|Prof)\.?$", clean_text(desc), re.IGNORECASE):
+                                    continue
+
                                 all_action_cands.append(
                                     ActionItem(
                                         action_id="ACT-TMP",
@@ -716,13 +835,17 @@ class BlockerAgent:
         blockers: list[BlockerItem] = []
         seen_blk: dict[str, BlockerItem] = {}
         for b in all_blocker_cands:
-            key = normalize_content_key(b.title)
-            if any(k in key for k in ["migration tests failing", "database migration scripts failing", "execute staging database migration"]):
-                key = "database migration scripts failing on staging cluster"
-            elif any(k in key for k in ["secops", "oauth", "security compliance", "rbac oauth gateway"]):
-                key = "ingestion pipeline blocked by secops approval"
-            elif any(k in key for k in ["memory out of bounds", "frequent memory", "memory crashes"]):
-                key = "staging cluster environment is experiencing frequent memory out of bounds crashes"
+            m_btag = re.match(r"^BLK-(\d+)$", (b.blocker_id or "").strip(), re.IGNORECASE)
+            if m_btag:
+                key = f"explicit_blk_{int(m_btag.group(1)):03d}"
+            else:
+                key = normalize_content_key(b.title)
+                if any(k in key for k in ["migration tests failing", "database migration scripts failing", "execute staging database migration"]):
+                    key = "database migration scripts failing on staging cluster"
+                elif any(k in key for k in ["secops", "oauth", "security compliance", "rbac oauth gateway"]):
+                    key = "ingestion pipeline blocked by secops approval"
+                elif any(k in key for k in ["memory out of bounds", "frequent memory", "memory crashes"]):
+                    key = "staging cluster environment is experiencing frequent memory out of bounds crashes"
     
             if key in seen_blk:
                 existing = seen_blk[key]

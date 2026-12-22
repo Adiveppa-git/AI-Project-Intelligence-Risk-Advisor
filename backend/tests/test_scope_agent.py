@@ -814,3 +814,79 @@ Attendees: Alice Chen, Bob Martinez
     assert [m.name for m in result.milestones] == ["Milestone 1: Staging Cutover"]
     assert not any("Blocker" in d.name or "Decision" in d.name or "Action Item" in d.name for d in result.expected_deliverables)
     assert not any("Milestone 2" in m.name for m in result.milestones)
+
+
+def test_scope_agent_preserves_comma_numbers_honorifics_ms_milestones_and_skips_srs_dependency_matrix() -> None:
+    """Ensure 12,000 TPS is not split, Dr. Arvind Narayan stays intact, MS-01..MS-05 extract, and SRS dependency rows are excluded."""
+    doc = """
+    Project Title: | Smart Manufacturing and Industrial IoT Monitoring Platform
+
+    Deliverables:
+    - Edge MQTT Collector Gateway with 12,000 TPS telemetry throughput (Owner: Dr. Arvind Narayan, Deadline: 2026-10-15, Status: Completed)
+    - Predictive Vibration Anomaly Engine (Owner: Priya Nair, Deadline: 2027-01-20, Status: In progress)
+
+    3. Cross-Deliverable Technical Dependencies
+    ACT-001 (DEL-01): depends on None — Acceptance: 12,000 TPS baseline passed
+    ACT-002 (DEL-01): depends on ACT-001 — Acceptance: 0.00 INR variance on 1,500 rows
+
+    Milestones:
+    - MS-01: DMZ Gateways Active - Target Date: 2026-10-02 (Owner: Dr. Arvind Narayan, Status: Completed)
+    Row 7: Record ID: MS-02; Record Type: Milestone; Title: Plant 4 PLC Adapter Gate; Owner: Dr. Arvind Narayan; Planned Date: 2026-12-10; Forecast Date: 2027-01-18; Actual Completion Date: Not completed; Status: Delayed / Overdue
+    """
+    res = ScopeAgent().analyze(text=doc, filename="01_project_charter.pdf")
+
+    assert res.project_title == "Smart Manufacturing and Industrial IoT Monitoring Platform"
+    deliv_names = [d.name for d in res.expected_deliverables]
+    assert any("12,000 TPS" in name for name in deliv_names)
+    assert not any(name in {"12", "000 TPS"} or "depends on" in name.lower() or name.startswith("ACT-") for name in deliv_names)
+    assert any(d.owner == "Dr. Arvind Narayan" for d in res.expected_deliverables)
+    assert len(res.milestones) == 2
+    ms01 = next(m for m in res.milestones if "MS-01" in m.name)
+    ms02 = next(m for m in res.milestones if "MS-02" in m.name)
+    assert ms01.owner == "Dr. Arvind Narayan"
+    assert ms01.status == "completed"
+    assert ms02.target_date == "2026-12-10"
+    assert ms02.status == "delayed"
+
+
+def test_pending_deliverables_do_not_cross_newline_from_pending_milestone_into_completed_row() -> None:
+    """Milestone ending with '| Pending' on line N must not capture 'Deliverable: ... | Completed' on line N+1."""
+    doc = """
+    Project Title: Enterprise Cloud Analytics Platform (ECAP)
+
+    Milestones & Deliverables:
+    Milestone 3: Production Rollout | Rahul Sharma | 2026-12-10 | Pending
+    Deliverable: Telemetry Ingestion Pipeline | Priya Nair | 2026-08-15 | Completed
+    Deliverable: Unified RBAC Gateway | Vikram Rao | 2026-09-30 | Delayed
+    Deliverable: Real-Time Dashboard | Sneha Reddy | 2026-11-15 | In Progress
+    Deliverable: Automated Data Warehouse Sync | Unknown | 2026-12-01 | Not specified
+    Deliverable: Budget Optimization | Unknown | Not specified | Pending
+    Deliverable: Cloud Infrastructure | Unknown | Not specified | Pending
+    Deliverable: System Reliability | Unknown | Not specified | Pending
+    """
+    res = ScopeAgent().analyze(text=doc, filename="progress_report.docx")
+
+    assert res.pending_deliverables == [
+        "Budget Optimization",
+        "Cloud Infrastructure",
+        "System Reliability",
+    ]
+    assert not any("Telemetry Ingestion Pipeline" in item for item in res.pending_deliverables)
+    assert not any("Automated Data Warehouse Sync" in item for item in res.pending_deliverables)
+
+
+def test_scope_agent_preserves_distinct_ecap_rbac_objectives_across_layers() -> None:
+    """Separate RBAC objectives for API clients vs data warehouse assets must both be preserved."""
+    doc = """
+    Project Title: Enterprise Cloud Analytics Platform (ECAP)
+
+    ## Project Objectives
+    - Implement zero-trust role-based access control (RBAC) gateway for API clients.
+    - Implement unified zero-trust role-based access control (RBAC) across all data warehouse assets.
+    """
+    res = ScopeAgent().analyze(text=doc, filename="combined_ecap.txt")
+    assert len(res.objectives) == 2
+    assert any("API clients" in obj for obj in res.objectives)
+    assert any("data warehouse assets" in obj for obj in res.objectives)
+
+

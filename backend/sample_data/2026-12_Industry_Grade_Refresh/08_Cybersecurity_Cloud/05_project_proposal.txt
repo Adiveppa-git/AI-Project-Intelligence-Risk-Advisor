@@ -1,0 +1,36 @@
+# Project Proposal — Enterprise Cloud Security and Zero Trust Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-CS-2026-08
+- Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
+- Organization (Synthetic): SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai)
+- Document ID: CS-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-05-05): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-05-05
+- Last Updated Date: 2026-05-05
+- Reporting Period / Effective Date: 2026-05-05
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-05-05; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Alok Sengupta & Sameer Deshpande
+- Reviewer & Approver: SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: CS-CH-01, CS-BUD-18
+
+## Executive Business Case
+
+Broad perimeter VPN tunnels and permissive east-west Kubernetes pod networking allow lateral movement risk and slow 09:00 IST EDR posture checks during peak login hours.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Migrate 100% of engineering/operations workforce off legacy perimeter VPN onto FIDO2 ZTNA access.
+- OBJ-02: Enforce strict SPIFFE mTLS east-west micro-segmentation across 14 production Kubernetes namespaces.
+- OBJ-03: Block unsigned containers and unwaived Critical CVEs cleanly in CI/CD via signed SBOM + OPA gates.
+- OBJ-04: Automate defensive SIEM/SOAR containment alerts preserving 180-day CERT-In-aligned log retention.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 15.60 Crore (INR 1,560.00 Lakhs)
+- Proposed Target Window: 2026-05-20 to 2027-03-25
+- Delivery Model: Joint SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai) engineering & KavachZero Security Systems Pvt. Ltd.
+- Indian Calendar Assumption: Security engineering sprints Mon-Fri IST; firewall/mTLS strict-mode promotions gated on automated canary error budgets (< 0.1%).

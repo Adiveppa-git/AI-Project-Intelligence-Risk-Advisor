@@ -1,0 +1,25 @@
+# Change Request & Scope Variance Register — Smart Manufacturing and Industrial IoT Monitoring Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-MF-2026-06
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Organization (Synthetic): Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan)
+- Document ID: MF-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Priyanka Rao
+- Reviewer & Approver: Rajendra Kulkarni & Supriya Hegde
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: MF-CH-01, MF-BRD-02, MF-BUD-18
+
+## Change Request Log
+- CR-01 [Pending Approval | Submitted: 2026-12-16]: Add Wired USB-RS232 Fallback for SPC Bench 4 — Cost Impact: +INR 0.04 Crore, Schedule Impact: +2 days, Proposer: Samir Abbas (Pending DEC-002.)
+
+## Documented Cross-Source Variances / Conflicts
+- Plant 4 Stamping Press Protocol Selection — 03_technical_architecture_specification.pdf (Baseline v1.0, 2026-08-05) says: Standardizes strictly on native OPC-UA across all 120 CNC and stamping presses. | 09_meeting_minutes.txt (2026-12-17) says: Architecture team proposed temporary Modbus/TCP read gateway on Plant 4 while OEM OPC-UA license clears customs.

@@ -1,0 +1,47 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — Enterprise Cloud Security and Zero Trust Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-CS-2026-08
+- Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
+- Organization (Synthetic): SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai)
+- Document ID: CS-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-18
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-18
+- Author & Responsible Owner: Alok Sengupta
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: CS-PRG-08, CS-BLK-14, CS-ACT-17
+- Meeting ID: MTG-CS-2026-12-18
+- Meeting Date: 2026-12-18
+- Attendees: Alok Sengupta (Cybersecurity Program Manager), Sameer Deshpande (Lead Zero Trust Security Architect), Madhuri Iyer (Principal Cloud & IAM Engineer), Yashwant Chauhan (Defensive SOC & Incident Response Lead), Kirti Shenoy (Vulnerability & AppSec Lead), Vivek Subramanian (GRC Compliance Officer), Chetan Hegde (DevSecOps Platform Engineer), Aparna Gokhale (Security Verification & QA Lead)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: Legacy Java payment adapter Netty SSLContext fails strict SPIFFE mTLS (MS-02 missed Dec-18) (Owner: Sameer Deshpande, Severity: Critical, Target: 2026-12-18, State: Overdue / Blocked).
+- Blocker BLK-002: 19 microservice teams lack golden base-image migration owner before OPA gate (Owner: Unassigned, Severity: High, Target: 2027-01-15, State: Open / Unassigned).
+
+## Risks Raised & Reviewed
+- RSK-001 (Dependency | Critical | P:4 I:5): 2 legacy Java payment adapter pods reject strict SPIFFE mTLS handshake — Owner: Sameer Deshpande; Mitigation: Refactor payment adapter truststore to reload SPIFFE X.509 bundles via sidecar..
+- RSK-002 (Bottleneck | High | P:3 I:4): Dec-08 canary rollback after EDR posture timeout spike locked 180 engineers at 09:05 IST — Owner: Madhuri Iyer; Mitigation: Enabled 5-minute signed posture cache; verify peak 09:00 IST load test cleanly..
+- RSK-003 (Delivery | High | P:4 I:3): Unwaived base-image CVE backlog risks blocking CI/CD pipelines at MS-03 cutover — Owner: Kirti Shenoy; Mitigation: Publish hardened golden base images and automate Dependabot PRs..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Mandate 2-analyst SOAR co-signature before automated Tier-0 production DB quarantine (Decision Maker: Yashwant Chauhan, Target Date: 2026-10-22).
+- DEC-002 [Pending Decision]: Approve 14-day GRC waiver path vs emergency weekend base-image freeze for 19 services (Decision Maker: Vivek Subramanian, Target Date: 2027-01-06).
+
+## Action Items
+- ACT-001: Madhuri Iyer — Launch FIDO2 ZTNA Access Proxy (Deliverable: DEL-01, Due: 2026-10-14, Priority: Critical, Status: Completed).
+- ACT-002: Yashwant Chauhan — Deploy SIEM & Dual-Confirm SOAR Playbooks (Deliverable: DEL-02, Due: 2026-11-26, Priority: Critical, Status: Completed).
+- ACT-003: Sameer Deshpande — Patch Payment Adapter Pods for SPIFFE Truststore (Deliverable: DEL-03, Due: 2026-12-18, Priority: Critical, Status: In progress).
+- ACT-004: Aparna Gokhale — Load-Test ZTNA 5-Min EDR Posture Cache (Deliverable: DEL-01, Due: 2027-01-07, Priority: High, Status: In progress).
+- ACT-005: Unassigned — Migrate 19 Services to Golden Base Images (Deliverable: DEL-04, Due: 2027-01-24, Priority: High, Status: Pending).

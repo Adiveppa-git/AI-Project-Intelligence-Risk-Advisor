@@ -270,6 +270,7 @@ class CompletedTaskRecord(BaseModel):
 
 class ProjectIntelligenceReport(BaseModel):
     report_id: str = Field(default_factory=lambda: str(uuid4()))
+    project_id: str | None = None
     project_title: str = "Unknown"
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     sources_analyzed: list[str] = Field(default_factory=list)
@@ -302,6 +303,7 @@ class AgentAnalysisRequest(BaseModel):
     query: str | None = None
     document_id: str | None = None
     document_ids: list[str] = Field(default_factory=list)
+    project_id: str | None = None
     text: str | None = None
     top_k: int = Field(default=10, ge=1, le=50)
     filename: str | None = None
@@ -310,6 +312,7 @@ class AgentAnalysisRequest(BaseModel):
 class MultiAgentAnalysisRequest(BaseModel):
     query: str | None = None
     document_ids: list[str] = Field(default_factory=list)
+    project_id: str | None = None
     text: str | None = None
     top_k: int = Field(default=15, ge=1, le=50)
     filename: str | None = None

@@ -1,0 +1,34 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-11) — Hospital Management and Patient Data Integration Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HC-2026-02
+- Project Title: Hospital Management and Patient Data Integration Platform
+- Organization (Synthetic): ArogyaSetu Care Foundation (Synthetic Hospital Network — Bengaluru & Hyderabad)
+- Document ID: HC-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-11
+- Author & Responsible Owner: Meenakshi Sundaram
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: HC-PRG-08, HC-SR-11, HC-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-003 [Critical | In progress]: Add ISO-8859-1 to UTF-8 MLLP Transcoder — Owner: Pooja Joshi, Due: 2026-12-18, Dependencies: None
+- ACT-004 [Medium | Pending]: Validate Tablet Offline Storage Key Rotation — Owner: Unassigned, Due: 2026-12-29, Dependencies: ACT-002
+- ACT-005 [High | In progress]: Finalize Consent Revocation Enforcement Hooks — Owner: Neha Patil, Due: 2027-01-25, Dependencies: ACT-001
+- ACT-006 [Medium | Pending]: Complete Rural Nurse UAT Training Schedule — Owner: Shreya Bose, Due: 2027-03-20, Dependencies: ACT-002
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (High): Partner pathology lab MLLP encoding inconsistency delays DEL-03 — Mitigation: Add encoding normalization adapter at MLLP ingress.
+- RSK-002 (High): Rural outpatient clinic intermittent power/network drops risk stale sync cache — Mitigation: Add deterministic conflict-resolution timestamp queues in tablet client.
+- RSK-003 (Medium): Shortage of clinical UAT nurses during peak December OPD volume — Mitigation: Schedule compensated Saturday afternoon UAT clinics with floor super-users.

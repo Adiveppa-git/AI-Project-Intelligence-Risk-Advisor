@@ -1,0 +1,26 @@
+# Change Request & Scope Variance Register — Enterprise Workforce and Human Capital Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HR-2026-07
+- Project Title: Enterprise Workforce and Human Capital Management Platform
+- Organization (Synthetic): Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida)
+- Document ID: HR-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Devika Sen
+- Reviewer & Approver: Sunita Bhattacharya & Rekha Srinivasan
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: HR-CH-01, HR-BRD-02, HR-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-11-10]: Support Voluntary VPF & NPS Employer Slab Splits in Portal — Cost Impact: +INR 0.25 Crore, Schedule Impact: +7 days, Proposer: Devika Sen (Released in Portal v1.2 staging.)
+- CR-02 [Pending Approval | Submitted: 2026-12-19]: Extend Legacy Payroll Vendor 60-Day Bridge License — Cost Impact: +INR 0.85 Crore, Schedule Impact: +60 days overlap, Proposer: Rekha Srinivasan (Linked to DEC-002.)
+
+## Documented Cross-Source Variances / Conflicts
+- Parallel Payroll Run #1 Outcome (Percent vs Rupee-Exact Parity) — 11_sprint_review_report.docx (Historical Snapshot: 2026-12-09) says: Sprint 4 Review noted 95.6% gross-to-net match rate across staging payroll dry run. | 08_monthly_progress_report.pdf (2026-12-21) says: Finance rejected MS-2 sign-off on 2026-12-15 because 412 state PT/LWF employee records failed 0.00 INR exact parity.

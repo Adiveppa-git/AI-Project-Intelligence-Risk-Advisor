@@ -14,6 +14,7 @@ from app.models.rag import (
 )
 from app.services.embeddings import EmbeddingError
 from app.services.document_ingestion import DocumentIngestionError
+from app.services.project_registry import resolve_project_identity
 from app.services.rag_pipeline import RAGPipelineService
 from app.services.vector_store import VectorStoreError
 
@@ -27,7 +28,11 @@ MAX_UPLOAD_BYTES = ingestion_service.max_file_size_bytes
     status_code=status.HTTP_201_CREATED,
     summary="Ingest, chunk, embed, and index a document",
 )
-async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
+async def index_document(
+    file: UploadFile = File(...),
+    project_id: str | None = Form(default=None),
+    project_name: str | None = Form(default=None),
+) -> IndexDocumentResponse:
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     try:
@@ -42,6 +47,21 @@ async def index_document(file: UploadFile = File(...)) -> IndexDocumentResponse:
             else 422
         )
         raise HTTPException(status_code=code, detail=message) from exc
+
+    text_pid, text_ptitle = rag_service._extract_explicit_project_identity(document.text)
+    resolved_pid, _, resolved_pname = resolve_project_identity(
+        explicit_project_id=project_id,
+        explicit_project_name=project_name,
+        extracted_project_id=text_pid,
+        extracted_title_slug=text_ptitle,
+    )
+    if resolved_pid or resolved_pname:
+        document = document.model_copy(
+            update={
+                "project_id": resolved_pid or document.project_id,
+                "project_name": resolved_pname or document.project_name,
+            }
+        )
 
     try:
         indexed_document, stored, meta = await run_in_threadpool(
@@ -85,6 +105,7 @@ def search_documents(request: SearchRequest) -> SearchResponse:
             top_k=request.top_k,
             document_id=request.document_id,
             filename=request.filename,
+            project_id=request.project_id,
         )
     except EmbeddingError as exc:
         raise HTTPException(
@@ -116,9 +137,9 @@ def rag_status() -> RAGStatusResponse:
     response_model=UploadedDocumentsResponse,
     summary="List all uploaded and indexed documents in RAG vector store",
 )
-def list_rag_documents() -> UploadedDocumentsResponse:
+def list_rag_documents(project_id: str | None = None) -> UploadedDocumentsResponse:
     try:
-        docs = rag_service.list_documents()
+        docs = rag_service.list_documents(project_id=project_id)
         total_chunks = sum(d.get("chunk_count", 0) for d in docs)
         return UploadedDocumentsResponse(
             documents=[UploadedDocumentItem(**d) for d in docs],

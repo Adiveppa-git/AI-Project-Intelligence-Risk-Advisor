@@ -467,7 +467,7 @@ export function buildCsvContent(headers, rows) {
 export function buildRiskRegisterCsv(riskDoc) {
   if (!riskDoc?.entries?.length) return '';
   return buildCsvContent(
-    ['Risk ID', 'Title', 'Category', 'Severity', 'Likelihood', 'Owner', 'Owner Source', 'Derived Status', 'Source Status', 'Affected Item', 'Mitigation', 'Sources'],
+    ['Risk ID', 'Title', 'Category', 'Severity', 'Likelihood', 'Owner', 'Owner Source', 'Derived Status', 'Source Status', 'Affected Item', 'Mitigation', 'Mitigation Source', 'AI Recommendation', 'Sources'],
     riskDoc.entries.map((r) => [
       r.risk_id,
       r.title,
@@ -479,7 +479,13 @@ export function buildRiskRegisterCsv(riskDoc) {
       r.derived_status || r.status,
       r.source_status || 'Not specified',
       r.affected_milestone_or_deliverable || 'Not specified',
-      r.mitigation || '',
+      r.mitigation || 'Not specified',
+      r.mitigation_source === 'source_supported'
+        ? 'Source-supported'
+        : r.mitigation_source === 'ai_generated'
+        ? 'AI-generated recommendation'
+        : 'Not specified',
+      r.ai_recommended_mitigation || '',
       (r.merged_sources || []).join('; '),
     ])
   );

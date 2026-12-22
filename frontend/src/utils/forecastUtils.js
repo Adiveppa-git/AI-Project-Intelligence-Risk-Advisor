@@ -100,6 +100,23 @@ export function parseDateUpperBoundIso(dateStr) {
   return null;
 }
 
+export function formatForecastExplanation(rawExplanation) {
+  if (!rawExplanation || typeof rawExplanation !== 'string') return '';
+  let text = rawExplanation.trim();
+
+  // Unwrap legacy wrapper: "Schedule delay documented: '- Schedule delay: ...'"
+  const nestedMatch = text.match(/^Schedule delay documented:\s*['"]?(.+?)['"]?$/i);
+  if (nestedMatch) {
+    text = nestedMatch[1].trim();
+  }
+
+  text = text.replace(/^(?:[-*•–—]\s*)+/, '').trim();
+  if (/^schedule\s+delay\s*:/i.test(text)) {
+    text = `Schedule delay:${text.slice(text.indexOf(':') + 1)}`;
+  }
+  return text;
+}
+
 /**
  * Evaluate a Backend DelayedMilestoneForecast for safe display on RiskAgentPage.
  * Never invents completion statuses or new forecast dates; marks past-due target +
@@ -119,7 +136,7 @@ export function evaluateDeliveryForecast(forecast, referenceDateIso = getLocalTo
     && rawForecast.toLowerCase() !== rawTarget.toLowerCase(),
   );
 
-  const explanation = f.predicted_delay_reason || f.notes || f.rationale || '';
+  const explanation = formatForecastExplanation(f.predicted_delay_reason || f.notes || f.rationale || '');
   const isConfirmedCompleted = /\b(?:resolved|completed|recovered)\b/i.test(explanation);
 
   const targetIso = hasTarget ? parseDateUpperBoundIso(rawTarget) : null;
@@ -130,6 +147,7 @@ export function evaluateDeliveryForecast(forecast, referenceDateIso = getLocalTo
   const isBothPast = !isConfirmedCompleted && isTargetPast && isForecastPast;
 
   return {
+    hasTarget,
     targetLabel,
     hasSeparateForecast,
     historicalForecast: isBothPast ? rawForecast : null,

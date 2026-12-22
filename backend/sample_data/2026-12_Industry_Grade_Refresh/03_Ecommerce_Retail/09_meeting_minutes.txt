@@ -1,0 +1,48 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — Omnichannel Retail Intelligence and Order Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-EC-2026-03
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Organization (Synthetic): VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru)
+- Document ID: EC-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-19
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-19
+- Author & Responsible Owner: Aditi Sengupta
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: EC-PRG-08, EC-BLK-14, EC-ACT-17
+- Meeting ID: MTG-EC-2026-12-18
+- Meeting Date: 2026-12-19
+- Attendees: Aditi Sengupta (Digital Program Manager), Varun Aggarwal (Retail Systems Business Analyst), Devendra Patel (E-Commerce Solutions Architect), Swati Joshi (Backend & Payments Developer), Pranav Kulkarni (Senior Frontend / UX Developer), Maya Sharma (Customer Analytics & ML Engineer), Gaurav Mishra (DevOps & SRE Lead), Ritika Malhotra (QA Automation Lead)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: Backup PSP sandbox webhook IP whitelist update pending Ops confirmation before Jan-14 chaos drill (Owner: Gaurav Mishra, Severity: Medium, Target: 2027-01-09, State: Upcoming / Tracked).
+
+## Risks Raised & Reviewed
+- RSK-001 (Delivery | Medium | P:2 I:4): Upcoming Republic Day Sale surge requires 4,500 orders/min pre-scaling validation — Owner: Gaurav Mishra; Mitigation: Run full synthetic 4,500 orders/min soak test on 2027-01-14 and pre-warm HPA pools..
+- RSK-002 (Bottleneck | Medium | P:2 I:3): Intermittent POS store heartbeat lag in Tier-3 mall basements — Owner: Devendra Patel; Mitigation: Enforce 2-unit store safety buffer (DEC-002) cleanly..
+- RSK-003 (Resource | Low | P:2 I:2): QA Playwright visual test coverage missing for regional festival promo banners — Owner: Ritika Malhotra; Mitigation: Add 12 automated viewport assertions before Jan-15 freeze..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Block stackable clearance coupon codes on active flash-sale SKUs (Decision Maker: Varun Aggarwal, Target Date: 2026-09-10).
+- DEC-002 [Approved]: Enforce 2-unit BOPIS inventory safety buffer per store (Decision Maker: Devendra Patel, Target Date: 2026-10-02).
+- DEC-003 [Pending Decision]: Confirm Jan-14 pre-sale freeze date for optional merchandising banner edits (Decision Maker: Aditi Sengupta, Target Date: 2027-01-05).
+
+## Action Items
+- ACT-001: Pranav Kulkarni — Deploy ElasticSearch 1.4M SKU Index (Deliverable: DEL-01, Due: 2026-08-22, Priority: High, Status: Completed).
+- ACT-002: Devendra Patel — Verify 85-Store Redis Atomic Inventory Sync (Deliverable: DEL-02, Due: 2026-10-14, Priority: Critical, Status: Completed).
+- ACT-003: Swati Joshi — Verify Dual-PSP Circuit Breaker & GST IRN Flow (Deliverable: DEL-03, Due: 2026-11-19, Priority: Critical, Status: Completed).
+- ACT-004: Gaurav Mishra — Verify Backup PSP Webhook Whitelist (Deliverable: DEL-05, Due: 2027-01-09, Priority: Medium, Status: In progress).
+- ACT-005: Gaurav Mishra — Execute 4,500 Orders/Min Republic Day Soak Test (Deliverable: DEL-05, Due: 2027-01-16, Priority: High, Status: Pending).
+- ACT-006: Ritika Malhotra — Add Playwright Tests for Promo Banners (Deliverable: DEL-05, Due: 2027-01-10, Priority: Low, Status: Pending).

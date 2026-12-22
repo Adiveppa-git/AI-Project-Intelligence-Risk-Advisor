@@ -1,0 +1,37 @@
+# Sprint Planning Notes (Next Window: 2026-12-22 to 2027-01-08) — Enterprise Digital Banking Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-BF-2026-01
+- Project Title: Enterprise Digital Banking Modernization Platform
+- Organization (Synthetic): Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune)
+- Document ID: BF-SP-12
+- Document Type: Sprint Planning Notes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-22 to 2027-01-08
+- Author & Responsible Owner: Kavita Deshpande
+- Reviewer & Approver: Delivery Team
+- Document Status: Ready for Sprint Execution
+- Purpose & Scope: Plan upcoming Q1 2027 engineering sprint commitments, overdue remediation priorities, and dependency gates.
+- Supporting Evidence: Monthly Progress Report & Blocker Register
+- Related Document IDs: BF-PRG-08, BF-SR-11, BF-ACT-17
+
+## Upcoming Sprint Goal
+
+Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones cleanly under Indian working-day sprint capacity.
+
+## Committed Sprint Backlog & Overdue Priority Remediation
+- ACT-003 [Critical | In progress]: Patch EBCDIC COMP-3 Packed Decimal UDF — Owner: Ananya Chatterjee, Due: 2026-12-18, Dependencies: ACT-001
+- ACT-004 [Critical | Blocked]: Apply HSM Firmware v4.8 & Rotate mTLS Keys — Owner: Vikram Desai, Due: 2026-12-15, Dependencies: None
+- ACT-005 [High | Pending]: Renew Clearing Sandbox Client TLS Certificate — Owner: Unassigned, Due: 2026-12-20, Dependencies: None
+- ACT-006 [High | Pending]: Execute Hyderabad DR Failback Rehearsal — Owner: Vikram Desai, Due: 2027-01-12, Dependencies: ACT-004
+- ACT-007 [Medium | In progress]: Implement Maker-Checker Portal Responsive Fix — Owner: Divya Subramanian, Due: 2027-01-06, Dependencies: None
+- ACT-008 [High | In progress]: Submit Contingency Reserve Draw Proposal (DEC-003) — Owner: Suresh Gowda, Due: 2026-12-26, Dependencies: None
+- ACT-009 [High | Pending]: Audit DPDP PII Masking Across Application Logs — Owner: Priya Menon, Due: 2027-01-22, Dependencies: ACT-003
+
+## Capacity & Dependency Risks Flagged
+- RSK-001 (Critical): DB2 COMP-3 dormant account encoding mismatch stalls MS-2 — Mitigation: Deploy custom EBCDIC packed-decimal normalization UDF in Kafka Connect.
+- RSK-002 (Critical): External HSM vendor firmware patch v4.8 delivery slippage — Mitigation: Weekly executive vendor checkpoint + standby staging key simulation.
+- RSK-003 (High): INR 3.40 Crore cloud + mainframe dual-run budget overrun — Mitigation: Scale down non-peak staging node pools outside IST QA hours (19:00-08:00).

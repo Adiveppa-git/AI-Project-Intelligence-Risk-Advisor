@@ -21,7 +21,7 @@ const DEADLINE_INDICATOR_STYLES = {
   completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   due_today: 'bg-amber-50 text-amber-800 border-amber-200',
   upcoming: 'bg-slate-100 text-slate-700 border-slate-200',
-  not_specified: 'bg-slate-50 text-slate-500 border-slate-200',
+  not_specified: 'bg-slate-50 text-slate-600 border-slate-200',
 };
 
 /**
@@ -38,7 +38,7 @@ function normalizeSourceStatus(rawStatus) {
       isCompleted: false,
       isInProgress: false,
       isExplicitActiveState: false,
-      sourceStatusLabel: 'Status Not Confirmed',
+      sourceStatusLabel: 'Completion Unconfirmed',
       sourceBadgeVariant: 'default',
     };
   }
@@ -145,7 +145,7 @@ export function evaluateDeadlineStatus(item, referenceDateIso = getLocalTodayIso
   if (targetIso < referenceDateIso) {
     const indicatorLabel = statusInfo.isExplicitActiveState
       ? `${statusInfo.sourceStatusLabel} · Overdue`
-      : 'Overdue – Status Not Confirmed';
+      : 'Past Target Date';
     return {
       ...statusInfo,
       rawDate,

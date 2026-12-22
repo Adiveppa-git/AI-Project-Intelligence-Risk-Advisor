@@ -1,0 +1,31 @@
+# Issue and Blocker Register — Smart Manufacturing and Industrial IoT Monitoring Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-MF-2026-06
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Organization (Synthetic): Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan)
+- Document ID: MF-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Rajendra Kulkarni & Samir Abbas
+- Reviewer & Approver: Venkatesh Murthy
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: MF-MTG-09, MF-RSK-15, MF-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: Medium | Status: Active / Tracked]: Plant 4 OEM OPC-UA license key activation delayed by 2 weeks (Owner: Venkatesh Murthy, Deliverable: DEL-04, Target: 2027-01-15, Evidence: 14_issue_and_blocker_register.txt)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: Low | State: In progress]: SPC Bench 4 BLE caliper disconnects near welding bay (Owner: Samir Abbas)
+
+## Pending Management Decisions
+- DEC-002 [Pending Approval]: Approve wired USB-RS232 SPC Bench 4 bridge vs industrial BLE repeater (Decision Maker: Supriya Hegde, Target Date: 2027-01-05)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

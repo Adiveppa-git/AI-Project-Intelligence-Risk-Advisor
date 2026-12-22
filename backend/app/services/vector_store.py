@@ -91,14 +91,52 @@ class ChromaVectorStore:
                     f"Could not delete document '{document_id}' from ChromaDB."
                 ) from exc
 
-    def get_indexed_documents(self) -> list[dict[str, Any]]:
+    def update_document_metadata(
+        self,
+        document_id: str,
+        metadata_updates: dict[str, Any],
+    ) -> int:
+        """Update metadata fields on existing chunks for a document without modifying text or embeddings."""
+        clean_updates = {
+            k: v
+            for k, v in metadata_updates.items()
+            if v is not None and isinstance(v, (str, int, float, bool))
+        }
+        if not clean_updates:
+            return 0
+        with self._lock:
+            collection = self._get_collection()
+            try:
+                existing = collection.get(
+                    where={"document_id": document_id},
+                    include=["metadatas"],
+                )
+                ids = existing.get("ids") or []
+                metadatas = existing.get("metadatas") or []
+                if not ids:
+                    return 0
+                updated_metas = [{**(meta or {}), **clean_updates} for meta in metadatas]
+                collection.update(ids=ids, metadatas=updated_metas)
+                return len(ids)
+            except (ChromaError, OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+                raise VectorStoreError(
+                    f"Could not update metadata for document '{document_id}' in ChromaDB."
+                ) from exc
+
+    def get_indexed_documents(
+        self,
+        where: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
         """Retrieve unique indexed documents with chunk counts and metadata."""
         with self._lock:
             try:
                 if self.count() == 0:
                     return []
                 collection = self._get_collection()
-                data = collection.get(include=["metadatas"])
+                get_kwargs: dict[str, Any] = {"include": ["metadatas"]}
+                if where:
+                    get_kwargs["where"] = where
+                data = collection.get(**get_kwargs)
                 if not data or not data.get("metadatas"):
                     return []
 
@@ -142,6 +180,19 @@ class ChromaVectorStore:
                         except (ValueError, TypeError):
                             version_int = 1
 
+                        raw_pid = metadata.get("project_id")
+                        project_id_str = (
+                            str(raw_pid).strip()
+                            if raw_pid and str(raw_pid).strip() not in ("None", "null", "")
+                            else None
+                        )
+                        raw_pname = metadata.get("project_name")
+                        project_name_str = (
+                            str(raw_pname).strip()
+                            if raw_pname and str(raw_pname).strip() not in ("None", "null", "")
+                            else None
+                        )
+
                         doc_map[doc_id] = {
                             "document_id": doc_id,
                             "filename": filename_str,
@@ -152,9 +203,19 @@ class ChromaVectorStore:
                             "status": "Indexed",
                             "content_hash": content_hash_str,
                             "version": version_int,
+                            "project_id": project_id_str,
+                            "project_name": project_name_str,
                         }
 
                     doc_map[doc_id]["chunk_count"] += 1
+                    if not doc_map[doc_id]["project_id"] and metadata.get("project_id"):
+                        raw_pid = metadata.get("project_id")
+                        if raw_pid and str(raw_pid).strip() not in ("None", "null", ""):
+                            doc_map[doc_id]["project_id"] = str(raw_pid).strip()
+                    if not doc_map[doc_id]["project_name"] and metadata.get("project_name"):
+                        raw_pname = metadata.get("project_name")
+                        if raw_pname and str(raw_pname).strip() not in ("None", "null", ""):
+                            doc_map[doc_id]["project_name"] = str(raw_pname).strip()
                     if not doc_map[doc_id]["content_hash"] and metadata.get("content_hash"):
                         raw_h = metadata.get("content_hash")
                         if raw_h and str(raw_h).strip() not in ("None", "null", ""):

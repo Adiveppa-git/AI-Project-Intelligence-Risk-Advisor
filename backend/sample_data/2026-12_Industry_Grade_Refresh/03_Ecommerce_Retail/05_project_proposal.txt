@@ -1,0 +1,36 @@
+# Project Proposal — Omnichannel Retail Intelligence and Order Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-EC-2026-03
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Organization (Synthetic): VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru)
+- Document ID: EC-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-04-28): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-04-28
+- Last Updated Date: 2026-04-28
+- Reporting Period / Effective Date: 2026-04-28
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-04-28; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Aditi Sengupta & Varun Aggarwal
+- Reviewer & Approver: VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: EC-CH-01, EC-BUD-18
+
+## Executive Business Case
+
+Legacy monolithic storefront search and delayed store-POS stock polling caused 7.2% cart-level overselling and slow UPI callback recovery during festive sale surges.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Sub-45 ms faceted product search across 1.4M synthetic SKUs with multi-language regional synonym tuning.
+- OBJ-02: Eliminate cart overselling via Redis atomic stock reservation + 10-minute TTL hold across 85 Indian stores.
+- OBJ-03: Deliver automated dual-PSP failover (< 2.5s circuit break) across primary and backup Indian payment aggregators.
+- OBJ-04: Maintain 99.98% checkout availability during 2027-01 Republic Day Sale peak load (4,500 orders/minute).
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 9.60 Crore (INR 960.00 Lakhs)
+- Proposed Target Window: 2026-05-10 to 2027-02-15
+- Delivery Model: Joint VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru) engineering & Meghdoot Commerce Cloud Pvt. Ltd.
+- Indian Calendar Assumption: Standard Mon-Fri engineering cadence with code freeze during weekend retail flash-sale peaks and ahead of 2027 Republic Day Sale.

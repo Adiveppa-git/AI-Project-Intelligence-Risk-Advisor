@@ -80,18 +80,20 @@ describe('overview dashboard data normalization', () => {
     assert.equal(data.pendingActionCount, null);
   });
 
-  it('sorts risks by reported severity without changing the source list', () => {
+  it('sorts risks by reported severity and descending numeric risk score without changing the source list', () => {
     const risks = [
-      { risk_id: 'R-1', severity: 'Low' },
-      { risk_id: 'R-2', severity: 'Critical' },
-      { risk_id: 'R-3', severity: 'High' },
+      { risk_id: 'R-1', severity: 'Low', probability: 1, impact: 2, risk_score: 2 },
+      { risk_id: 'R-2', severity: 'Critical', probability: 5, impact: 4, risk_score: 20 },
+      { risk_id: 'R-3', severity: 'High', probability: 3, impact: 4, risk_score: 12 },
+      { risk_id: 'R-4', severity: 'Critical', probability: 5, impact: 5, risk_score: 25 },
+      { risk_id: 'R-5', severity: 'High', probability: 4, impact: 5, risk_score: 20 },
     ];
 
     assert.deepEqual(
       sortRisksBySeverity(risks).map((risk) => risk.risk_id),
-      ['R-2', 'R-3', 'R-1']
+      ['R-4', 'R-2', 'R-5', 'R-3', 'R-1']
     );
-    assert.deepEqual(risks.map((risk) => risk.risk_id), ['R-1', 'R-2', 'R-3']);
+    assert.deepEqual(risks.map((risk) => risk.risk_id), ['R-1', 'R-2', 'R-3', 'R-4', 'R-5']);
   });
 
   it('derives scope, action breakdown, unassigned blockers, pending decisions, and outdated analysis status', () => {
@@ -125,6 +127,7 @@ describe('overview dashboard data normalization', () => {
     const data = getDashboardReportData(report);
     assert.equal(data.projectDescription, 'Cloud analytics platform summary.');
     assert.equal(data.unassignedBlockersCount, 1);
+    assert.equal(data.unassignedActionsCount, 4);
     assert.equal(data.pendingDecisions.length, 1);
     assert.deepEqual(data.actionStatusCounts, {
       pending: 1,
@@ -164,11 +167,22 @@ describe('overview dashboard data normalization', () => {
     assert.ok(overviewSrc.includes('Not specified in the analyzed source document(s).'));
     assert.ok(overviewSrc.includes('formatResponsibilityEntry'));
     assert.ok(overviewSrc.includes('View all'));
+    assert.ok(overviewSrc.includes('Unassigned Actions:'));
+    assert.ok(overviewSrc.includes('in progress'));
+    assert.ok(overviewSrc.includes('P×I Score'));
     assert.ok(!overviewSrc.includes('resp.owner || resp.role}:'));
     assert.ok(uploadSrc.includes('duplicate_unchanged'));
     assert.ok(uploadSrc.includes('incremental-index-result'));
     assert.ok(appSrc.includes('knowledgeVersion'));
     assert.ok(appSrc.includes('preloadedFilename={sharedFilename}'));
+    assert.ok(appSrc.includes('pt-3 sm:pt-4 pb-12 sm:pb-14'));
+    assert.ok(!appSrc.includes('pb-24'));
+
+    const headerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/components/Header.jsx'),
+      'utf8'
+    );
+    assert.ok(headerSrc.includes('px-4 sm:px-6 lg:px-8 py-3'));
 
     const multiAgentSrc = fs.readFileSync(
       path.resolve(__dirname, '../src/pages/MultiAgentPage.jsx'),
@@ -176,6 +190,7 @@ describe('overview dashboard data normalization', () => {
     );
     assert.ok(multiAgentSrc.includes("setSourceMode('documents')"));
     assert.ok(multiAgentSrc.includes("preloadedFilename || 'uploaded_document.txt'"));
+    assert.ok(multiAgentSrc.includes('formatDeliverableOwner(m.owner)'));
   });
 
   it('tracks authentic sourcesAnalyzed filenames without fabricating missing ones', () => {
@@ -261,7 +276,7 @@ describe('overview dashboard data normalization', () => {
     };
     assert.equal(
       buildOverviewSummaryText(ecapReport, getDashboardReportData(ecapReport)),
-      'Enterprise Cloud Analytics Platform (ECAP) currently has a Critical health rating. The analysis identified 3 milestones, 4 deliverables, 13 active risks, 3 blockers, 12 action items (4 unassigned), and 2 pending decisions. Delivery forecasts indicate potential delays across 3 milestones.'
+      'Enterprise Cloud Analytics Platform (ECAP) currently has a Critical health rating. The analysis identified 3 milestones, 4 deliverables, 13 active risks, 3 blockers, 12 action items (4 unassigned), and 2 pending decisions. Delivery forecasts indicate potential delays across 3 schedule forecasts.'
     );
 
     const dynamicReport = {
@@ -270,23 +285,29 @@ describe('overview dashboard data normalization', () => {
       scope_and_deliverables: {
         milestones: [
           { milestone_id: 'MLS-001', status: 'completed' },
-          { milestone_id: 'MLS-002', status: 'overdue' },
+          { milestone_id: 'MLS-002', status: 'delayed' },
+          { milestone_id: 'MLS-003', status: 'overdue' },
         ],
         expected_deliverables: [{}],
       },
       risk_and_forecasting: {
         risks: [{ risk_id: 'R-1' }],
-        delayed_milestones_forecast: [{}, {}, {}],
+        delayed_milestones_forecast: [{}, {}, {}, {}],
       },
       blockers_and_actions: {
         active_blockers: [{}],
         pending_decisions: [{}],
-        action_items: [{ assigned_person: 'Bob Martinez' }],
+        action_items: [
+          { assigned_person: 'Bob Martinez', current_status: 'Pending' },
+          { assigned_person: 'Unassigned', current_status: 'In progress' },
+        ],
       },
     };
+    const dynamicData = getDashboardReportData(dynamicReport);
+    assert.equal(dynamicData.unassignedActionsCount, 1);
     assert.equal(
-      buildOverviewSummaryText(dynamicReport, getDashboardReportData(dynamicReport)),
-      'Atlas Payments currently has an At Risk health rating. The analysis identified 2 milestones, 1 deliverable, 1 active risk, 1 blocker, 1 action item, and 1 pending decision. Delivery forecasts indicate potential delays across 1 milestone.'
+      buildOverviewSummaryText(dynamicReport, dynamicData),
+      'Atlas Payments currently has an At Risk health rating. The analysis identified 3 milestones, 1 deliverable, 1 active risk, 1 blocker, 2 action items (1 unassigned), and 1 pending decision. Delivery forecasts indicate 2 milestones delayed or overdue across 4 schedule forecasts.'
     );
 
     assert.equal(buildOverviewSummaryText(null, getDashboardReportData(null)), null);

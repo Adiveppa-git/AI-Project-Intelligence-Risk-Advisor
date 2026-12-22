@@ -1,0 +1,33 @@
+# Issue and Blocker Register — Intelligent Supply Chain Visibility and Logistics Optimization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-SC-2026-04
+- Project Title: Intelligent Supply Chain Visibility and Logistics Optimization Platform
+- Organization (Synthetic): BharatGati Freight & Cold-Chain Ltd. (Synthetic Enterprise — Chennai & Bhiwandi)
+- Document ID: SC-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Manish Tiwari & Neha Kapoor
+- Reviewer & Approver: Harish Menon
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: SC-MTG-09, SC-RSK-15, SC-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: High | Status: Active]: 3 Tier-1 hauliers fail EDI 856 ASN lot-batch mandatory schema validation (Owner: Anita Deshmukh, Deliverable: DEL-03, Target: 2027-01-12, Evidence: 14_issue_and_blocker_register.txt)
+- BLK-002 [Severity: Critical | Status: Overdue / Blocked]: Cold-chain IoT gateway firmware v1.9 drops buffered alerts during LTE handoff (MS-02 missed 2026-12-15) (Owner: Harish Menon, Deliverable: DEL-02, Target: 2026-12-15, Evidence: 08_monthly_progress_report.pdf)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: High | State: Open]: GST e-Way Bill webhook retry queue lacks dead-letter alert owner (Owner: Unassigned)
+- ISS-002 [Severity: Medium | State: In progress]: Control Tower cluster marker lag above 500 concurrent fleet pins (Owner: Tanvi Patwardhan)
+
+## Pending Management Decisions
+- DEC-002 [Pending Decision]: Select commercial weather routing enterprise tier vs internal cached IMD feed (Decision Maker: Unassigned, Target Date: 2027-01-09)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

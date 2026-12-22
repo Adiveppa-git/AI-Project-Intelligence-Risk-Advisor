@@ -1,0 +1,26 @@
+# Change Request & Scope Variance Register — Enterprise Cloud Security and Zero Trust Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-CS-2026-08
+- Project Title: Enterprise Cloud Security and Zero Trust Modernization Platform
+- Organization (Synthetic): SurakshaCloud Financial Holdings Ltd. (Synthetic Enterprise — Bengaluru & Mumbai)
+- Document ID: CS-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Sameer Deshpande
+- Reviewer & Approver: Alok Sengupta & Vivek Subramanian
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: CS-CH-01, CS-BRD-02, CS-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-12-10]: Add 5-Min Signed ZTNA Posture TTL Cache Post Dec-08 Rollback — Cost Impact: +INR 0.08 Crore, Schedule Impact: +4 days, Proposer: Madhuri Iyer (Directly mitigates RSK-002.)
+- CR-02 [Approved | Submitted: 2026-11-22]: Tiered Cold Object Archive for 180-Day SIEM Retention — Cost Impact: +INR 0.72 Crore, Schedule Impact: +7 days, Proposer: Yashwant Chauhan (Absorbed within contingency.)
+
+## Documented Cross-Source Variances / Conflicts
+- Kubernetes East-West mTLS Rollout Completion Status — 11_sprint_review_report.docx (Historical Snapshot: 2026-12-10) says: Sprint 5 Review celebrated 12 of 14 namespaces passing SPIFFE mTLS shadow mode ahead of schedule. | 08_monthly_progress_report.pdf (2026-12-21) says: Strict enforcement on final 2 payment adapter pods failed Netty handshake on 2026-12-16, causing MS-02 to slip past 2026-12-18 into 2027-01-22.

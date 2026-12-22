@@ -20,33 +20,33 @@ export default function EvidenceModal({
   const evidenceList = Array.isArray(evidence) ? evidence : (evidence ? [evidence] : []);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#172638]/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-2xl w-full shadow-2xl border border-[#CED5CC] overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between px-6 py-3.5 border-b border-[#24374F] bg-[#172638] text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-md bg-[#147D70] text-white flex items-center justify-center">
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-slate-800 text-sm">
+              <h3 className="font-semibold text-white text-sm">
                 {typeof title === 'string' ? title : 'Supporting Document Evidence'}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#CBD5E1]">
                 {evidenceList.length} evidence item{evidenceList.length === 1 ? '' : 's'} recorded from source files
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-[#CBD5E1] hover:text-white hover:bg-[#22354D] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 max-h-[60vh] overflow-y-auto space-y-4">
+        <div className="p-5 max-h-[60vh] overflow-y-auto space-y-3 bg-[#F3F5F2]">
           {evidenceList.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">No specific source excerpts recorded.</p>
+            <p className="text-sm text-[#475569] text-center py-6">No specific source excerpts recorded.</p>
           ) : (
             evidenceList.map((ev, idx) => {
               const isString = typeof ev === 'string';
@@ -87,12 +87,12 @@ export default function EvidenceModal({
               return (
                 <div
                   key={idx}
-                  className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-50 transition-colors space-y-2"
+                  className="p-4 rounded-xl border border-[#DCE1DA] bg-white hover:border-[#147D70]/50 transition-colors space-y-2 shadow-2xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
                       {isAvailable ? (
-                        <div className="flex items-center gap-1.5 font-medium text-indigo-700">
+                        <div className="flex items-center gap-1.5 font-semibold text-[#116459]">
                           <FileText className="w-3.5 h-3.5 shrink-0" />
                           <span className="font-mono text-xs">{displayFilename}</span>
                           {formatBadge && (
@@ -102,27 +102,27 @@ export default function EvidenceModal({
                           )}
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1.5 font-normal text-slate-400 italic">
-                          <FileQuestion className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                        <div className="flex items-center gap-1.5 font-normal text-[#475569] italic">
+                          <FileQuestion className="w-3.5 h-3.5 shrink-0 text-[#475569]" />
                           <span>Source filename unavailable</span>
                         </div>
                       )}
 
                       {activityId && (
-                        <span className="font-mono text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-bold">
+                        <span className="font-mono text-[10px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded font-bold">
                           {activityId}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-slate-500">
+                    <div className="flex items-center gap-2 text-[#334155]">
                       {rawConfidence !== null && rawConfidence !== undefined && (
                         <Badge variant="primary" size="sm">
                           Confidence: {(rawConfidence > 1 ? rawConfidence : rawConfidence * 100).toFixed(0)}%
                         </Badge>
                       )}
                       {chunkId && (
-                        <span className="font-mono text-slate-400 text-[10px]">
+                        <span className="font-mono text-[#475569] text-[10px]">
                           ID: {chunkId.slice(0, 8)}...
                         </span>
                       )}
@@ -130,12 +130,12 @@ export default function EvidenceModal({
                   </div>
 
                   {reason && ev?.snippet && (
-                    <p className="text-[11px] text-slate-600 font-medium">
-                      <span className="text-slate-500 font-semibold">Reason: </span>{reason}
+                    <p className="text-xs text-[#334155] font-medium">
+                      <span className="text-[#172638] font-semibold">Reason: </span>{reason}
                     </p>
                   )}
 
-                  <div className="bg-white p-3.5 rounded-lg border border-slate-200 text-xs text-slate-700 font-mono whitespace-pre-wrap leading-relaxed shadow-2xs">
+                  <div className="bg-[#F8FAFC] p-3.5 rounded-lg border border-[#DCE1DA] text-xs text-[#1E293B] font-mono whitespace-pre-wrap leading-relaxed">
                     {snippetText}
                   </div>
                 </div>
@@ -144,10 +144,10 @@ export default function EvidenceModal({
           )}
         </div>
 
-        <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <div className="px-6 py-3 bg-[#F9FAF8] border-t border-[#DCE1DA] flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            className="px-4 py-1.5 text-xs font-semibold text-[#172638] bg-white border border-[#CED5CC] rounded-md hover:bg-[#EAECE8] transition-colors cursor-pointer"
           >
             Close
           </button>

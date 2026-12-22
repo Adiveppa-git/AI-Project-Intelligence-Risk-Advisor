@@ -1,0 +1,33 @@
+# Issue and Blocker Register — Enterprise Workforce and Human Capital Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HR-2026-07
+- Project Title: Enterprise Workforce and Human Capital Management Platform
+- Organization (Synthetic): Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida)
+- Document ID: HR-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Sunita Bhattacharya & Sandeep Kulkarni
+- Reviewer & Approver: Abhishek Khanna
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: HR-MTG-09, HR-RSK-15, HR-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: Critical | Status: Overdue / Blocked]: State PT/LWF rounding mismatch caused 412 payslip deltas in Parallel Run #1 (MS-2 missed Dec-15) (Owner: Faisal Khan, Deliverable: DEL-02, Target: 2026-12-15, Evidence: 08_monthly_progress_report.pdf)
+- BLK-002 [Severity: High | Status: Active]: AD delta sync lock exceeds 15-minute SCIM offboarding SLA (peaks at 42m) (Owner: Abhishek Khanna, Deliverable: DEL-03, Target: 2027-01-10, Evidence: 14_issue_and_blocker_register.txt)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: Medium | State: In progress]: Midnight shift-crossover overtime rule fails 18 automated test cases (Owner: Devika Sen)
+- ISS-002 [Severity: Medium | State: Open]: 2027 state statutory LWF gazette table owner unassigned (Owner: Unassigned)
+
+## Pending Management Decisions
+- DEC-002 [Pending Approval]: Approve INR 0.85 Crore incumbent payroll bridge extension vs accelerated single-run cutover (Decision Maker: Not specified (CHRO & CFO pending), Target Date: 2026-12-29)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

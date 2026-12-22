@@ -1,0 +1,6 @@
+Activity ID,WBS Code,Activity Name,Deliverable ID,Milestone ID,Owner,Planned Start,Due Date,Actual Completion Date,Status,Progress Percentage,Schedule Variance Status,Predecessors,Timeline Classification,Source Evidence
+SCH-001,WBS-1.1,Commission DMZ MQTT Gateways (Plants 1-3),DEL-01,MS-01,Venkatesh Murthy,2026-07-01,2026-09-28,2026-09-27,Completed,100%,0,None,Completed Historical,01_project_charter.pdf (As of 2026-12-21)
+SCH-002,WBS-2.1,Deploy 3-Shift OEE Andon Dashboards,DEL-02,MS-02,Kunal Deshmukh,2026-09-15,2026-11-10,2026-11-09,Completed,100%,0,ACT-001,Completed Historical,11_sprint_review_report.docx (As of 2026-12-21)
+SCH-003,WBS-3.1,Enable Spindle Vibration FFT -> CMMS Bridge,DEL-03,MS-03,Dr. Arvind Narayan,2026-10-20,2026-12-09,2026-12-08,Completed,100%,0,ACT-001,Completed Historical,13_deliverable_and_milestone_register.csv (As of 2026-12-21)
+SCH-004,WBS-4.1,Install Plant 4 Modbus/OPC-UA Gateway & Calibrate,DEL-04,MS-04,Venkatesh Murthy,2026-12-10,2027-01-25,Not completed,In progress,30%,On-Plan,ACT-001,Active Work,08_monthly_progress_report.pdf (As of 2026-12-21)
+SCH-005,WBS-5.1,Switch SPC Bench 4 to Wired Serial Caliper Adapter,DEL-04,MS-04,Samir Abbas,2026-12-22,2027-01-12,Not completed,Pending,0%,On-Plan,None,Upcoming Planned,09_meeting_minutes.txt (As of 2026-12-21)

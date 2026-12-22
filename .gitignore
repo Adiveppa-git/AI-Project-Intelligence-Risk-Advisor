@@ -1,4 +1,3 @@
-
 # Python cache
 __pycache__/
 *.py[cod]
@@ -14,9 +13,20 @@ backend/.venv/
 .env.*
 !.env.example
 
-# ChromaDB generated files
+# ChromaDB generated files & backups
 backend/data/chroma/
 backend/data/latest_analysis_report.json
+backend/data/reports/
+backend/data_backups/
+backend/chroma_data/
+
+# Temporary browser profiles & test artifacts
+.playwright-mcp/
+playwright-report/
+test-results/
+chrome_profile/
+*.log
+*.tmp
 
 # Testing
 .pytest_cache/

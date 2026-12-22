@@ -1,0 +1,47 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — 5G Network Operations and Service Assurance Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-TN-2026-05
+- Project Title: 5G Network Operations and Service Assurance Platform
+- Organization (Synthetic): TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR)
+- Document ID: TN-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-19
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-19
+- Author & Responsible Owner: Ramesh Shetty
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: TN-PRG-08, TN-BLK-14, TN-ACT-17
+- Meeting ID: MTG-TN-2026-12-18
+- Meeting Date: 2026-12-19
+- Attendees: Ramesh Shetty (Telecom Program Manager), Farah Siddiqui (OSS/BSS Service Assurance Analyst), Raghavendra Rao (Principal 5G RAN/Core Architect), Shalini Saxena (AIOps & Capacity Engineer), Naveen Choudhary (Telemetry & Fault Backend Developer), Pallavi Gokhale (NOC Console Frontend Developer), Sanjay Verma (National NOC Operations Lead), Bhavna Trivedi (Network Test & Chaos Engineer)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: Vendor-B DWDM optical topology unmapped; Neo4j correlation stuck at 52% (MS-02 missed Dec-10) (Owner: Raghavendra Rao, Severity: Critical, Target: 2026-12-10, State: Overdue / Blocked).
+- Blocker BLK-002: ClickHouse OOM crash during 45k/sec fiber-cut storm replay (Owner: Shalini Saxena, Severity: Critical, Target: 2026-12-18, State: Overdue / Active).
+
+## Risks Raised & Reviewed
+- RSK-001 (Dependency | Critical | P:5 I:5): Vendor-B unmapped optical rings cap Neo4j alarm compression at 52% vs 82% target — Owner: Raghavendra Rao; Mitigation: Implement Raghavendra Rao's SNMPv3 LLDP topology bridge workaround..
+- RSK-002 (Bottleneck | Critical | P:4 I:5): ClickHouse heap exhaustion during simulated 45,000 events/sec fiber-cut storm — Owner: Shalini Saxena; Mitigation: Normalize low-value interface UUID labels and expand ClickHouse shards..
+- RSK-003 (Budget | High | P:4 I:4): INR 3.60 Crore infrastructure cost overrun from unplanned ClickHouse expansion — Owner: Ramesh Shetty; Mitigation: Apply ZSTD(3) column compression and reserved cluster tiering..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Adopt Raghavendra Rao's nightly SNMPv3/LLDP bridge workaround for Vendor-B optical rings (Decision Maker: Raghavendra Rao (Arch Board), Target Date: 2026-12-12).
+- DEC-002 [Pending Approval]: Approve INR 3.60 Crore ClickHouse shard expansion vs 7-day warm-tier retention cap (Decision Maker: Not specified (CTO capex review pending), Target Date: 2026-12-28).
+
+## Action Items
+- ACT-001: Raghavendra Rao — Deploy gNMI/VES Collectors in 3 Metro Circles (Deliverable: DEL-01, Due: 2026-09-18, Priority: Critical, Status: Completed).
+- ACT-002: Naveen Choudhary — Implement Vendor-B SNMPv3/LLDP Topology Bridge (Deliverable: DEL-02, Due: 2026-12-29, Priority: Critical, Status: In progress).
+- ACT-003: Shalini Saxena — Tune ClickHouse Cardinality & ZSTD Compression (Deliverable: DEL-03, Due: 2026-12-18, Priority: Critical, Status: In progress).
+- ACT-004: Unassigned — Submit DoT Management VRF ACL Security Request (Deliverable: DEL-02, Due: 2026-12-30, Priority: High, Status: Pending).
+- ACT-005: Pallavi Gokhale — Fix NOC Heatmap 6-Hour Canvas Leak (Deliverable: DEL-04, Due: 2027-01-12, Priority: Medium, Status: In progress).

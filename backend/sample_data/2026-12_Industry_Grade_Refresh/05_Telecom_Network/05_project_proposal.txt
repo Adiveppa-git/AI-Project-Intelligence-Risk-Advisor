@@ -1,0 +1,36 @@
+# Project Proposal — 5G Network Operations and Service Assurance Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-TN-2026-05
+- Project Title: 5G Network Operations and Service Assurance Platform
+- Organization (Synthetic): TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR)
+- Document ID: TN-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-04-02): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-04-02
+- Last Updated Date: 2026-04-02
+- Reporting Period / Effective Date: 2026-04-02
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-04-02; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Ramesh Shetty & Farah Siddiqui
+- Reviewer & Approver: TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: TN-CH-01, TN-BUD-18
+
+## Executive Business Case
+
+Fragmented vendor EMS consoles across 3 metro circles flood NOC operators with > 18,000 uncorrelated downstream alarms during a single optical fiber cut, delaying fault isolation beyond TRAI B2B SLA thresholds.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Stream 15-second gNMI/VES telemetry across 4,800 5G SA/NSA sectors into Flink/ClickHouse.
+- OBJ-02: Achieve >= 82% automated root-cause alarm compression via Neo4j topology correlation.
+- OBJ-03: Deliver real-time B2B 5G enterprise slice SLA dashboards with <= 10-minute MTTR alerting.
+- OBJ-04: Automate TRAI QoS monthly regulatory KPI extracts without manual spreadsheet reconciliation.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 24.00 Crore (INR 2,400.00 Lakhs)
+- Proposed Target Window: 2026-04-15 to 2027-03-20
+- Delivery Model: Joint TarangSanchar Telecom Ltd. (Synthetic Operator — Pune, Mumbai & Delhi NCR) engineering & IndusWave Optical & RAN Systems Pvt. Ltd.
+- Indian Calendar Assumption: 24x7 Indian NOC monitoring operations; production telemetry changes restricted to 01:00-04:00 IST low-traffic maintenance windows.

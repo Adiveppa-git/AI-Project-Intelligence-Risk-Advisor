@@ -1,0 +1,36 @@
+# Project Proposal — Hospital Management and Patient Data Integration Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HC-2026-02
+- Project Title: Hospital Management and Patient Data Integration Platform
+- Organization (Synthetic): ArogyaSetu Care Foundation (Synthetic Hospital Network — Bengaluru & Hyderabad)
+- Document ID: HC-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-05-25): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-05-25
+- Last Updated Date: 2026-05-25
+- Reporting Period / Effective Date: 2026-05-25
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-05-25; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Meenakshi Sundaram & Dr. Samir Kulkarni
+- Reviewer & Approver: ArogyaSetu Care Foundation (Synthetic Hospital Network — Bengaluru & Hyderabad) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: HC-CH-01, HC-BUD-18
+
+## Executive Business Case
+
+Clinics and regional diagnostic labs across ArogyaSetu Care Foundation operate siloed EMR installations causing duplicate patient UHID records, delayed pathology result visibility, and manual paper consent tracking.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Deploy unified FHIR R4 clinical data hub consolidating 18 outpatient clinics with zero duplicate synthetic UHIDs.
+- OBJ-02: Achieve >= 99.4% EMPI auto-merge precision while routing ambiguous scores (0.82-0.91) to human medical-records review.
+- OBJ-03: Automate real-time HL7 v2.5.1 ORU/ORM pathology result feeds under 90 seconds end-to-end.
+- OBJ-04: Enforce verifiable DPDP electronic consent artifacts and break-glass emergency access logging before April 2027 network-wide launch.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 12.40 Crore (INR 1,240.00 Lakhs)
+- Proposed Target Window: 2026-06-15 to 2027-04-30
+- Delivery Model: Joint ArogyaSetu Care Foundation (Synthetic Hospital Network — Bengaluru & Hyderabad) engineering & Dhanvantari HealthTech Solutions Pvt. Ltd.
+- Indian Calendar Assumption: Clinical IT project calendar: Mon-Fri implementation sprints with controlled 02:00-04:00 IST Sunday clinical maintenance windows for non-ED wards.

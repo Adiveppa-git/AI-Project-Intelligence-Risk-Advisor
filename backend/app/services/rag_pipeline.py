@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import threading
 import time
 from pathlib import Path, PureWindowsPath
@@ -12,6 +13,11 @@ from app.services.chunking import DocumentChunkingService
 from app.services.embeddings import (
     DEFAULT_EMBEDDING_MODEL,
     SentenceTransformerEmbeddingService,
+)
+from app.services.project_registry import (
+    get_project_display_name,
+    normalize_project_id,
+    resolve_project_identity,
 )
 from app.services.vector_store import ChromaVectorStore, VectorStoreError
 
@@ -72,6 +78,80 @@ class RAGPipelineService:
         """Normalize filename case and path prefix for consistent cross-platform matching."""
         return cls._clean_basename(filename).casefold()
 
+    @staticmethod
+    def _extract_explicit_project_identity(text: str | None) -> tuple[str | None, str | None]:
+        """Extract explicit canonical (project_id, project_title) strictly from declared headers; never guess."""
+        if not text or not text.strip():
+            return None, None
+        head = text[:3000]
+
+        proj_id: str | None = None
+        m_id = re.search(
+            r"^\s*(?:[-*•–—]+\s*)?Project\s*ID\s*[:=-]\s*\|?\s*([A-Za-z0-9][A-Za-z0-9_.-]{1,40})\b",
+            head,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if m_id:
+            cand_id = re.sub(r"[^a-z0-9_-]+", "", m_id.group(1).strip().lower())
+            if cand_id and cand_id not in {"unknown", "none", "tbd"}:
+                proj_id = cand_id
+
+        proj_title: str | None = None
+        m_title = re.search(
+            r"^\s*(?:[-*•–—]+\s*|#+\s*)?(?:Project\s+Title|Project\s+Name|Project)\s*[:=-]\s*([^\n\r]+)",
+            head,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if m_title:
+            raw_t = m_title.group(1).strip().lstrip("|").strip()
+            if "|" in raw_t:
+                raw_t = raw_t.split("|", 1)[0].strip()
+            raw_t = re.sub(r"\s*\([A-Z0-9-]{2,12}\)\s*$", "", raw_t).strip()
+            raw_t = re.split(
+                r"\b(?:Objective|Scope|Deliverable|Milestone|Timeline|Team|Goal)s?\s*[:=-]",
+                raw_t,
+                flags=re.IGNORECASE,
+            )[0].strip()
+            norm_t = re.sub(r"[^a-z0-9]+", "_", raw_t.lower()).strip("_")
+            if len(norm_t) >= 4 and norm_t not in {"unknown", "none", "project", "not_specified"}:
+                proj_title = norm_t
+
+        return proj_id, proj_title
+
+    @staticmethod
+    def _projects_explicitly_differ(
+        id_a: str | None,
+        title_a: str | None,
+        id_b: str | None,
+        title_b: str | None,
+    ) -> bool:
+        """Return True only when both documents declare explicit project metadata and they disagree."""
+        if id_a and id_b:
+            return id_a != id_b
+        if title_a and title_b:
+            return title_a != title_b
+        return False
+
+    def _get_existing_project_identity(self, existing_doc_id: str) -> tuple[str | None, str | None]:
+        """Read explicit project identity from an already-indexed document's chunks."""
+        chunks = self.vector_store.get_chunks(where={"document_id": existing_doc_id})
+        if not chunks:
+            return None, None
+        ordered = sorted(chunks, key=lambda c: c.chunk_index)
+        first_meta = ordered[0].metadata or {}
+        meta_pid = normalize_project_id(first_meta.get("project_id"))
+        meta_ptitle = str(first_meta.get("project_title") or "").strip().lower() or None
+        if meta_pid or meta_ptitle:
+            return meta_pid, meta_ptitle
+        combined_head = "\n".join(c.text for c in ordered[:2])
+        text_pid, text_ptitle = self._extract_explicit_project_identity(combined_head)
+        res_pid, res_slug, _ = resolve_project_identity(
+            explicit_project_name=first_meta.get("project_name"),
+            extracted_project_id=text_pid,
+            extracted_title_slug=text_ptitle,
+        )
+        return res_pid, res_slug
+
     def index_document_with_result(
         self, document: IngestedDocument
     ) -> tuple[IngestedDocument, int, dict[str, Any]]:
@@ -92,17 +172,41 @@ class RAGPipelineService:
                 uuid5(NAMESPACE_URL, f"project-document:{canon_name}")
             )
 
+            text_pid, text_ptitle = self._extract_explicit_project_identity(document.text)
+            inc_pid, inc_ptitle, inc_pname = resolve_project_identity(
+                explicit_project_id=document.project_id,
+                explicit_project_name=document.project_name,
+                extracted_project_id=text_pid,
+                extracted_title_slug=text_ptitle,
+            )
+            inc_pkey = inc_pid or inc_ptitle
+
             existing_docs = self.list_documents()
             same_name_docs = [
                 d for d in existing_docs if self._canonical_filename_key(d.get("filename")) == canon_name
             ]
 
-            # 1. Identical content already exists for the same filename -> skip redundant re-indexing
+            def _same_or_compatible_project(existing_doc: dict[str, Any]) -> bool:
+                ex_id = str(existing_doc.get("document_id") or "")
+                ex_pid, ex_ptitle = self._get_existing_project_identity(ex_id)
+                if inc_pid and ex_pid:
+                    return ex_pid == inc_pid
+                # If incoming has an explicit project_id and existing doc was indexed with another project_name/slug
+                if self._projects_explicitly_differ(ex_pid, ex_ptitle, inc_pid, inc_ptitle):
+                    return False
+                # If incoming explicitly declares a project_id while existing doc has no project metadata at all,
+                # isolate only when multiple projects exist or another doc already differs
+                if inc_pid and not ex_pid and not ex_ptitle and same_name_docs:
+                    return True
+                return True
+
+            # 1. Identical content already exists for the same filename in the same/compatible project -> skip
             for existing in same_name_docs:
                 existing_hash = existing.get("content_hash")
-                if existing_hash == content_hash or (
-                    existing_hash is None and existing.get("document_id") == legacy_hash_id
-                ):
+                if (
+                    existing_hash == content_hash
+                    or (existing_hash is None and existing.get("document_id") == legacy_hash_id)
+                ) and _same_or_compatible_project(existing):
                     preserved_id = str(existing["document_id"])
                     version_int = max(1, int(existing.get("version") or 1))
                     existing_chunks = int(existing.get("chunk_count") or 0)
@@ -112,6 +216,8 @@ class RAGPipelineService:
                             "filename": clean_filename,
                             "content_hash": content_hash,
                             "version": version_int,
+                            "project_id": existing.get("project_id") or inc_pid,
+                            "project_name": existing.get("project_name") or inc_pname,
                         }
                     )
                     return indexed_document, existing_chunks, {
@@ -125,13 +231,14 @@ class RAGPipelineService:
                         ),
                     }
 
-            # 2. Identical content already exists under a different filename -> avoid duplicate chunks
+            # 2. Identical content already exists under a different filename in the same/compatible project -> skip
             same_hash_other = next(
                 (
                     d
                     for d in existing_docs
                     if d.get("content_hash") == content_hash
                     and self._canonical_filename_key(d.get("filename")) != canon_name
+                    and _same_or_compatible_project(d)
                 ),
                 None,
             )
@@ -146,6 +253,8 @@ class RAGPipelineService:
                         "filename": existing_fn,
                         "content_hash": content_hash,
                         "version": version_int,
+                        "project_id": same_hash_other.get("project_id") or inc_pid,
+                        "project_name": same_hash_other.get("project_name") or inc_pname,
                     }
                 )
                 return indexed_document, existing_chunks, {
@@ -159,32 +268,57 @@ class RAGPipelineService:
                     ),
                 }
 
-            # 3. Same filename with updated content -> preserve primary document_id, bump version, replace stale chunks
-            is_update = len(same_name_docs) > 0
+            # 3. Same filename with updated content -> update matching project's doc, or coexist if explicitly different projects
+            matching_project_docs: list[dict[str, Any]] = []
+            for ex in same_name_docs:
+                if _same_or_compatible_project(ex):
+                    matching_project_docs.append(ex)
+
+            is_update = len(matching_project_docs) > 0
             if is_update:
-                target_id = str(same_name_docs[0]["document_id"])
-                prev_version = max(int(d.get("version") or 1) for d in same_name_docs)
+                target_id = str(matching_project_docs[0]["document_id"])
+                prev_version = max(int(d.get("version") or 1) for d in matching_project_docs)
                 new_version = prev_version + 1
-                extra_legacy_ids = [
-                    str(d["document_id"])
-                    for d in same_name_docs[1:]
-                    if d.get("document_id")
-                ]
+                # Never delete another project's distinct record when incoming document lacks explicit project metadata
+                extra_legacy_ids = (
+                    [
+                        str(d["document_id"])
+                        for d in matching_project_docs[1:]
+                        if d.get("document_id") and str(d["document_id"]) != target_id
+                    ]
+                    if inc_pkey or len(same_name_docs) <= 1
+                    else []
+                )
             else:
-                target_id = filename_stable_id
+                if (len(same_name_docs) > 0 and inc_pkey) or inc_pid:
+                    target_id = str(
+                        uuid5(NAMESPACE_URL, f"project-document:{canon_name}:{inc_pkey}")
+                    )
+                else:
+                    target_id = filename_stable_id
                 prev_version = None
                 new_version = 1
                 extra_legacy_ids = []
 
-            indexed_document = document.model_copy(
+            doc_payload = document.model_copy(
                 update={
                     "document_id": target_id,
                     "filename": clean_filename,
                     "content_hash": content_hash,
                     "version": new_version,
+                    "project_id": inc_pid,
+                    "project_name": inc_pname or document.project_name,
                 }
             )
-            chunks = self.chunker.chunk_document(indexed_document.model_dump())
+            chunk_input = doc_payload.model_dump()
+            if inc_pid:
+                chunk_input["project_id"] = inc_pid
+            if inc_pname:
+                chunk_input["project_name"] = inc_pname
+            if inc_ptitle:
+                chunk_input["project_title"] = inc_ptitle
+            chunks = self.chunker.chunk_document(chunk_input)
+            indexed_document = doc_payload
             # Compute embeddings before mutating ChromaDB so failures preserve existing documents
             embeddings = self.embedding_service.embed_documents(
                 [chunk.text for chunk in chunks]
@@ -237,6 +371,7 @@ class RAGPipelineService:
         document_ids: list[str] | None = None,
         filename: str | None = None,
         filenames: list[str] | None = None,
+        project_id: str | None = None,
     ) -> dict[str, Any] | None:
         clauses: list[dict[str, Any]] = []
 
@@ -256,6 +391,10 @@ class RAGPipelineService:
         elif len(resolved_filenames) > 1:
             clauses.append({"filename": {"$in": resolved_filenames}})
 
+        norm_project_id = normalize_project_id(project_id)
+        if norm_project_id:
+            clauses.append({"project_id": norm_project_id})
+
         if len(clauses) == 1:
             return clauses[0]
         if len(clauses) > 1:
@@ -269,12 +408,16 @@ class RAGPipelineService:
         document_id: str | None = None,
         filename: str | None = None,
         document_ids: list[str] | None = None,
+        project_id: str | None = None,
     ) -> list[SearchResult]:
         if not query.strip():
             raise ValueError("query cannot be empty")
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero")
         if self.vector_store.count() == 0:
+            return []
+        norm_pid = normalize_project_id(project_id)
+        if norm_pid and not self.list_documents(project_id=norm_pid):
             return []
         query_embedding = self.embedding_service.embed_query(query)
         resolved_doc_ids = self._normalize_doc_ids(document_id, document_ids)
@@ -287,6 +430,7 @@ class RAGPipelineService:
             where = self._build_where_filter(
                 document_ids=resolved_doc_ids,
                 filename=norm_fn,
+                project_id=norm_pid,
             )
             global_hits = self.vector_store.search(query_embedding, top_k=pool_k, where=where)
             best_by_doc: dict[str, SearchResult] = {}
@@ -296,7 +440,11 @@ class RAGPipelineService:
 
             for doc_id in resolved_doc_ids:
                 if doc_id not in best_by_doc:
-                    per_doc_where = self._build_where_filter(document_id=doc_id, filename=norm_fn)
+                    per_doc_where = self._build_where_filter(
+                        document_id=doc_id,
+                        filename=norm_fn,
+                        project_id=norm_pid,
+                    )
                     extra = self.vector_store.search(query_embedding, top_k=1, where=per_doc_where)
                     if extra:
                         best_by_doc[doc_id] = extra[0]
@@ -320,8 +468,130 @@ class RAGPipelineService:
             document_id=document_id,
             document_ids=document_ids,
             filename=filename,
+            project_id=norm_pid,
         )
         return self.vector_store.search(query_embedding, top_k=top_k, where=where)
+
+    def retrieve_for_analysis(
+        self,
+        query: str,
+        *,
+        top_k: int = 15,
+        document_id: str | None = None,
+        filename: str | None = None,
+        document_ids: list[str] | None = None,
+        project_id: str | None = None,
+        max_chunks: int = 150,
+    ) -> list[SearchResult]:
+        """Retrieve comprehensive, deduplicated chunks across relevant/selected documents for multi-agent analysis.
+
+        Balances semantic relevance, latency (single embedding call + metadata lookup), and strict
+        chunk_id deduplication so structured CSV/register chunks in larger corpora are not starved by top_k caps.
+        """
+        if not query.strip() or self.vector_store.count() == 0:
+            return []
+
+        norm_pid = normalize_project_id(project_id)
+        resolved_doc_ids = self._normalize_doc_ids(document_id, document_ids)
+        norm_fn = self._normalize_filename(filename)
+
+        if norm_pid:
+            project_docs = self.list_documents(project_id=norm_pid)
+            project_doc_ids = [
+                str(d["document_id"]) for d in project_docs if d.get("document_id")
+            ]
+            if not project_doc_ids:
+                return []
+            if resolved_doc_ids:
+                project_doc_id_set = set(project_doc_ids)
+                resolved_doc_ids = [d for d in resolved_doc_ids if d in project_doc_id_set]
+                if not resolved_doc_ids:
+                    return []
+            else:
+                resolved_doc_ids = project_doc_ids
+
+        docs_in_store = self.list_documents(project_id=norm_pid) if norm_pid else self.list_documents()
+        target_doc_count = len(resolved_doc_ids) if resolved_doc_ids else len(docs_in_store)
+        semantic_k = min(max_chunks, max(top_k, max(target_doc_count, 1) * 4))
+
+        semantic_hits = self.search(
+            query,
+            top_k=semantic_k,
+            document_id=document_id if not norm_pid else None,
+            filename=norm_fn,
+            document_ids=resolved_doc_ids or None,
+            project_id=norm_pid,
+        )
+        hit_by_chunk_id: dict[str, SearchResult] = {
+            hit.chunk_id: hit for hit in semantic_hits if hit.chunk_id
+        }
+
+        if resolved_doc_ids or norm_fn or norm_pid:
+            stored_chunks = self.get_chunks(
+                document_id=document_id if not norm_pid else None,
+                document_ids=resolved_doc_ids or None,
+                filename=norm_fn,
+                project_id=norm_pid,
+            )
+        else:
+            # Exclude semantically unrelated noise documents when no explicit document filter is active
+            best_sim_by_doc: dict[str, float] = {}
+            for hit in semantic_hits:
+                if hit.document_id:
+                    best_sim_by_doc[hit.document_id] = max(
+                        best_sim_by_doc.get(hit.document_id, 0.0),
+                        float(hit.similarity),
+                    )
+            relevant_doc_ids = [
+                doc_id for doc_id, sim in best_sim_by_doc.items() if sim >= 0.15
+            ]
+            if not relevant_doc_ids:
+                return semantic_hits[:top_k]
+            stored_chunks = self.get_chunks(document_ids=relevant_doc_ids)
+
+        if not stored_chunks:
+            return semantic_hits[:max_chunks]
+
+        # Deduplicate strictly by chunk_id and enrich with semantic similarity scores where available
+        deduped: list[SearchResult] = []
+        seen_chunk_ids: set[str] = set()
+        for chunk in stored_chunks:
+            if chunk.chunk_id in seen_chunk_ids:
+                continue
+            seen_chunk_ids.add(chunk.chunk_id)
+            scored = hit_by_chunk_id.get(chunk.chunk_id)
+            deduped.append(scored if scored is not None else chunk)
+
+        if len(deduped) > max_chunks:
+            # Fair per-document cap ranked by semantic score while avoiding chunk starvation
+            semantic_ranked = sorted(deduped, key=lambda r: (r.distance, r.chunk_index))
+            selected: list[SearchResult] = []
+            selected_ids: set[str] = set()
+            by_doc: dict[str, list[SearchResult]] = {}
+            for r in deduped:
+                d_key = r.document_id or r.filename
+                by_doc.setdefault(d_key, []).append(r)
+
+            # Guarantee up to max_per_doc chunks per document (prioritizing higher-ranked / structured chunks)
+            per_doc_quota = max(2, max_chunks // max(len(by_doc), 1))
+            for d_key in sorted(by_doc):
+                doc_chunks = sorted(by_doc[d_key], key=lambda r: (r.distance, r.chunk_index))
+                for r in doc_chunks[:per_doc_quota]:
+                    if r.chunk_id not in selected_ids and len(selected) < max_chunks:
+                        selected.append(r)
+                        selected_ids.add(r.chunk_id)
+
+            for r in semantic_ranked:
+                if len(selected) >= max_chunks:
+                    break
+                if r.chunk_id not in selected_ids:
+                    selected.append(r)
+                    selected_ids.add(r.chunk_id)
+            deduped = selected
+
+        # Canonical deterministic order per document so project health/summaries do not fluctuate with query phrasing
+        deduped.sort(key=lambda r: ((r.filename or "").lower(), r.document_id or "", r.chunk_index))
+        return deduped
 
     def get_chunks(
         self,
@@ -329,8 +599,9 @@ class RAGPipelineService:
         filename: str | None = None,
         document_ids: list[str] | None = None,
         filenames: list[str] | None = None,
+        project_id: str | None = None,
     ) -> list[SearchResult]:
-        """Return stored chunks filtered by document ID(s) and/or genuine filename(s)."""
+        """Return stored chunks filtered by document ID(s), genuine filename(s), and/or project_id."""
         if self.vector_store.count() == 0:
             return []
         where = self._build_where_filter(
@@ -338,12 +609,39 @@ class RAGPipelineService:
             document_ids=document_ids,
             filename=filename,
             filenames=filenames,
+            project_id=project_id,
         )
         return self.vector_store.get_chunks(where=where)
 
-    def list_documents(self) -> list[dict[str, Any]]:
-        """Return list of all unique documents currently indexed in ChromaDB."""
-        return self.vector_store.get_indexed_documents()
+    def list_documents(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        """Return unique indexed documents in ChromaDB, optionally filtered by project_id."""
+        norm_pid = normalize_project_id(project_id)
+        where = {"project_id": norm_pid} if norm_pid else None
+        docs = self.vector_store.get_indexed_documents(where=where)
+        for doc in docs:
+            if doc.get("project_id") and not doc.get("project_name"):
+                doc["project_name"] = get_project_display_name(doc["project_id"])
+        return docs
+
+    def assign_project_to_document(
+        self,
+        document_id: str,
+        project_id: str,
+        project_name: str | None = None,
+    ) -> int:
+        """Assign project metadata to an already-indexed document in place without re-embedding."""
+        norm_pid = normalize_project_id(project_id)
+        if not norm_pid:
+            raise ValueError("project_id cannot be empty")
+        resolved_name = get_project_display_name(norm_pid, project_name) or project_name or norm_pid
+        slug = re.sub(r"[^a-z0-9]+", "_", resolved_name.lower()).strip("_")
+        updates: dict[str, Any] = {
+            "project_id": norm_pid,
+            "project_name": resolved_name,
+        }
+        if slug:
+            updates["project_title"] = slug
+        return self.vector_store.update_document_metadata(document_id, updates)
 
     def delete_document(self, document_id: str) -> int:
         """Delete all indexed chunks belonging to a single document_id."""

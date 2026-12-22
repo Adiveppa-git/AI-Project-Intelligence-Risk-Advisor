@@ -1,0 +1,35 @@
+# Project Proposal — Enterprise Workforce and Human Capital Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HR-2026-07
+- Project Title: Enterprise Workforce and Human Capital Management Platform
+- Organization (Synthetic): Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida)
+- Document ID: HR-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-06-28): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-06-28
+- Last Updated Date: 2026-06-28
+- Reporting Period / Effective Date: 2026-06-28
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-06-28; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Sunita Bhattacharya & Devika Sen
+- Reviewer & Approver: Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: HR-CH-01, HR-BUD-18
+
+## Executive Business Case
+
+Disparate regional payroll spreadsheets and slow Active Directory offboarding create multi-hour orphan account exposure upon employee exits and costly manual reconciliation prior to Indian financial-year transition.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Unify ATS onboarding & 15-minute SCIM 2.0 automated offboarding across 9,500 synthetic employee profiles.
+- OBJ-02: Achieve 100% rupee-exact parallel payroll parity across Maharashtra, Karnataka, Telangana, UP, and Tamil Nadu statutory slabs.
+- OBJ-03: Deliver self-service web portal and DPDP k-anonymity (>= 10 employees per slice) workforce analytics.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 10.50 Crore (INR 1,050.00 Lakhs)
+- Proposed Target Window: 2026-07-15 to 2027-04-05
+- Delivery Model: Joint Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida) engineering & Niyukti Cloud HCM India Pvt. Ltd.
+- Indian Calendar Assumption: Payroll runs freeze changes between 24th-31st of each calendar month; statutory FY-end parallel verification cycles run through 2027-03-31.

@@ -615,5 +615,68 @@ def test_blocker_agent_ignores_markdown_headings_in_pending_decisions() -> None:
         assert dec.evidence and dec.evidence[0].filename == "05_stakeholder_priorities_and_decisions_log.txt"
 
 
+def test_blocker_agent_preserves_honorifics_csv_due_dates_and_excludes_srs_dependencies() -> None:
+    """Verify Dr. honorifics, Task Title + Due Date CSV extraction, structured BLK-xxx, and SRS dependency exclusion."""
+    doc = """
+    ## Current Blockers
+    - BLK-001 [Severity: Critical | Status: Overdue / Blocked]: HSM vendor firmware patch v4.8 pending (Owner: Vikram Desai, Deliverable: DEL-04, Target: 2026-12-15)
+    - BLK-002 [Severity: High | Status: Resolved]: Legacy test box disk full (Owner: Kavita Deshpande)
+
+    ## Pending Decisions
+    - DEC-003 [Pending Approval]: Authorize contingency reserve draw (Decision Maker: Not specified (CFO pending), Target Date: 2026-12-26)
+
+    ## 3. Cross-Deliverable Technical Dependencies
+    ACT-001 (DEL-01): depends on None — Acceptance: 12,000 TPS baseline passed
+
+    ## Action Items
+    Row 3: Task ID: ACT-003; Task Title: Enable Spindle Vibration ML; Deliverable ID: DEL-03; Owner: Dr. Arvind Narayan; Priority: High; Status: In progress; Due Date: 2027-01-12; Actual Completion Date: Not completed
+    Row 4: Task ID: ACT-004; Task Title: Renew Sandbox TLS Cert; Deliverable ID: DEL-03; Owner: Unassigned; Priority: High; Status: Blocked; Due Date: 2026-12-20; Actual Completion Date: Not completed
+    Row 5: Task ID: ACT-005; Task Title: Half split fragment without status field; Owner: Dr.
+    """
+    res = BlockerAgent().analyze(text=doc, filename="14_issue_and_blocker_register.txt")
+
+    # Resolved blocker excluded; BLK-001 extracted cleanly
+    assert len(res.blockers) == 1
+    assert res.blockers[0].blocker_id == "BLK-001"
+    assert res.blockers[0].assigned_owner == "Vikram Desai"
+    assert res.blockers[0].severity == "Critical"
+
+    # Pending decision keeps Not specified rather than inventing a maker
+    assert len(res.pending_decisions) == 1
+    assert res.pending_decisions[0].decision_maker == "Not specified"
+    assert res.pending_decisions[0].deadline == "2026-12-26"
+
+    # Actions exclude SRS dependency row and half-split CSV fragment; preserve honorific and Due Date
+    assert len(res.action_items) == 2
+    by_desc = {a.description: a for a in res.action_items}
+    assert by_desc["Enable Spindle Vibration ML"].assigned_person == "Dr. Arvind Narayan"
+    assert by_desc["Enable Spindle Vibration ML"].deadline == "2027-01-12"
+    assert by_desc["Renew Sandbox TLS Cert"].assigned_person == "Unassigned"
+    assert by_desc["Renew Sandbox TLS Cert"].deadline == "2026-12-20"
+    assert res.unassigned_action_items_count == 1
+
+
+def test_blocker_agent_excludes_approved_and_decided_decisions_and_keeps_dr_owner() -> None:
+    """Decisions marked [Approved], Status: Approved, or Status: Decided must not appear as pending decisions."""
+    doc = """
+    ## Decisions & Pending Approvals
+    - DEC-001 [Approved]: Block stackable clearance coupon codes on flash-sale SKUs (Decision Maker: Varun Aggarwal, Date: 2026-09-10).
+    - DEC-002: Enforce 2-unit BOPIS inventory safety buffer (Decision Maker: Devendra Patel, Status: Decided).
+    - DEC-003 [Pending Decision]: Confirm Jan-14 pre-sale freeze date (Decision Maker: Aditi Sengupta, Target Date: 2027-01-05).
+
+    ## Action Items
+    - ACT-003: Dr. Arvind Narayan — Enable Spindle Vibration FFT -> CMMS Bridge (Deliverable: DEL-03, Due: 2026-12-09, Status: Completed).
+    - ACT-004: Dr. Arvind Narayan — Validate bearing FFT threshold in Plant 4 (Deliverable: DEL-04, Due: 2027-01-15, Status: Pending).
+    """
+    res = BlockerAgent().analyze(text=doc, filename="09_meeting_minutes.txt")
+    assert len(res.pending_decisions) == 1
+    assert "Confirm Jan-14" in res.pending_decisions[0].description
+    assert not any("clearance coupon" in d.description or "safety buffer" in d.description for d in res.pending_decisions)
+    assert len(res.action_items) == 2
+    assert all(a.assigned_person == "Dr. Arvind Narayan" for a in res.action_items)
+
+
+
+
 
 

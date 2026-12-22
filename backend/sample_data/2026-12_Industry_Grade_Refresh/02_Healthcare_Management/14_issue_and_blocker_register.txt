@@ -1,0 +1,33 @@
+# Issue and Blocker Register — Hospital Management and Patient Data Integration Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HC-2026-02
+- Project Title: Hospital Management and Patient Data Integration Platform
+- Organization (Synthetic): ArogyaSetu Care Foundation (Synthetic Hospital Network — Bengaluru & Hyderabad)
+- Document ID: HC-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Meenakshi Sundaram & Nikhil Bansal
+- Reviewer & Approver: Rohan Deshmukh
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: HC-MTG-09, HC-RSK-15, HC-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: High | Status: Overdue / Active]: Pathology Vendor B HL7 OBX encoding rejects UTF-8 special characters on staging (Owner: Pooja Joshi, Deliverable: DEL-03, Target: 2026-12-18, Evidence: 14_issue_and_blocker_register.txt)
+- BLK-002 [Severity: Medium | Status: Pending Owner]: Tablet offline encryption key-rotation test awaiting medical-records workflow owner (Owner: Unassigned, Deliverable: DEL-02, Target: 2026-12-29, Evidence: 09_meeting_minutes.txt)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: High | State: In progress]: 2 critical lab alert tests timed out at 112s vs 90s SLA during vendor burst (Owner: Nikhil Bansal)
+- ISS-002 [Severity: Low | State: Open]: Outpatient Telugu/Kannada slip font rendering overlaps on compact printouts (Owner: Akash Shetty)
+
+## Pending Management Decisions
+- DEC-002 [Pending Approval]: Exempt ED triage nurse role from 5-minute break-glass escalation paging during mass triage (Decision Maker: Lakshmi Narayanan, Target Date: 2026-12-28)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

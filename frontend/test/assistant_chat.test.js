@@ -132,5 +132,7 @@ describe('Conversational Assistant Markdown & Scope Isolation', () => {
     assert.ok(assistantSrc.includes('const activeDocumentIds ='));
     assert.ok(assistantSrc.includes('uploadedDocs'));
     assert.ok(assistantSrc.includes('doc.document_id'));
+    assert.ok(assistantSrc.includes('data-testid="assistant-narrow-scope-notice"'));
+    assert.ok(assistantSrc.includes('Search Across All'));
   });
 });

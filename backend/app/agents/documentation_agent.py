@@ -177,27 +177,29 @@ class DocumentationAgent:
         need_completed = "completed_work" in selected_types
         need_risks = "risk_register" in selected_types or need_status
 
+        resolved_chunks = self._resolve_task_chunks(
+            chunks=chunks,
+            text=text,
+            filename=filename,
+            document_id=document_id,
+            document_ids=document_ids,
+            project_id=getattr(report, "project_id", None) if report is not None else None,
+            known_sources=all_sources,
+        )
+
         csv_completed_tasks: list[CompletedWorkItem] = list(report_completed_tasks)
         if need_status or need_completed:
-            task_chunks = self._resolve_task_chunks(
-                chunks=chunks,
-                text=text,
-                filename=filename,
-                document_id=document_id,
-                document_ids=document_ids,
-                known_sources=all_sources,
-            )
-            extracted_csv = self._extract_completed_csv_tasks(task_chunks)
+            extracted_csv = self._extract_completed_csv_tasks(resolved_chunks)
             csv_completed_tasks = self._merge_completed_work(csv_completed_tasks, extracted_csv)
             for item in csv_completed_tasks:
                 for ev in item.evidence:
                     if ev.filename and ev.filename != "Unknown" and ev.filename not in all_sources:
                         all_sources.append(ev.filename)
 
-        conflicts = self._detect_conflicts(scope_res, risk_res, blocker_res)
+        conflicts = self._detect_conflicts(scope_res, risk_res, blocker_res, chunks=resolved_chunks)
 
         scope_doc = (
-            self._build_scope_document(project_title, scope_res, all_sources)
+            self._build_scope_document(project_title, scope_res, all_sources, chunks=resolved_chunks)
             if "scope" in selected_types
             else None
         )
@@ -233,7 +235,7 @@ class DocumentationAgent:
             else None
         )
         user_stories_doc = (
-            self._build_user_stories(project_title, scope_res, all_sources)
+            self._build_user_stories(project_title, scope_res, all_sources, chunks=resolved_chunks)
             if "user_stories" in selected_types
             else None
         )
@@ -322,27 +324,58 @@ class DocumentationAgent:
     def _trace_scope_strings(
         items: list[str],
         scope_res: ScopeAnalysisResult,
+        chunks: list[DocumentChunkContext | SearchResult] | None = None,
     ) -> list[DocumentTraceItem]:
         """Link plain-text scope bullets to verbatim ScopeAnalysisResult snippets without fabrication."""
         valid_docs = [s for s in scope_res.source_documents if s and s != "Unknown"]
         traced: list[DocumentTraceItem] = []
 
+        # Collect narrowed candidate lines from resolved_chunks so direct matches in the
+        # true originating source file (e.g. project_proposal.txt) take precedence over loose overlap.
+        chunk_evidence: list[SourceEvidence] = []
+        for ch in chunks or []:
+            ch_fn = getattr(ch, "filename", None) or "Unknown"
+            if ch_fn == "Unknown":
+                continue
+            ch_doc_id = getattr(ch, "document_id", None)
+            ch_id = getattr(ch, "chunk_id", None)
+            ch_text = getattr(ch, "text", None) or ""
+            for raw_ln in ch_text.splitlines():
+                ln = raw_ln.strip()
+                if len(ln) >= 12:
+                    chunk_evidence.append(
+                        SourceEvidence(
+                            document_id=ch_doc_id,
+                            filename=ch_fn,
+                            chunk_id=ch_id,
+                            snippet=ln,
+                            confidence=0.95,
+                        )
+                    )
+
         for raw in items:
             text = (raw or "").strip()
             if not text:
                 continue
-            text_low = text.lower()
+            text_low = text.lower().rstrip(".")
             tokens = [w for w in re.findall(r"[a-z0-9]+", text_low) if len(w) >= 4]
-            matched_ev: list[SourceEvidence] = []
-            for ev in scope_res.evidence_snippets:
+            direct_ev: list[SourceEvidence] = []
+            token_ev: list[SourceEvidence] = []
+
+            for ev in list(scope_res.evidence_snippets) + chunk_evidence:
                 snip_low = (ev.snippet or "").lower()
                 if not snip_low or snip_low == "not specified":
                     continue
                 is_direct = text_low in snip_low
                 is_token_match = len(tokens) >= 2 and sum(1 for t in tokens if t in snip_low) >= min(3, len(tokens))
-                if is_direct or is_token_match:
-                    if not any(e.snippet == ev.snippet and e.filename == ev.filename for e in matched_ev):
-                        matched_ev.append(ev)
+                if is_direct:
+                    if not any(e.snippet == ev.snippet and e.filename == ev.filename for e in direct_ev):
+                        direct_ev.append(ev)
+                elif is_token_match and ev in scope_res.evidence_snippets:
+                    if not any(e.snippet == ev.snippet and e.filename == ev.filename for e in token_ev):
+                        token_ev.append(ev)
+
+            matched_ev = direct_ev or token_ev
 
             if matched_ev:
                 ev_docs = list(
@@ -502,11 +535,12 @@ class DocumentationAgent:
         project_title: str,
         scope_res: ScopeAnalysisResult,
         sources: list[str],
+        chunks: list[DocumentChunkContext | SearchResult] | None = None,
     ) -> ProjectScopeDocument:
-        objectives = self._trace_scope_strings(scope_res.objectives, scope_res)
-        goals = self._trace_scope_strings(scope_res.goals, scope_res)
-        in_scope = self._trace_scope_strings(scope_res.in_scope, scope_res)
-        out_of_scope = self._trace_scope_strings(scope_res.out_of_scope, scope_res)
+        objectives = self._trace_scope_strings(scope_res.objectives, scope_res, chunks=chunks)
+        goals = self._trace_scope_strings(scope_res.goals, scope_res, chunks=chunks)
+        in_scope = self._trace_scope_strings(scope_res.in_scope, scope_res, chunks=chunks)
+        out_of_scope = self._trace_scope_strings(scope_res.out_of_scope, scope_res, chunks=chunks)
         deliverables, milestones, consolidation_notes = self._consolidate_scope_items(scope_res)
 
         iso_item_dates = sorted(
@@ -619,18 +653,56 @@ class DocumentationAgent:
 
     @staticmethod
     def _extract_explicit_likelihood(risk: RiskItem) -> str:
-        """Return risk likelihood ONLY when explicitly labeled in description or evidence; never fabricate."""
+        """Return risk likelihood ONLY when explicitly labeled in source/evidence or numeric score; never fabricate."""
+        scale_labels = {
+            1: "1/5 (Very Low)",
+            2: "2/5 (Low)",
+            3: "3/5 (Medium)",
+            4: "4/5 (High)",
+            5: "5/5 (Very High)",
+        }
         texts = [risk.description] + [ev.snippet for ev in (risk.supporting_evidence or risk.evidence or [])]
         for txt in texts:
             m = re.search(
-                r"\b(?:likelihood|probability|chance)\s*(?:is|of|[:=-])\s*(very\s+high|high|medium|moderate|low|\d{1,3}%)\b",
+                r"\b(?:likelihood|probability|chance)\s*(?:\([^)]+\))?\s*(?:is|of|[:=-])\s*(very\s+high|high|medium|moderate|low|\d{1,3}%)\b",
                 txt or "",
                 re.IGNORECASE,
             )
             if m:
                 val = m.group(1).strip()
                 return val if "%" in val else val.title()
+            m_num = re.search(
+                r"\b(?:likelihood|probability)\s*(?:\([^)]+\))?\s*(?:is|of|[:=-])\s*([1-5])(?:\s*/\s*5)?\b",
+                txt or "",
+                re.IGNORECASE,
+            )
+            if m_num:
+                score = int(m_num.group(1))
+                return scale_labels.get(score, f"{score}/5")
+
+        if risk.probability is not None:
+            try:
+                prob_val = int(round(float(risk.probability)))
+                if 1 <= prob_val <= 5:
+                    return scale_labels[prob_val]
+            except (TypeError, ValueError):
+                pass
         return "Not specified"
+
+    @classmethod
+    def _extract_explicit_mitigation(cls, risk: RiskItem) -> str | None:
+        """Extract explicit 'Mitigation: ...' statement when directly written in untruncated source text/evidence."""
+        texts = [risk.description] + [ev.snippet for ev in (risk.supporting_evidence or risk.evidence or [])]
+        pat = re.compile(r"\bMitigation\s*[:=-]\s*([^\n;)]+)", re.IGNORECASE)
+        for txt in texts:
+            if not txt:
+                continue
+            m = pat.search(txt)
+            if m and not cls._is_match_truncated_by_ellipsis(txt, m.end()):
+                cand = m.group(1).strip().rstrip(".,;")
+                if len(cand) >= 4 and cand.lower() not in {"not specified", "none", "tbd", "n/a"}:
+                    return cand
+        return None
 
     @staticmethod
     def _explicit_target_matches(affected: str, target_name: str) -> bool:
@@ -843,6 +915,24 @@ class DocumentationAgent:
             merged_srcs = list(r.merged_sources) or list(
                 dict.fromkeys(ev.filename for ev in ev_list if ev.filename and ev.filename != "Unknown")
             )
+            explicit_mit = self._extract_explicit_mitigation(r)
+            ai_mit = (r.suggested_mitigation or r.mitigation or "").strip()
+            if explicit_mit:
+                final_mitigation = explicit_mit
+                mitigation_source: Literal["source_supported", "ai_generated", "not_specified"] = "source_supported"
+                extra_ai_mitigation = (
+                    ai_mit
+                    if ai_mit and normalize_content_key(ai_mit) != normalize_content_key(explicit_mit)
+                    else None
+                )
+            elif ai_mit and ai_mit.lower() != "not specified":
+                final_mitigation = ai_mit
+                mitigation_source = "ai_generated"
+                extra_ai_mitigation = None
+            else:
+                final_mitigation = "Not specified"
+                mitigation_source = "not_specified"
+                extra_ai_mitigation = None
 
             entries.append(
                 RiskRegisterEntry(
@@ -853,7 +943,9 @@ class DocumentationAgent:
                     severity=r.severity,
                     likelihood=likelihood,
                     potential_impact=(r.potential_impact or "").strip() or "Not specified",
-                    mitigation=(r.suggested_mitigation or r.mitigation or "").strip() or "Not specified",
+                    mitigation=final_mitigation,
+                    mitigation_source=mitigation_source,
+                    ai_recommended_mitigation=extra_ai_mitigation,
                     owner=owner,
                     owner_source=owner_source,
                     source_status=source_status,
@@ -1021,6 +1113,7 @@ class DocumentationAgent:
         filename: str,
         document_id: str | None,
         document_ids: list[str] | None,
+        project_id: str | None = None,
         known_sources: list[str],
     ) -> list[DocumentChunkContext]:
         """Resolve document chunks for completed CSV task extraction without altering BlockerAgent."""
@@ -1062,9 +1155,15 @@ class DocumentationAgent:
                     rag_chunks = self.rag_service.get_chunks(
                         document_id=document_id,
                         document_ids=document_ids,
+                        project_id=project_id,
                     )
                 elif known_sources:
-                    rag_chunks = self.rag_service.get_chunks(filenames=known_sources)
+                    rag_chunks = self.rag_service.get_chunks(
+                        filenames=known_sources,
+                        project_id=project_id,
+                    )
+                elif project_id:
+                    rag_chunks = self.rag_service.get_chunks(project_id=project_id)
                 else:
                     rag_chunks = self.rag_service.get_chunks()
             except Exception:
@@ -1505,7 +1604,17 @@ class DocumentationAgent:
                 continue
             if source_type == "in_scope" and len(cand_tokens - obj_tokens) == 0:
                 continue
-            overlap = len(cand_tokens & obj_tokens)
+            overlap_tokens = cand_tokens & obj_tokens
+            if not overlap_tokens:
+                continue
+            generic_nouns = {
+                "pipeline", "pipelines", "infrastructure", "architecture", "environment",
+                "deployment", "monitoring", "security", "service", "services", "process", "processing",
+            }
+            specific_overlap = len(overlap_tokens - generic_nouns)
+            if specific_overlap == 0 and len(overlap_tokens) < 2:
+                continue
+            overlap = len(overlap_tokens)
             if overlap > best_score and normalize_content_key(clean_obj) != title_key:
                 best_score = overlap
                 best_obj = clean_obj
@@ -1601,14 +1710,25 @@ class DocumentationAgent:
         project_title: str,
         scope_res: ScopeAnalysisResult,
         sources: list[str],
+        chunks: list[DocumentChunkContext | SearchResult] | None = None,
     ) -> UserStoriesDocument:
         """Derive grounded User Stories from scope deliverables, objectives, in-scope items, and milestones."""
         role_by_owner: dict[str, str] = {}
         for r in scope_res.team_responsibilities:
             person_name = (r.person or r.member or r.role_or_person or "").strip()
-            role_val = (r.role or r.role_or_person or "").strip()
-            if person_name and person_name.lower() not in {"unassigned", "unknown"} and role_val:
-                role_by_owner[person_name.lower()] = role_val
+            explicit_role = (r.role or "").strip()
+            fallback_role = (r.role_or_person or "").strip()
+            role_val = explicit_role or (
+                fallback_role if fallback_role and fallback_role.lower() != person_name.lower() else ""
+            )
+            if (
+                person_name
+                and person_name.lower() not in {"unassigned", "unknown"}
+                and role_val
+                and role_val.lower() != person_name.lower()
+            ):
+                if explicit_role or person_name.lower() not in role_by_owner:
+                    role_by_owner[person_name.lower()] = role_val
 
         stories: list[UserStoryItem] = []
         seen_keys: set[str] = set()
@@ -1672,6 +1792,8 @@ class DocumentationAgent:
         consolidated_deliverables, consolidated_milestones, _ = self._consolidate_scope_items(scope_res)
 
         for d in consolidated_deliverables:
+            if re.match(r"^(?:ACT|FR|NFR|REQ)-\d+\b", d.name.strip(), re.IGNORECASE) or "depends on" in d.name.lower():
+                continue
             dl = d.deadline if d.deadline and d.deadline != "Not specified" else d.target_date
             criteria: list[str] = []
             if dl and dl not in {"Not specified", "Unknown"}:
@@ -1688,7 +1810,7 @@ class DocumentationAgent:
                 explicit_criteria=criteria,
             )
 
-        for item in self._trace_scope_strings(scope_res.objectives, scope_res):
+        for item in self._trace_scope_strings(scope_res.objectives, scope_res, chunks=chunks):
             _add_story(
                 title=item.text,
                 source_type="objective",
@@ -1696,7 +1818,7 @@ class DocumentationAgent:
                 evidence_status=item.evidence_status,
             )
 
-        for item in self._trace_scope_strings(scope_res.in_scope, scope_res):
+        for item in self._trace_scope_strings(scope_res.in_scope, scope_res, chunks=chunks):
             _add_story(
                 title=item.text,
                 source_type="in_scope",
@@ -1816,9 +1938,9 @@ class DocumentationAgent:
     @staticmethod
     def _canonical_conflict_topic(topic: str) -> str:
         low = re.sub(r"\s+", " ", (topic or "").strip().lower())
-        m_num = re.search(r"\b(?:milestone\s*(\d+)|m(\d+))\b", low)
+        m_num = re.search(r"\b(?:milestone\s*(\d+)|ms-?(\d+)|m(\d+))\b", low)
         if m_num:
-            return f"milestone_{m_num.group(1) or m_num.group(2)}"
+            return f"milestone_{m_num.group(1) or m_num.group(2) or m_num.group(3)}"
         base = re.sub(r"\s*\([^)]*\)", "", low).strip()
         # Normalize minor phrasing variation like 'Cloud Telemetry Ingestion Pipeline' vs 'Telemetry Ingestion Pipeline'
         base = re.sub(r"^(?:cloud|automated|unified)\s+", "", base).strip()
@@ -1830,6 +1952,7 @@ class DocumentationAgent:
         scope_res: ScopeAnalysisResult,
         risk_res: RiskAnalysisResult,
         blocker_res: BlockerAnalysisResult,
+        chunks: list[DocumentChunkContext] | None = None,
     ) -> list[ConflictingEvidenceItem]:
         """Identify genuine conflicting evidence across scope, risks, forecasts, and blockers without duplicates."""
         conflicts: list[ConflictingEvidenceItem] = []
@@ -1912,14 +2035,16 @@ class DocumentationAgent:
         forecasts = risk_res.delayed_milestones_forecast or risk_res.delivery_forecasts or []
         for m in scope_res.milestones:
             m_src = cls._first_valid_source(m.evidence, scope_res.source_documents)
-            m_num = re.search(r"\bMilestone\s*(\d+)\b", m.name, re.IGNORECASE)
+            m_num = re.search(r"\b(?:Milestone\s*(\d+)|MS-?(\d+))\b", m.name, re.IGNORECASE)
             m_base = re.sub(r"\s*\([^)]*\)", "", m.name).strip().lower()
 
             for fc in forecasts:
                 fc_name = (fc.milestone_name or fc.name or fc.deliverable or "").strip()
-                fc_num = re.search(r"\bMilestone\s*(\d+)\b", fc_name, re.IGNORECASE)
+                fc_num = re.search(r"\b(?:Milestone\s*(\d+)|MS-?(\d+))\b", fc_name, re.IGNORECASE)
+                m_digits = (m_num.group(1) or m_num.group(2)) if m_num else None
+                fc_digits = (fc_num.group(1) or fc_num.group(2)) if fc_num else None
                 same_milestone = (
-                    (m_num and fc_num and m_num.group(1) == fc_num.group(1))
+                    (m_digits and fc_digits and m_digits == fc_digits)
                     or (len(m_base) >= 6 and cls._explicit_target_matches(m_base, fc_name))
                 )
                 if not same_milestone:
@@ -2000,15 +2125,15 @@ class DocumentationAgent:
 
         # 1b. Cross-milestone conflicts between distinct extracted MilestoneItems (e.g. Charter pending vs Progress Report delayed)
         for idx_a, m_a in enumerate(scope_res.milestones):
-            num_a = re.search(r"\b(?:Milestone\s*(\d+)|M(\d+))\b", m_a.name, re.IGNORECASE)
+            num_a = re.search(r"\b(?:Milestone\s*(\d+)|MS-?(\d+)|M(\d+))\b", m_a.name, re.IGNORECASE)
             if not num_a:
                 continue
-            ms_id_a = num_a.group(1) or num_a.group(2)
+            ms_id_a = num_a.group(1) or num_a.group(2) or num_a.group(3)
             src_a = cls._first_valid_source(m_a.evidence, scope_res.source_documents)
             stat_a = (m_a.status or "").lower()
             for m_b in scope_res.milestones[idx_a + 1:]:
-                num_b = re.search(r"\b(?:Milestone\s*(\d+)|M(\d+))\b", m_b.name, re.IGNORECASE)
-                if not num_b or (num_b.group(1) or num_b.group(2)) != ms_id_a:
+                num_b = re.search(r"\b(?:Milestone\s*(\d+)|MS-?(\d+)|M(\d+))\b", m_b.name, re.IGNORECASE)
+                if not num_b or (num_b.group(1) or num_b.group(2) or num_b.group(3)) != ms_id_a:
                     continue
                 src_b = cls._first_valid_source(m_b.evidence, scope_res.source_documents)
                 stat_b = (m_b.status or "").lower()
@@ -2128,6 +2253,87 @@ class DocumentationAgent:
                                 evidence=list(d.evidence) + r_ev,
                                 note="Verify whether risk reflects post-delivery incident or incomplete deliverable status.",
                             )
+
+        # 3. Documented cross-source variances preserved across distinct project source documents
+        if chunks:
+            variance_pat = re.compile(
+                r"^[-*•–—\s]*(?P<topic>.+?)\s+[—–-]+\s+"
+                r"(?P<src_a>[A-Za-z0-9_.\-]+\.(?:pdf|docx|csv|txt))\s*\([^)]*\)\s*says\s*:\s*(?P<stmt_a>[^|]+?)\s*\|\s*"
+                r"(?P<src_b>[A-Za-z0-9_.\-]+\.(?:pdf|docx|csv|txt))\s*\([^)]*\)\s*says\s*:\s*(?P<stmt_b>.+)$",
+                re.IGNORECASE,
+            )
+
+            def _find_matching_chunk_ev(target_fn: str, stmt_text: str, fallback_chunk: DocumentChunkContext) -> SourceEvidence:
+                toks = [w for w in re.findall(r"[a-z0-9]+", stmt_text.lower()) if len(w) >= 4][:6]
+                best_ev: SourceEvidence | None = None
+                best_hits = 0
+                for ck in chunks:
+                    if (ck.filename or "").lower() != target_fn.lower():
+                        continue
+                    for line in ck.text.splitlines():
+                        line_low = line.lower()
+                        hits = sum(1 for t in toks if t in line_low)
+                        if hits > best_hits and hits >= min(2, len(toks)):
+                            best_hits = hits
+                            best_ev = extract_evidence_snippet(
+                                line.strip(),
+                                filename=ck.filename,
+                                document_id=ck.document_id,
+                                chunk_id=ck.chunk_id,
+                                confidence=ck.confidence,
+                            )
+                if best_ev is not None:
+                    return best_ev
+                return extract_evidence_snippet(
+                    stmt_text.strip(),
+                    filename=target_fn,
+                    document_id=None,
+                    chunk_id=fallback_chunk.chunk_id,
+                    confidence=fallback_chunk.confidence,
+                )
+
+            for ck in chunks:
+                for raw_line in ck.text.splitlines():
+                    m_var = variance_pat.match(raw_line.strip())
+                    if not m_var:
+                        continue
+                    topic = m_var.group("topic").strip()
+                    src_a = m_var.group("src_a").strip()
+                    src_b = m_var.group("src_b").strip()
+                    stmt_a = m_var.group("stmt_a").strip()
+                    stmt_b = m_var.group("stmt_b").strip()
+                    if src_a.lower() == src_b.lower() or stmt_a.lower() == stmt_b.lower():
+                        continue
+                    combined_low = f"{topic} {stmt_a} {stmt_b}".lower()
+                    if any(w in combined_low for w in ("date", "window", "deadline", "freeze", "2026-", "2027-")) and not any(w in combined_low for w in ("variance", "cost", "budget", "protocol", "outcome", "match rate")):
+                        v_type: Literal["status_mismatch", "deadline_mismatch", "owner_mismatch", "other"] = "deadline_mismatch"
+                    elif any(w in combined_low for w in ("status", "overdue", "blocked", "completed", "slipped", "rejected", "failed", "shadow", "readiness")):
+                        v_type = "status_mismatch"
+                    else:
+                        v_type = "other"
+
+                    ev_a = _find_matching_chunk_ev(src_a, stmt_a, ck)
+                    ev_b = _find_matching_chunk_ev(src_b, stmt_b, ck)
+                    ev_reg = extract_evidence_snippet(
+                        raw_line.strip(),
+                        filename=ck.filename,
+                        document_id=ck.document_id,
+                        chunk_id=ck.chunk_id,
+                        confidence=ck.confidence,
+                    )
+                    canon_t = cls._canonical_conflict_topic(topic)
+                    pair_sorted = ":".join(sorted([src_a.lower(), src_b.lower()]))
+                    _add_conflict(
+                        topic=topic,
+                        c_type=v_type,
+                        stmt_a=stmt_a,
+                        src_a=src_a,
+                        stmt_b=stmt_b,
+                        src_b=src_b,
+                        evidence=[ev_a, ev_b, ev_reg],
+                        note="Conflicting statements identified across source documents; human verification or executive sign-off is required before updating the baseline.",
+                        semantic_key=f"variance:{canon_t}:{pair_sorted}",
+                    )
 
         return conflicts
 
@@ -2253,7 +2459,15 @@ class DocumentationAgent:
             for e in doc.entries:
                 ev_ref = self._format_evidence_ref(e.supporting_evidence, e.merged_sources)
                 desc_clean = e.description.replace("|", "\\|")
-                mit_clean = e.mitigation.replace("|", "\\|")
+                if e.mitigation_source == "source_supported":
+                    mit_label = f"[Source-supported] {e.mitigation}"
+                    if e.ai_recommended_mitigation:
+                        mit_label += f" (AI-generated recommendation: {e.ai_recommended_mitigation})"
+                elif e.mitigation_source == "ai_generated":
+                    mit_label = f"[AI-generated recommendation] {e.mitigation}"
+                else:
+                    mit_label = e.mitigation
+                mit_clean = mit_label.replace("|", "\\|")
                 lines.append(
                     f"| {e.risk_id} | {e.category} | {e.severity} | {e.likelihood} | {e.owner} | {e.source_status} | {e.derived_status} | {desc_clean} | {mit_clean} | {ev_ref} |"
                 )

@@ -1,0 +1,25 @@
+# Change Request & Scope Variance Register — Omnichannel Retail Intelligence and Order Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-EC-2026-03
+- Project Title: Omnichannel Retail Intelligence and Order Management Platform
+- Organization (Synthetic): VastraBazaar Retail Pvt. Ltd. (Synthetic Enterprise — Gurugram & Bengaluru)
+- Document ID: EC-CR-16
+- Document Type: Change Request Register
+- Version: v1.5
+- Revision History: v1.5 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Varun Aggarwal
+- Reviewer & Approver: Aditi Sengupta & Aditi Sengupta
+- Document Status: Active Register
+- Purpose & Scope: Track approved and pending scope, schedule, and INR cost change requests cleanly against Charter baseline.
+- Supporting Evidence: Change Control Board Logs & Finance Reviews
+- Related Document IDs: EC-CH-01, EC-BRD-02, EC-BUD-18
+
+## Change Request Log
+- CR-01 [Approved | Submitted: 2026-10-20]: Add Instant Hindi/Tamil/Kannada Store Pickup SMS Templates — Cost Impact: +INR 0.12 Crore, Schedule Impact: +4 days, Proposer: Varun Aggarwal (Absorbed within existing contingency without exceeding INR 9.60 Cr budget.)
+
+## Documented Cross-Source Variances / Conflicts
+- Republic Day Pre-Sale Code Freeze Boundary — 11_sprint_review_report.docx (Historical Snapshot: 2026-12-11) says: Sprint 5 Review noted merchandising UI changes should freeze by 2027-01-10. | 09_meeting_minutes.txt (2026-12-19) says: Operations asked to keep optional promo banner copy editable through 2027-01-14 (logged for DEC-003 decision).

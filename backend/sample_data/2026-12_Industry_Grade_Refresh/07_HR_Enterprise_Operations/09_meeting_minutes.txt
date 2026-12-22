@@ -1,0 +1,47 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — Enterprise Workforce and Human Capital Management Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-HR-2026-07
+- Project Title: Enterprise Workforce and Human Capital Management Platform
+- Organization (Synthetic): Samriddhi TechServices India Ltd. (Synthetic Enterprise — Hyderabad & Noida)
+- Document ID: HR-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-18
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-18
+- Author & Responsible Owner: Sunita Bhattacharya
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: HR-PRG-08, HR-BLK-14, HR-ACT-17
+- Meeting ID: MTG-HR-2026-12-18
+- Meeting Date: 2026-12-18
+- Attendees: Sunita Bhattacharya (HR Transformation Program Manager), Devika Sen (HRIS Business Analyst), Abhishek Khanna (Enterprise SaaS Integration Architect), Faisal Khan (HRIS Backend Developer), Anjali Menon (Employee Portal UX Developer), Tarun Bhatia (People Analytics Engineer), Rekha Srinivasan (Compensation & Payroll Finance Lead), Sandeep Kulkarni (Workforce QA Lead)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: State PT/LWF rounding mismatch caused 412 payslip deltas in Parallel Run #1 (MS-2 missed Dec-15) (Owner: Faisal Khan, Severity: Critical, Target: 2026-12-15, State: Overdue / Blocked).
+- Blocker BLK-002: AD delta sync lock exceeds 15-minute SCIM offboarding SLA (peaks at 42m) (Owner: Abhishek Khanna, Severity: High, Target: 2027-01-10, State: Active).
+
+## Risks Raised & Reviewed
+- RSK-001 (Bottleneck | Critical | P:5 I:5): State Professional Tax & LWF rounding mismatch stalls MS-2 Parallel Run #1 — Owner: Faisal Khan; Mitigation: Patch state PT/LWF rounding table and re-run 9,500-payslip synthetic diff..
+- RSK-002 (Dependency | High | P:4 I:4): Legacy Active Directory DC sync timeout breaks 15-min SCIM offboarding SLA — Owner: Abhishek Khanna; Mitigation: Switch SCIM offboarding directly to webhook-triggered AD Graph API..
+- RSK-003 (Budget | High | P:4 I:3): INR 0.95 Crore budget overrun from extended parallel vendor license — Owner: Rekha Srinivasan; Mitigation: Negotiate 60-day bridge extension discount with incumbent payroll vendor..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Enforce k >= 10 minimum cohort size across all People Analytics filters (Decision Maker: Tarun Bhatia (Privacy Review), Target Date: 2026-10-18).
+- DEC-002 [Pending Approval]: Approve INR 0.85 Crore incumbent payroll bridge extension vs accelerated single-run cutover (Decision Maker: Not specified (CHRO & CFO pending), Target Date: 2026-12-29).
+
+## Action Items
+- ACT-001: Abhishek Khanna — Deploy Recruitment ATS & SCIM Joiner Sync (Deliverable: DEL-01, Due: 2026-10-24, Priority: High, Status: Completed).
+- ACT-002: Faisal Khan — Fix Maharashtra Feb PT & LWF Slab Rounding (Deliverable: DEL-02, Due: 2026-12-15, Priority: Critical, Status: In progress).
+- ACT-003: Abhishek Khanna — Migrate SCIM Offboarding to Event-Driven AD Webhook (Deliverable: DEL-03, Due: 2027-01-12, Priority: High, Status: In progress).
+- ACT-004: Unassigned — Curate 2027 State Statutory Holiday & LWF Lookup (Deliverable: DEL-02, Due: 2027-01-09, Priority: Medium, Status: Pending).
+- ACT-005: Devika Sen — Fix Midnight Roster Overtime Anchor Rule (Deliverable: DEL-03, Due: 2027-01-15, Priority: Medium, Status: In progress).

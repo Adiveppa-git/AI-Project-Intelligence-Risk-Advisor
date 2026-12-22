@@ -1,0 +1,54 @@
+# Meeting Minutes: Cross-Functional Governance & Risk Review — Enterprise Digital Banking Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-BF-2026-01
+- Project Title: Enterprise Digital Banking Modernization Platform
+- Organization (Synthetic): Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune)
+- Document ID: BF-MTG-09
+- Document Type: Meeting Minutes
+- Version: v1.0
+- Revision History: v1.0 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-18
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-18
+- Author & Responsible Owner: Kavita Deshpande
+- Reviewer & Approver: All Program Leads
+- Document Status: Approved Minutes
+- Purpose & Scope: Record governance discussions, active blockers, raised risks, decisions, unassigned gaps, and action items.
+- Supporting Evidence: Recorded Sync Notes & Tracker Cross-References
+- Related Document IDs: BF-PRG-08, BF-BLK-14, BF-ACT-17
+- Meeting ID: MTG-BF-2026-12-18
+- Meeting Date: 2026-12-18
+- Attendees: Kavita Deshpande (Project Manager), Siddharth Iyer (Senior Business Analyst), Rajesh Nair (Principal Technical Architect), Ananya Chatterjee (Lead Database Administrator), Karthik Rao (Staff Backend Developer), Divya Subramanian (Lead Frontend Developer), Vikram Desai (Principal Security Engineer), Priya Menon (Lead QA Engineer), Suresh Gowda (IT Finance Analyst)
+
+## Agenda
+- 1. Review completed historical deliverables vs overdue targets as of December 2026.
+- 2. Escalate active technical/vendor blockers and assign unassigned follow-ups.
+- 3. Review Q1 2027 sprint priorities and pending executive decisions.
+
+## Current Blockers
+- Blocker BLK-001: HSM vendor firmware patch v4.8 pending for mTLS key rotation (Owner: Vikram Desai, Severity: Critical, Target: 2026-12-15, State: Overdue / Blocked).
+- Blocker BLK-002: Dual-write CDC fails checksum on 1,840 dormant DB2 EBCDIC accounts (Owner: Ananya Chatterjee, Severity: Critical, Target: 2026-11-30, State: Overdue / Active).
+- Blocker BLK-003: Clearing-rail external sandbox TLS certificate whitelisting stalled (Owner: Unassigned, Severity: High, Target: 2026-12-20, State: Overdue / Unassigned).
+
+## Risks Raised & Reviewed
+- RSK-001 (Bottleneck | Critical | P:5 I:5): DB2 COMP-3 dormant account encoding mismatch stalls MS-2 — Owner: Ananya Chatterjee; Mitigation: Deploy custom EBCDIC packed-decimal normalization UDF in Kafka Connect..
+- RSK-002 (Dependency | Critical | P:5 I:4): External HSM vendor firmware patch v4.8 delivery slippage — Owner: Vikram Desai; Mitigation: Weekly executive vendor checkpoint + standby staging key simulation..
+- RSK-003 (Budget | High | P:4 I:4): INR 3.40 Crore cloud + mainframe dual-run budget overrun — Owner: Suresh Gowda; Mitigation: Scale down non-peak staging node pools outside IST QA hours (19:00-08:00)..
+
+## Decisions & Pending Approvals
+- DEC-001 [Approved]: Adopt Decimal(18,4) internal rounding with DB2 half-even export adapter (Decision Maker: Rajesh Nair (Architecture Board), Target Date: 2026-07-14).
+- DEC-002 [Approved]: Defer corporate FX multi-currency treasury wires to FY27-28 Phase 2 (Decision Maker: Kavita Deshpande (Steering Committee), Target Date: 2026-09-02).
+- DEC-003 [Pending Approval]: Authorize INR 1.65 Crore draw from contingency reserve for extended DB2 dual-run (Decision Maker: Not specified (CFO Sign-off pending), Target Date: 2026-12-26).
+- DEC-004 [Pending Decision]: Approve Wave 1 go-live excluding unverified dormant accounts tranche (Decision Maker: Unassigned, Target Date: 2027-01-08).
+
+## Action Items
+- ACT-001: Rajesh Nair — Provision Core Kafka & PostgreSQL HA Cluster (Deliverable: DEL-01, Due: 2026-09-10, Priority: Critical, Status: Completed).
+- ACT-002: Karthik Rao — Build Decimal(18,4) Ledger Reconciliation Engine (Deliverable: DEL-01, Due: 2026-09-14, Priority: High, Status: Completed).
+- ACT-003: Ananya Chatterjee — Patch EBCDIC COMP-3 Packed Decimal UDF (Deliverable: DEL-02, Due: 2026-12-18, Priority: Critical, Status: In progress).
+- ACT-004: Vikram Desai — Apply HSM Firmware v4.8 & Rotate mTLS Keys (Deliverable: DEL-04, Due: 2026-12-15, Priority: Critical, Status: Blocked).
+- ACT-005: Unassigned — Renew Clearing Sandbox Client TLS Certificate (Deliverable: DEL-03, Due: 2026-12-20, Priority: High, Status: Pending).
+- ACT-006: Vikram Desai — Execute Hyderabad DR Failback Rehearsal (Deliverable: DEL-04, Due: 2027-01-12, Priority: High, Status: Pending).
+- ACT-007: Divya Subramanian — Implement Maker-Checker Portal Responsive Fix (Deliverable: DEL-05, Due: 2027-01-06, Priority: Medium, Status: In progress).
+- ACT-008: Suresh Gowda — Submit Contingency Reserve Draw Proposal (DEC-003) (Deliverable: DEL-02, Due: 2026-12-26, Priority: High, Status: In progress).
+- ACT-009: Priya Menon — Audit DPDP PII Masking Across Application Logs (Deliverable: DEL-04, Due: 2027-01-22, Priority: High, Status: Pending).

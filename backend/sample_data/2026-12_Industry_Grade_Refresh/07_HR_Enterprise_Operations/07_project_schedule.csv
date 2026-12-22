@@ -1,0 +1,6 @@
+Activity ID,WBS Code,Activity Name,Deliverable ID,Milestone ID,Owner,Planned Start,Due Date,Actual Completion Date,Status,Progress Percentage,Schedule Variance Status,Predecessors,Timeline Classification,Source Evidence
+SCH-001,WBS-1.1,Deploy Recruitment ATS & SCIM Joiner Sync,DEL-01,MS-01,Abhishek Khanna,2026-08-01,2026-10-24,2026-10-23,Completed,100%,0,None,Completed Historical,01_project_charter.pdf (As of 2026-12-21)
+SCH-002,WBS-2.1,Fix Maharashtra Feb PT & LWF Slab Rounding,DEL-02,MS-02,Faisal Khan,2026-12-10,2026-12-15,Not completed,In progress,65%,Overdue,None,Overdue (Target Elapsed),08_monthly_progress_report.pdf (As of 2026-12-21)
+SCH-003,WBS-3.1,Migrate SCIM Offboarding to Event-Driven AD Webhook,DEL-03,MS-03,Abhishek Khanna,2026-12-12,2027-01-12,Not completed,In progress,40%,On-Plan,ACT-001,Active Work,14_issue_and_blocker_register.txt (As of 2026-12-21)
+SCH-004,WBS-4.1,Curate 2027 State Statutory Holiday & LWF Lookup,DEL-02,MS-04,Unassigned,2026-12-18,2027-01-09,Not completed,Pending,0%,On-Plan,None,Upcoming Planned,09_meeting_minutes.txt (As of 2026-12-21)
+SCH-005,WBS-5.1,Fix Midnight Roster Overtime Anchor Rule,DEL-03,MS-04,Devika Sen,2026-12-15,2027-01-15,Not completed,In progress,50%,On-Plan,None,Active Work,10_test_and_quality_report.pdf (As of 2026-12-21)

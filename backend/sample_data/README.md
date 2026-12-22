@@ -8,34 +8,52 @@ All organizations, personal names, patient cohorts, employee figures, operationa
 
 ## Folder Structure
 
-The original **Enterprise Cloud Analytics Platform (ECAP)** five-document baseline remains preserved untouched at the root of `backend/sample_data/` and mirrored inside `ECAP_Original/`, alongside **eight independent industry projects**:
+The original **Enterprise Cloud Analytics Platform (ECAP)** five-document baseline remains preserved untouched at the root of `backend/sample_data/` and mirrored inside `ECAP_Original/`, alongside both the initial `8` industry folders and the **`2026-12_Industry_Grade_Refresh/`** enterprise portfolio (`8` domains × `18` document-specific files = `144` refreshed files anchored to `2026-12-21` extending into `2027`):
 
 ```text
 backend/sample_data/
-├── meeting_notes.txt                 # Preserved original ECAP baseline
-├── progress_report.docx              # Preserved original ECAP baseline
-├── project_charter.pdf               # Preserved original ECAP baseline
-├── project_proposal.txt              # Preserved original ECAP baseline
-├── task_list.csv                     # Preserved original ECAP baseline
-├── ECAP_Original/                    # Byte-for-byte backup copy of the 5 original ECAP files
-├── 01_Banking_Finance/               # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 02_Healthcare_Management/         # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 03_Ecommerce_Retail/              # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 04_Supply_Chain_Logistics/        # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 05_Telecom_Network/               # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 06_Manufacturing_Industry/        # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 07_HR_Enterprise_Operations/      # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
-├── 08_Cybersecurity_Cloud/           # 18 documents (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
+├── meeting_notes.txt                     # Preserved original ECAP baseline
+├── progress_report.docx                  # Preserved original ECAP baseline
+├── project_charter.pdf                   # Preserved original ECAP baseline
+├── project_proposal.txt                  # Preserved original ECAP baseline
+├── task_list.csv                         # Preserved original ECAP baseline
+├── ECAP_Original/                        # Byte-for-byte backup copy of the 5 original ECAP files
+├── 01_Banking_Finance/ .. 08_Cybersecurity_Cloud/  # Preserved initial 8 industry projects (144 files)
+├── 2026-12_Industry_Grade_Refresh/       # Refreshed 2026-12-21 -> 2027 portfolio (144 files)
+│   ├── 01_Banking_Finance/ .. 08_Cybersecurity_Cloud/  # 18 specialized doc types each (5 DOCX, 4 PDF, 5 TXT, 4 CSV)
+│   ├── DATASET_STANDARD.md               # Metadata, schema, timeline & naming specification
+│   └── DATASET_QUALITY_REPORT.md         # Automated QA, conflict inventory & agent dry-run report
 ├── README.md
 └── DATASET_INVENTORY.md
 ```
 
 ---
 
+## Active Six-Project Portfolio vs. Unselected Reference Datasets
+
+The platform indexes **six active projects** (`95` documents, `447` ChromaDB chunks) with strict `project_id` isolation while preserving all unselected reference datasets on disk:
+
+### A. Active Six-Project Demonstration Portfolio (Indexed)
+1. **Original ECAP Baseline (`prj-ecap-2026-00`)** — `backend/sample_data/` root files (`meeting_notes.txt`, `progress_report.docx`, `project_charter.pdf`, `project_proposal.txt`, `task_list.csv`; byte-for-byte mirror in `ECAP_Original/`) — **5 documents, 28 chunks**.
+2. **Banking & FinTech (`prj-bf-2026-01`)** — `2026-12_Industry_Grade_Refresh/01_Banking_Finance/` (*Enterprise Digital Banking Modernization Platform*, *Narmada FinServe Bank Ltd.*) — **18 documents, 102 chunks**.
+3. **Healthcare (`prj-hc-2026-02`)** — `2026-12_Industry_Grade_Refresh/02_Healthcare_Management/` (*Hospital Management and Patient Data Integration Platform*, *ArogyaSetu Care Foundation*) — **18 documents, 84 chunks**.
+4. **Retail & E-Commerce (`prj-ec-2026-03`)** — `2026-12_Industry_Grade_Refresh/03_Ecommerce_Retail/` (*Omnichannel Retail Intelligence and Order Management Platform*, *VastraBazaar Retail Pvt. Ltd.*) — **18 documents, 77 chunks**.
+5. **Supply Chain & Logistics (`prj-sc-2026-04`)** — `2026-12_Industry_Grade_Refresh/04_Supply_Chain_Logistics/` (*Intelligent Supply Chain Visibility and Logistics Optimization Platform*, *BharatGati Freight & Cold-Chain Ltd.*) — **18 documents, 81 chunks**.
+6. **Smart Manufacturing (`prj-mf-2026-06`)** — `2026-12_Industry_Grade_Refresh/06_Manufacturing_Industry/` (*Smart Manufacturing and Industrial IoT Monitoring Platform*, *Kaveri AutoForge Components Ltd.*) — **18 documents, 75 chunks**.
+
+### B. Unselected Reference Datasets (Preserved on Disk, Not Indexed by Default)
+- `2026-12_Industry_Grade_Refresh/05_Telecom_Network/` (`prj-tn-2026-05`, 18 documents)
+- `2026-12_Industry_Grade_Refresh/07_HR_Enterprise_Operations/` (`prj-hr-2026-07`, 18 documents)
+- `2026-12_Industry_Grade_Refresh/08_Cybersecurity_Cloud/` (`prj-cs-2026-08`, 18 documents)
+- `01_Banking_Finance/` through `08_Cybersecurity_Cloud/` at `backend/sample_data/` root — Initial baseline industry release (`144` documents) preserved untouched for reference.
+
+---
+
 ## Dataset Summary & File Distribution
 
-- **Total Industry Projects:** `8` (`144` generated documents total; `18` documents per project)
+- **Total Industry Projects (per release):** `8` (`144` documents in initial release + `144` documents in `2026-12_Industry_Grade_Refresh/`, `18` documents per project)
 - **Format Distribution per Project:** `5 DOCX` + `4 PDF` + `5 TXT` + `4 CSV` = `18` files
+- **Refreshed Enterprise Documentation (`2026-12_Industry_Grade_Refresh/`):** Uses `2026-12-21` reference reporting date extending into Q1–Q2 `2027`, document-specific templates (Charter, Proposal, BRD, SRS, Architecture, WBS, Schedule CSV, Monthly Report, Meeting Minutes, Test & Quality Report, Sprint Review, Sprint Planning, Deliverable/Milestone CSV, Blocker/Issue Register, 6-category Risk Register CSV, Change Requests, 16-column Action Item CSV, and Budget/Resource Report), Indian INR budgets & working-day conventions, mixed Healthy/At-Risk/Critical portfolios, and documented cross-document conflicts. See [DATASET_STANDARD.md](2026-12_Industry_Grade_Refresh/DATASET_STANDARD.md) and [DATASET_QUALITY_REPORT.md](2026-12_Industry_Grade_Refresh/DATASET_QUALITY_REPORT.md).
 - **Cross-Document Provenance:** Every project uses consistent project titles, fictional contributor names/roles, deliverables (`DEL-1..DEL-5`), milestones (`MS-1..MS-4`), risks (`RSK-001..`), blockers (`BLK-001..`), decisions (`DEC-001..`), action items (`ACT-001..`), and sprint-over-sprint status transitions (`Pending -> In progress -> Completed` alongside genuine delayed milestones and `Unassigned` action gaps).
 
 ### Contributor Roles Represented

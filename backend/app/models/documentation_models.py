@@ -93,6 +93,8 @@ class RiskRegisterEntry(BaseModel):
     likelihood: str = "Not specified"
     potential_impact: str
     mitigation: str
+    mitigation_source: Literal["source_supported", "ai_generated", "not_specified"] = "not_specified"
+    ai_recommended_mitigation: str | None = None
     owner: str = "Unassigned"
     owner_source: Literal["explicit_source", "linked_blocker", "explicit_deliverable", "explicit_milestone", "unassigned"] = "unassigned"
     source_status: str = "Not specified"
@@ -212,6 +214,7 @@ class DocumentationGenerationRequest(BaseModel):
     filename: str | None = None
     document_id: str | None = None
     document_ids: list[str] = Field(default_factory=list)
+    project_id: str | None = None
     top_k: int = Field(default=15, ge=1, le=50)
     report: ProjectIntelligenceReport | None = None
     document_types: list[DocumentType] | None = None
@@ -222,6 +225,7 @@ class DocumentationGenerationRequest(BaseModel):
         has_doc_id = bool(self.document_id and self.document_id.strip())
         clean_doc_ids = [d.strip() for d in self.document_ids if isinstance(d, str) and d.strip()]
         has_doc_ids = bool(clean_doc_ids)
+        has_project_id = bool(self.project_id and self.project_id.strip())
         has_report = self.report is not None
 
         if self.document_ids and not has_doc_ids:
@@ -230,9 +234,12 @@ class DocumentationGenerationRequest(BaseModel):
         if self.document_id is not None and not has_doc_id:
             raise ValueError("'document_id' cannot be empty or whitespace.")
 
-        if not (has_report or has_text or has_doc_id or has_doc_ids):
+        if self.project_id is not None and not has_project_id:
+            raise ValueError("'project_id' cannot be empty or whitespace.")
+
+        if not (has_report or has_text or has_doc_id or has_doc_ids or has_project_id):
             raise ValueError(
-                "At least one usable input source must be provided: 'report', 'text', 'document_id', or 'document_ids'."
+                "At least one usable input source must be provided: 'report', 'text', 'document_id', 'document_ids', or 'project_id'."
             )
 
         if has_report and (has_text or has_doc_id or has_doc_ids):

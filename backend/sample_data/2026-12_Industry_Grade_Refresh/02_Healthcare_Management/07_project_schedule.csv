@@ -1,0 +1,7 @@
+Activity ID,WBS Code,Activity Name,Deliverable ID,Milestone ID,Owner,Planned Start,Due Date,Actual Completion Date,Status,Progress Percentage,Schedule Variance Status,Predecessors,Timeline Classification,Source Evidence
+SCH-001,WBS-1.1,Deliver EMPI Two-Tier Match Engine,DEL-01,MS-01,Rohan Deshmukh,2026-08-01,2026-10-18,2026-10-16,Completed,100%,0,None,Completed Historical,01_project_charter.pdf (As of 2026-12-21)
+SCH-002,WBS-2.1,Launch Outpatient Pilot Portal,DEL-02,MS-02,Akash Shetty,2026-09-15,2026-11-24,2026-11-22,Completed,100%,0,ACT-001,Completed Historical,11_sprint_review_report.docx (As of 2026-12-21)
+SCH-003,WBS-3.1,Add ISO-8859-1 to UTF-8 MLLP Transcoder,DEL-03,MS-03,Pooja Joshi,2026-12-08,2026-12-18,Not completed,In progress,75%,Overdue,None,Overdue (Target Elapsed),08_monthly_progress_report.pdf (As of 2026-12-21)
+SCH-004,WBS-4.1,Validate Tablet Offline Storage Key Rotation,DEL-02,MS-04,Unassigned,2026-12-15,2026-12-29,Not completed,Pending,0%,On-Plan,ACT-002,Upcoming Planned,09_meeting_minutes.txt (As of 2026-12-21)
+SCH-005,WBS-5.1,Finalize Consent Revocation Enforcement Hooks,DEL-04,MS-05,Neha Patil,2026-12-01,2027-01-25,Not completed,In progress,60%,On-Plan,ACT-001,Active Work,04_software_requirements_specification.docx (As of 2026-12-21)
+SCH-006,WBS-6.1,Complete Rural Nurse UAT Training Schedule,DEL-05,MS-05,Shreya Bose,2027-01-12,2027-03-20,Not completed,Pending,10%,On-Plan,ACT-002,Upcoming Planned,18_budget_and_resource_report.docx (As of 2026-12-21)

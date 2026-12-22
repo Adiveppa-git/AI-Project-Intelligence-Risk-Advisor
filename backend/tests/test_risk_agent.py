@@ -794,5 +794,136 @@ def test_ecap_sample_corpus_exposes_complete_scored_risk_register() -> None:
     assert any("Milestone 3" in f.milestone_name for f in report.risk_and_forecasting.delayed_milestones_forecast)
 
 
+def test_risk_agent_extracts_parenthetical_scale_scores_and_ignores_document_control_metadata() -> None:
+    """Verify P×I scoring works for both 'Probability: 5' and 'Probability (1-5): 5', without fabricating missing scores or flagging headers."""
+    doc = """
+    - Project ID: PRJ-BF-2026-01
+    - Author & Responsible Owner: Kavita Deshpande
+    - Purpose & Scope: Track schedule delays, budget risks, and vendor dependencies cleanly.
+    - Supporting Evidence: Daily Standups & Risk Register
+    - 1. Review completed historical deliverables vs overdue targets as of December 2026.
+
+    Row 1: Risk ID: RSK-001; Risk Statement: DB2 COMP-3 dormant account encoding mismatch stalls MS-2; Root Cause: Packed-decimal nibbles unsupported.; Probability (1-5): 5; Impact (1-5): 5; Risk Score: 25; Severity: Critical; Category: Bottleneck; Owner: Dr. Arvind Narayan; Affected Deliverables: DEL-02, MS-02; Mitigation Plan: Deploy normalization UDF.; Status: Blocked
+    Row 2: Risk ID: RSK-002; Risk Statement: Cloud infrastructure overrun on staging replicas; Probability: 4; Impact: 3; Category: Budget; Owner: Suresh Gowda; Affected Deliverables: DEL-01; Mitigation Plan: Enforce auto-shutdown.
+    Row 3: Risk ID: RSK-003; Risk Statement: Legacy HSM patch schedule slippage; Category: Dependency; Affected Deliverables: DEL-04; Mitigation Plan: Run standby key simulation.
+    """
+    res = RiskAgent().analyze(text=doc, filename="15_risk_register.csv")
+
+    assert not any("Purpose & Scope" in (r.title + r.description) for r in res.risks)
+    assert not any("Review completed historical" in (r.title + r.description) for r in res.risks)
+    by_id = {r.risk_id: r for r in res.risks}
+
+    assert by_id["RSK-001"].probability == 5
+    assert by_id["RSK-001"].impact == 5
+    assert by_id["RSK-001"].risk_score == 25
+    assert by_id["RSK-001"].category == "Bottleneck"
+    assert by_id["RSK-001"].owner == "Dr. Arvind Narayan"
+
+    assert by_id["RSK-002"].probability == 4
+    assert by_id["RSK-002"].impact == 3
+    assert by_id["RSK-002"].risk_score == 12
+    assert by_id["RSK-002"].category == "Budget"
+
+    # Never fabricate missing P/I or owner
+    assert by_id["RSK-003"].probability is None
+    assert by_id["RSK-003"].impact is None
+    assert by_id["RSK-003"].risk_score is None
+    assert by_id["RSK-003"].owner is None
+
+
+def test_risk_agent_excludes_srs_dependencies_brd_requirements_and_normalizes_inline_tags() -> None:
+    """Exclude ACT depends-on rows, FR requirement specs, and sprint planning directives; normalize [Category | Severity]."""
+    doc = """
+    ACT-001 (DEL-01): depends on None — Acceptance: p95 <= 40 ms verified
+    ACT-002 (DEL-02): depends on ACT-001 — Acceptance: 0 negative counts
+    FR-02 | Dual-PSP Circuit Breaker | Route traffic automatically within 2.5s if primary timeout > 4%. | DEL-03 | Swati Joshi | Critical | OBJ-03
+    Close overdue remediation items identified as of 2026-12-21, assign all unassigned tasks, and prepare Q1 2027 verification milestones.
+    - RSK-003 [Resource | P:2 x I:2=4 Low]: QA Playwright visual test coverage missing for promo banners.
+    """
+    res = RiskAgent().analyze(text=doc, filename="02_business_requirements_document.docx")
+    assert len(res.risks) == 1
+    r = res.risks[0]
+    assert r.risk_id == "RSK-003"
+    assert r.category == "Resource"
+    assert r.severity == "Low"
+    assert "marked as" not in r.title
+    assert not any(x in (r.title + r.description) for x in ("ACT-001", "FR-02", "Close overdue remediation"))
+
+
+def test_resource_risks_have_distinct_source_grounded_impact_and_mitigation_and_clean_schedule_forecast() -> None:
+    """Verify RSK-005/006 get distinct source-grounded impact & mitigation and schedule forecast avoids nested quotes/dashes."""
+    doc = """
+    2. Schedule and Delivery Risks
+    - Milestone 2 (Security Sign-off & Warehouse Integration) is delayed by 3 weeks due to pending SecOps compliance approvals and external API rate limits.
+    - The target completion date of 2026-10-15 is at risk of slipping into November 2026.
+    - Schedule delay: Security compliance review backlog is directly blocking the deployment of the OAuth Gateway.
+    - Dependency gap: The data warehouse sync pipeline depends on the completion of the Kafka brokers and schema validation module.
+
+    3. Budget and Resource Constraints
+    - Budget overrun: Cloud infrastructure expenditure exceeded budget by 22% due to over-provisioned staging clusters.
+    - Resource constraint: The frontend engineering team is currently understaffed, creating a bandwidth bottleneck for dashboard widget completion.
+    - Shortage of senior site reliability engineers has contributed to deployment pipeline instability.
+
+    4. Technical Bottlenecks
+    - Technical bottleneck: High memory consumption in worker pods and intermittent cross-region network latency spikes exceeding 1200ms.
+    """
+    res = RiskAgent().analyze(text=doc, filename="progress_report_q3.docx")
+    assert len(res.risks) == 7
+    assert res.category_counts == {
+        "Schedule": 2,
+        "Budget": 1,
+        "Dependency": 1,
+        "Resource": 2,
+        "Bottleneck": 1,
+        "Delivery": 0,
+    }
+
+    by_id = {r.risk_id: r for r in res.risks}
+    r3, r5, r6 = by_id["RSK-003"], by_id["RSK-005"], by_id["RSK-006"]
+    assert r3.potential_impact == (
+        "Delay in Kafka broker and schema validation readiness may prevent the data warehouse synchronization pipeline from progressing."
+    )
+    assert r5.potential_impact != r6.potential_impact
+    assert r5.suggested_mitigation != r6.suggested_mitigation
+    assert r5.potential_impact == (
+        "Reduced frontend engineering capacity may delay dashboard widget completion and affect the planned delivery schedule."
+    )
+    assert r6.potential_impact == (
+        "Deployment pipeline instability may interrupt release activities, delay deployments, and affect downstream delivery milestones."
+    )
+    assert "site reliability engineers" in r6.suggested_mitigation.lower()
+
+    oauth = next(f for f in res.delivery_forecasts if "OAuth Gateway" in f.milestone_name)
+    assert oauth.predicted_delay_reason == (
+        "Schedule delay: Security compliance review backlog is directly blocking the deployment of the OAuth Gateway."
+    )
+    assert not oauth.predicted_delay_reason.startswith("Schedule delay documented:")
+    assert oauth.supporting_evidence
+    assert "Security compliance review backlog" in oauth.supporting_evidence[0].snippet
+
+    # Verify extracted risk descriptions and potential_bottlenecks strip leading list dashes cleanly
+    assert not any(r.description.lstrip().startswith("-") for r in res.risks)
+    assert r3.description == (
+        "Dependency gap: The data warehouse sync pipeline depends on the completion of the Kafka brokers and schema validation module."
+    )
+    assert all(not b.lstrip().startswith("-") for b in res.potential_bottlenecks)
+    assert any(b.startswith("Technical bottleneck: High memory consumption") for b in res.potential_bottlenecks)
+
+
+def test_generate_risk_title_does_not_truncate_sre_shortage_mid_phrase() -> None:
+    """Risk titles around 95 chars must remain complete rather than cutting off at 'has contributed'."""
+    from app.agents.risk_agent import generate_risk_title
+
+    raw = (
+        "Resource constraint: Shortage of senior site reliability engineers has contributed "
+        "to deployment pipeline instability (Risk ID: RSK-005, Category: Resource, Probability: 3, Impact: 4, Risk Level: High)."
+    )
+    title = generate_risk_title(raw, "Resource")
+    assert title == "Shortage of senior site reliability engineers has contributed to deployment pipeline instability"
+    assert not title.endswith("has contributed")
+
+
+
+
 
 

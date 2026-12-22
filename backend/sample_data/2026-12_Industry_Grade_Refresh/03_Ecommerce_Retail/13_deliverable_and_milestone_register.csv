@@ -1,0 +1,11 @@
+Record ID,Record Type,Title,Owner,Planned Date,Forecast Date,Actual Completion Date,Status,Timeline Classification,Linked Objectives,Acceptance Criteria,Source Evidence
+DEL-01,Deliverable,ElasticSearch Faceted Catalog & Storefront UI,Pranav Kulkarni,2026-08-25,2026-08-22,2026-08-22,Completed,Completed Historical,OBJ-01,p95 search latency <= 40 ms across 1.4M SKUs.,EC-CH-01; EC-PRG-08
+DEL-02,Deliverable,Redis Atomic Inventory & 85-Store BOPIS Sync,Devendra Patel,2026-10-15,2026-10-14,2026-10-14,Completed,Completed Historical,OBJ-02,Zero negative inventory incidents across 85 stores.,EC-CH-01; EC-PRG-08
+DEL-03,Deliverable,Dual-PSP UPI & GST Order Orchestration,Swati Joshi,2026-11-20,2026-11-19,2026-11-19,Completed,Completed Historical,OBJ-03,Automatic PSP failover < 2.5s + 100% GST IRN match.,EC-CH-01; EC-PRG-08
+DEL-04,Deliverable,RFM Personalization & Merchandising Engine,Maya Sharma,2026-12-12,2026-12-11,2026-12-11,Completed,Completed Historical,OBJ-01,CTR lift >= +6% in shadow A/B synthetic evaluation.,EC-CH-01; EC-PRG-08
+DEL-05,Deliverable,"Republic Day 4,500 Orders/Min Chaos & Cutover Readiness",Gaurav Mishra,2027-01-18,2027-01-18,Not completed,In progress (On Track),Active Work,OBJ-04,"Full 4,500 orders/min chaos drill with < 0.05% error rate.",EC-CH-01; EC-PRG-08
+MS-01,Milestone,Catalog & Storefront Alpha Live,Pranav Kulkarni,2026-08-30,2026-08-30,2026-08-28,Completed,Completed Historical,OBJ-01..OBJ-04,Search SLA signed off.,EC-CH-01; EC-PRG-08
+MS-02,Milestone,Dual-PSP & 85-Store BOPIS Production Pilot,Swati Joshi,2026-11-25,2026-11-25,2026-11-23,Completed,Completed Historical,OBJ-01..OBJ-04,Zero oversell incidents across 14-day pilot.,EC-CH-01; EC-PRG-08
+MS-03,Milestone,RFM ML Recommendations Deployed,Maya Sharma,2026-12-15,2026-12-15,2026-12-12,Completed,Completed Historical,OBJ-01..OBJ-04,Real-time feature store < 15 ms p99.,EC-CH-01; EC-PRG-08
+MS-04,Milestone,"Pre-Republic-Day 4,500 Orders/Min Load Gate",Gaurav Mishra,2027-01-20,2027-01-20,Not completed,Upcoming (On Track),Upcoming Planned,OBJ-01..OBJ-04,Full chaos failover drill passed cleanly.,EC-CH-01; EC-PRG-08
+MS-05,Milestone,Program Closure & Operations Handover,Aditi Sengupta,2027-02-15,2027-02-15,Not completed,Upcoming,Upcoming Planned,OBJ-01..OBJ-04,Post-sale telemetry audit and L2 handover complete.,EC-CH-01; EC-PRG-08

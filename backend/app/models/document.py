@@ -16,6 +16,7 @@ class IngestedDocument(BaseModel):
     version: int = Field(default=1, ge=1)
     character_count: int = Field(default=0, ge=0)
     detected_title: str | None = None
+    project_id: str | None = None
     project_name: str | None = None
     document_type: str | None = None
     detected_dates: list[str] = Field(default_factory=list)
@@ -33,6 +34,8 @@ class UploadedDocumentItem(BaseModel):
     status: str = "Indexed"
     content_hash: str | None = None
     version: int = Field(default=1, ge=1)
+    project_id: str | None = None
+    project_name: str | None = None
 
 
 class UploadedDocumentsResponse(BaseModel):

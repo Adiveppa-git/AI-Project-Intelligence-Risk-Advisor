@@ -366,3 +366,341 @@ def test_conversational_assistant_prevents_cross_project_mixing_and_lists_unreso
     assert r_owner_followup.status_code == 200
     of_data = r_owner_followup.json()
     assert all("Milestone 3" not in c["snippet"] for c in of_data["citations"])
+
+
+def test_conversational_assistant_health_consistency_and_banking_ecommerce_ambiguity(
+    shared_embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """Verify Q&A health scores match analyze_project and Banking+Ecommerce ambiguity triggers clarification cleanly."""
+    from app.models.agent_models import MultiAgentAnalysisRequest
+    refresh_root = Path(__file__).resolve().parents[1] / "sample_data" / "2026-12_Industry_Grade_Refresh"
+    rag = RAGPipelineService(
+        chunk_size=1000,
+        chunk_overlap=150,
+        storage_path=tmp_path / "bank-ecom-shared-chroma",
+    )
+    rag.embedding_service = shared_embedding_service
+    ingestion = DocumentIngestionService()
+
+    # Load Banking & Ecommerce documents into the SAME shared collection using distinct filenames
+    bank_ids = []
+    for fn in ["01_project_charter.pdf", "08_monthly_progress_report.pdf", "14_issue_and_blocker_register.txt", "16_change_request_register.txt"]:
+        idx_b, _ = rag.index_document(ingestion.ingest(f"banking_{fn}", (refresh_root / "01_Banking_Finance" / fn).read_bytes()))
+        bank_ids.append(idx_b.document_id)
+
+    ecom_ids = []
+    for fn in ["01_project_charter.pdf", "08_monthly_progress_report.pdf", "14_issue_and_blocker_register.txt"]:
+        idx_e, _ = rag.index_document(ingestion.ingest(f"ecommerce_{fn}", (refresh_root / "03_Ecommerce_Retail" / fn).read_bytes()))
+        ecom_ids.append(idx_e.document_id)
+
+    orch = AgentOrchestratorService(rag_service=rag)
+    monkeypatch.setattr(agent_routes, "orchestrator", orch)
+
+    # 1. Health score consistency between analyze_project and Q&A status queries for Banking alone
+    bank_report = orch.analyze_project(MultiAgentAnalysisRequest(document_ids=bank_ids, top_k=30))
+    r_bank_status = client.post(
+        "/api/agents/chat",
+        json={"question": "What is the current project status?", "document_ids": bank_ids, "top_k": 6},
+    )
+    assert r_bank_status.status_code == 200
+    bank_qa = r_bank_status.json()
+    assert bank_qa["has_sufficient_evidence"] is True
+    assert f"{bank_report.overall_health_score}/100 ({bank_report.project_health})" in bank_qa["answer"]
+    assert all(c["filename"].startswith("banking_") for c in bank_qa["citations"])
+
+    # 2. Ambiguous query across shared Banking + Ecommerce workspace must refuse combining projects
+    r_ambig = client.post(
+        "/api/agents/chat",
+        json={"question": "What are the active blockers and delays?", "document_ids": bank_ids + ecom_ids},
+    )
+    assert r_ambig.status_code == 200
+    ambig = r_ambig.json()
+    assert ambig["has_sufficient_evidence"] is False
+    assert len(ambig["detected_projects"]) == 2
+    assert "Enterprise Digital Banking Modernization Platform" in ambig["answer"]
+    assert "Omnichannel Retail Intelligence and Order Management Platform" in ambig["answer"]
+
+    # 3. Project-scoped conflict query resolves conflicts without inventing a resolution
+    r_conf = client.post(
+        "/api/agents/chat",
+        json={"question": "Are there conflicting statements in the project documents?", "document_ids": bank_ids},
+    )
+    assert r_conf.status_code == 200
+    conf_data = r_conf.json()
+    assert conf_data["has_sufficient_evidence"] is True
+    assert "CONF-" in conf_data["answer"]
+    assert all(c["filename"].startswith("banking_") for c in conf_data["citations"])
+
+
+def test_conversational_assistant_three_ecap_target_questions_prioritize_severity_integrate_intelligence_and_handle_stale_store(
+    shared_embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """Verify the 3 exact ECAP target questions, persisted intelligence integration, staleness disclosure, and out-of-scope refusal."""
+    from datetime import timedelta
+    from app.models.agent_models import MultiAgentAnalysisRequest
+    from app.services.analysis_report_store import AnalysisReportStore
+
+    rag, idx_charter, idx_notes, idx_progress, idx_tasks, _ = _setup_ecap_rag(
+        shared_embedding_service, tmp_path
+    )
+    ecap_ids = [idx_charter.document_id, idx_notes.document_id, idx_progress.document_id, idx_tasks.document_id]
+    store = AnalysisReportStore(storage_path=tmp_path / "latest_report.json")
+    orch = AgentOrchestratorService(rag_service=rag, report_store=store)
+    monkeypatch.setattr(agent_routes, "orchestrator", orch)
+
+    # Save fresh report aligned to ECAP documents
+    fresh_report = orch.analyze_project(
+        MultiAgentAnalysisRequest(
+            query="project scope objectives deliverables milestones timeline risks blockers pending decisions action items owners status",
+            document_ids=ecap_ids,
+            top_k=30,
+        )
+    )
+    fresh_report.generated_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+    store.save(fresh_report)
+
+    # 1. "What are the biggest risks right now?" must prioritize Critical/High severity above Low risks
+    r1 = client.post(
+        "/api/agents/chat",
+        json={"question": "What are the biggest risks right now?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["has_sufficient_evidence"] is True
+    assert d1["intent"] == "risks"
+    risk_lines = [ln for ln in d1["answer"].splitlines() if ln.startswith("- **RSK-")]
+    assert len(risk_lines) >= 2
+    assert "[Critical" in risk_lines[0] or "[High" in risk_lines[0]
+    assert "[Low" not in risk_lines[0]
+    assert "Direct Document Excerpts (RAG)" in d1["answer"]
+    assert any(c["filename"] in {"progress_report.docx", "meeting_notes.txt"} for c in d1["citations"])
+
+    # 2. "What is the overall project status and health score?" uses fresh persisted report + RAG excerpts
+    r2 = client.post(
+        "/api/agents/chat",
+        json={"question": "What is the overall project status and health score?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["has_sufficient_evidence"] is True
+    assert d2["intent"] == "status"
+    assert f"{fresh_report.overall_health_score}/100 ({fresh_report.project_health})" in d2["answer"]
+    assert "Persisted Project Intelligence Report" in d2["answer"]
+    assert "Scope Clarity" in d2["answer"]
+    assert "Timeline Risk" in d2["answer"]
+    assert "Blocker Impact" in d2["answer"]
+
+    # 3. "What blockers are delaying delivery?" includes owners, delivery impact, and sources
+    r3 = client.post(
+        "/api/agents/chat",
+        json={"question": "What blockers are delaying delivery?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r3.status_code == 200
+    d3 = r3.json()
+    assert d3["has_sufficient_evidence"] is True
+    assert d3["intent"] == "blockers"
+    assert "BLK-001" in d3["answer"]
+    assert "Arjun Reddy" in d3["answer"]
+    assert "Affected delivery/work:" in d3["answer"] or "Impact/Detail:" in d3["answer"]
+    assert any(c["filename"] in {"meeting_notes.txt", "task_list.csv", "progress_report.docx"} for c in d3["citations"])
+
+    # 4. Narrowing scope to project_charter.pdf alone discloses unselected docs clearly on insufficient evidence
+    r_charter = client.post(
+        "/api/agents/chat",
+        json={"question": "What are the biggest risks right now?", "document_ids": [idx_charter.document_id], "top_k": 8},
+    )
+    assert r_charter.status_code == 200
+    dc = r_charter.json()
+    assert dc["has_sufficient_evidence"] is False
+    assert dc["sources_analyzed"] == ["project_charter.pdf"]
+    assert "All Indexed Documents" in dc["answer"]
+
+    # 5. Stale persisted report triggers live resynthesis and honest staleness disclosure
+    stale_report = fresh_report.model_copy(
+        update={"generated_at": datetime.now(timezone.utc) - timedelta(days=5)}
+    )
+    store.save(stale_report)
+    r_stale = client.post(
+        "/api/agents/chat",
+        json={"question": "What is the overall project status and health score?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r_stale.status_code == 200
+    ds = r_stale.json()
+    assert ds["has_sufficient_evidence"] is True
+    assert "Live Multi-Agent Analysis" in ds["answer"]
+    assert "saved report skipped because knowledge base changed" in ds["answer"]
+
+    # 6. Question absent from all ECAP documents refuses fabrication
+    r_oob = client.post(
+        "/api/agents/chat",
+        json={"question": "What is the quarterly retail store foot-traffic target in Tokyo?", "document_ids": ecap_ids},
+    )
+    assert r_oob.status_code == 200
+    doob = r_oob.json()
+    assert doob["has_sufficient_evidence"] is False
+    assert doob["confidence"] == "insufficient_evidence"
+    assert doob["citations"] == []
+
+
+def test_conversational_assistant_action_item_filtering_overdue_and_separate_blockers(
+    shared_embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """Verify unassigned-only, assigned-only, mixed action queries, Overdue labeling, counts, separate blockers, and citations."""
+    rag, idx_charter, idx_notes, idx_progress, idx_tasks, _ = _setup_ecap_rag(
+        shared_embedding_service, tmp_path
+    )
+    orch = AgentOrchestratorService(rag_service=rag)
+    monkeypatch.setattr(agent_routes, "orchestrator", orch)
+    ecap_ids = [idx_charter.document_id, idx_notes.document_id, idx_progress.document_id, idx_tasks.document_id]
+
+    # 1. Unassigned-only query: must render ONLY the 4 unassigned actions (zero assigned actions),
+    #    mark past-due Pending actions Overdue without mutating stored status, separate unassigned blockers,
+    #    and exclude irrelevant documents like project_charter.pdf from supporting citations.
+    r_unassigned = client.post(
+        "/api/agents/chat",
+        json={"question": "Which actions are currently unassigned?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r_unassigned.status_code == 200
+    u_data = r_unassigned.json()
+    assert u_data["intent"] == "action_items"
+    assert u_data["has_sufficient_evidence"] is True
+    u_ans = u_data["answer"]
+    assert "Found **4 unassigned action item(s)** (out of **17 total action item(s)**; **13 assigned** excluded" in u_ans
+    action_lines_u = [ln for ln in u_ans.splitlines() if ln.startswith("- **ACT-")]
+    assert len(action_lines_u) == 4
+    for ln in action_lines_u:
+        assert "Owner: **Unassigned**" in ln
+        assert "Priority:" in ln
+        assert "Deadline:" in ln
+        assert "Status: Pending (**Overdue**)" in ln
+    assert "ACT-001" not in u_ans
+    assert "Arjun Reddy" not in u_ans
+    assert "**Unassigned Active Blockers (1 — Separate from Action Items):**" in u_ans
+    assert "- **BLK-002**" in u_ans
+    assert u_data["citations"]
+    assert all(
+        c["filename"] in {"meeting_notes.txt", "task_list.csv"}
+        for c in u_data["citations"]
+    )
+    assert all(c["filename"] != "project_charter.pdf" for c in u_data["citations"])
+
+    # 2. Assigned-only query: must render ONLY the 13 assigned actions and exclude unassigned actions
+    r_assigned = client.post(
+        "/api/agents/chat",
+        json={"question": "Which actions are currently assigned?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r_assigned.status_code == 200
+    a_data = r_assigned.json()
+    assert a_data["intent"] == "action_items"
+    a_ans = a_data["answer"]
+    assert "Found **13 assigned action item(s)** (out of **17 total action item(s)**; **4 unassigned** excluded" in a_ans
+    action_lines_a = [ln for ln in a_ans.splitlines() if ln.startswith("- **ACT-")]
+    assert len(action_lines_a) == 13
+    assert all("Owner: **Unassigned**" not in ln for ln in action_lines_a)
+    assert "Unassigned Active Blockers" not in a_ans
+    assert all(
+        c["filename"] in {"meeting_notes.txt", "task_list.csv"}
+        for c in a_data["citations"]
+    )
+
+    # 3. Mixed action-item query: returns full 17 records matching header count (4 unassigned, 13 assigned)
+    r_mixed = client.post(
+        "/api/agents/chat",
+        json={"question": "What action items exist?", "document_ids": ecap_ids, "top_k": 8},
+    )
+    assert r_mixed.status_code == 200
+    m_data = r_mixed.json()
+    assert m_data["intent"] == "action_items"
+    m_ans = m_data["answer"]
+    assert "Extracted **17 action item(s)** (**4 unassigned**, **13 assigned**" in m_ans
+    action_lines_m = [ln for ln in m_ans.splitlines() if ln.startswith("- **ACT-")]
+    assert len(action_lines_m) == 17
+    assert any("Owner: **Unassigned**" in ln for ln in action_lines_m)
+    assert any("Owner: **Arjun Reddy**" in ln for ln in action_lines_m)
+    assert any("Status: Pending (**Overdue**)" in ln for ln in action_lines_m)
+
+
+def test_conversational_assistant_progress_submission_guidance_and_status_isolation(
+    shared_embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """Progress-submission questions must explain Document Ingestion workflow instead of returning project health."""
+    rag, idx_charter, idx_notes, idx_progress, idx_tasks, _ = _setup_ecap_rag(
+        shared_embedding_service, tmp_path
+    )
+    orch = AgentOrchestratorService(rag_service=rag)
+    monkeypatch.setattr(agent_routes, "orchestrator", orch)
+    ecap_ids = [idx_charter.document_id, idx_notes.document_id, idx_progress.document_id, idx_tasks.document_id]
+
+    progress_prompts = [
+        "I want to submit my progress. How can I do it?",
+        "How can I submit my progress?",
+        "Where can I upload my progress report?",
+        "How do I update my project progress?",
+        "I want to report completed tasks. What should I do?",
+    ]
+
+    for prompt in progress_prompts:
+        resp = client.post(
+            "/api/agents/chat",
+            json={"question": prompt, "document_ids": ecap_ids},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["intent"] == "progress_submission", f"Unexpected intent for {prompt!r}: {data['intent']}"
+        assert data["has_sufficient_evidence"] is True
+        ans = data["answer"]
+        low = ans.lower()
+
+        # Explains Document Ingestion, supported formats, indexing wait, and AI analysis refresh
+        assert "Document Ingestion" in ans
+        for fmt in ("PDF", "DOCX", "CSV", "TXT"):
+            assert fmt in ans
+        for field in ("completed work", "ongoing work", "pending tasks", "milestones", "owners", "deadlines", "blockers"):
+            assert field in low
+        assert "indexing" in low
+        assert "Run Complete AI Analysis" in ans or "Run Complete Multi-Agent Analysis" in ans
+        assert "modify original task records" in low or "modifying" in low or "not** directly edit or modify original task records" in low
+
+        # Does NOT trigger the project-health report or project metrics
+        assert "Overall Health:" not in ans
+        assert "/100" not in ans
+        assert "Scope Clarity" not in ans
+        assert "Timeline Risk" not in ans
+        assert "Blocker Impact" not in ans
+        assert "Enterprise Cloud Analytics Platform" not in ans
+        assert data["citations"] == []
+
+    # Existing project-status, risk, blocker, milestone, and action-item questions stay preserved
+    r_status = client.post(
+        "/api/agents/chat",
+        json={"question": "What is the overall project status and health score?", "document_ids": ecap_ids},
+    )
+    assert r_status.status_code == 200
+    assert r_status.json()["intent"] == "status"
+    assert "/100" in r_status.json()["answer"]
+
+    r_update_me = client.post(
+        "/api/agents/chat",
+        json={"question": "Update me on project progress.", "document_ids": ecap_ids},
+    )
+    assert r_update_me.status_code == 200
+    assert r_update_me.json()["intent"] == "status"
+
+    r_completed_query = client.post(
+        "/api/agents/chat",
+        json={"question": "Can you list completed tasks from the project?", "document_ids": ecap_ids},
+    )
+    assert r_completed_query.status_code == 200
+    assert r_completed_query.json()["intent"] == "action_items"
+
+
+
+

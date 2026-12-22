@@ -1,0 +1,36 @@
+# Issue and Blocker Register — Enterprise Digital Banking Modernization Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-BF-2026-01
+- Project Title: Enterprise Digital Banking Modernization Platform
+- Organization (Synthetic): Narmada FinServe Bank Ltd. (Synthetic Enterprise — Mumbai & Pune)
+- Document ID: BF-BLK-14
+- Document Type: Issue and Blocker Register
+- Version: v2.4
+- Revision History: v2.4 (2026-12-21): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-12-21
+- Last Updated Date: 2026-12-21
+- Reporting Period / Effective Date: 2026-12-21
+- Author & Responsible Owner: Kavita Deshpande & Priya Menon
+- Reviewer & Approver: Rajesh Nair
+- Document Status: Active Register
+- Purpose & Scope: Track active blockers, unassigned owners, open operational issues, and unapproved decisions.
+- Supporting Evidence: Daily Standups, Quality Report & Vendor Escalations
+- Related Document IDs: BF-MTG-09, BF-RSK-15, BF-ACT-17
+
+## Current Blockers
+- BLK-001 [Severity: Critical | Status: Overdue / Blocked]: HSM vendor firmware patch v4.8 pending for mTLS key rotation (Owner: Vikram Desai, Deliverable: DEL-04, Target: 2026-12-15, Evidence: 14_issue_and_blocker_register.txt & 09_meeting_minutes.txt)
+- BLK-002 [Severity: Critical | Status: Overdue / Active]: Dual-write CDC fails checksum on 1,840 dormant DB2 EBCDIC accounts (Owner: Ananya Chatterjee, Deliverable: DEL-02, Target: 2026-11-30, Evidence: 08_monthly_progress_report.pdf)
+- BLK-003 [Severity: High | Status: Overdue / Unassigned]: Clearing-rail external sandbox TLS certificate whitelisting stalled (Owner: Unassigned, Deliverable: DEL-03, Target: 2026-12-20, Evidence: 10_test_and_quality_report.pdf)
+
+## Unresolved Technical & Operational Issues
+- ISS-001 [Severity: High | State: Overdue]: DR Hyderabad synthetic HSM failback drill missed Dec-16 target (Owner: Vikram Desai)
+- ISS-002 [Severity: Medium | State: In progress]: Retail UAT daily-limit breach error banner truncated on 1366px displays (Owner: Divya Subramanian)
+- ISS-003 [Severity: Medium | State: Open]: Vendor L3 invoice rate-card amendment signature pending procurement (Owner: Unassigned)
+
+## Pending Management Decisions
+- DEC-003 [Pending Approval]: Authorize INR 1.65 Crore draw from contingency reserve for extended DB2 dual-run (Decision Maker: Not specified (CFO Sign-off pending), Target Date: 2026-12-26)
+- DEC-004 [Pending Decision]: Approve Wave 1 go-live excluding unverified dormant accounts tranche (Decision Maker: Unassigned, Target Date: 2027-01-08)
+
+## Explicitly Preserved Missing Information
+- Items marked 'Unassigned' or 'Not specified' intentionally lack confirmed stakeholder ownership as of 2026-12-21 and must not be inferred.

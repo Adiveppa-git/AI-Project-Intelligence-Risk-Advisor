@@ -12,6 +12,8 @@ from typing import Any
 from app.agents.agent_utils import (
     DocumentChunkContext,
     EXCLUDED_PERSON_TOKENS,
+    MILESTONE_STATUS_RANK,
+    canonical_milestone_key,
     clean_text,
     consolidate_deliverables,
     consolidate_milestones,
@@ -20,6 +22,7 @@ from app.agents.agent_utils import (
     extract_evidence_snippet,
     extract_owner_or_person,
     split_into_section_blocks,
+    unwrap_pdf_continuation_lines,
 )
 from app.models.agent_models import (
     DeadlineItem,
@@ -57,6 +60,7 @@ class ScopeAgent:
         filename: str = "Unknown",
         document_id: str | None = None,
         document_ids: list[str] | None = None,
+        project_id: str | None = None,
     ) -> ScopeAnalysisResult:
         """Run scope and deliverable analysis on given text or via RAG retrieval."""
         if (filename == "Unknown" or not filename) and text:
@@ -100,13 +104,24 @@ class ScopeAgent:
                 if filename and filename.strip() and filename.strip().lower() not in {"unknown", "unknown document"}
                 else None
             )
-            results = self.rag_service.search(
-                search_query,
-                top_k=top_k,
-                document_id=document_id,
-                filename=search_filename,
-                document_ids=document_ids,
-            )
+            if hasattr(self.rag_service, "retrieve_for_analysis"):
+                results = self.rag_service.retrieve_for_analysis(
+                    search_query,
+                    top_k=top_k,
+                    document_id=document_id,
+                    filename=search_filename,
+                    document_ids=document_ids,
+                    project_id=project_id,
+                )
+            else:
+                results = self.rag_service.search(
+                    search_query,
+                    top_k=top_k,
+                    document_id=document_id,
+                    filename=search_filename,
+                    document_ids=document_ids,
+                    project_id=project_id,
+                )
             if results:
                 # Re-group chunks stably in document reading order (doc order preserved, sorted by chunk_index)
                 doc_first_pos: dict[str, int] = {}
@@ -168,7 +183,7 @@ class ScopeAgent:
             )
 
         return self._extract_scope_details(
-            combined_text,
+            unwrap_pdf_continuation_lines(combined_text),
             sources,
             evidence_snippets,
             default_doc_id=document_id,
@@ -296,7 +311,9 @@ class ScopeAgent:
             re.IGNORECASE | re.MULTILINE,
         )
         if m:
-            raw = m.group(1).strip()
+            raw = m.group(1).strip().lstrip("|").strip()
+            if "|" in raw:
+                raw = raw.split("|", 1)[0].strip()
             raw = re.split(
                 r"\b(?:Objective|Scope|Deliverable|Milestone|Timeline|Team|Goal)s?\s*[:=-]",
                 raw,
@@ -307,7 +324,7 @@ class ScopeAgent:
                 raw,
                 flags=re.IGNORECASE,
             )[0].strip()
-            raw = raw.rstrip(".,;")
+            raw = raw.rstrip(".,;|")
             if 3 < len(raw) <= 75 and not raw.lower().startswith(("objective", "scope", "goal", "deliverable")):
                 return raw
 
@@ -508,7 +525,7 @@ class ScopeAgent:
         if m_in:
             raw_in = m_in.group(1).strip()
             items = re.split(
-                r"[\r\n]+|;\s*|(?<=[^A-Z]),\s*(?:and\s+)?|(?:\s|^)[-*•–—]\s+",
+                r"[\r\n]+|;\s*|(?<=[^A-Z]),(?!\d)\s*(?:and\s+)?|(?:\s|^)[-*•–—]\s+",
                 raw_in,
             )
             for it in items:
@@ -727,34 +744,63 @@ class ScopeAgent:
         cells = [c.strip() for c in raw_line.split("|") if c.strip()]
         if len(cells) < 2:
             return None
-        header_tokens = {"milestone / deliverable", "deliverable", "milestone", "owner", "due date", "status"}
+        header_tokens = {
+            "id", "milestone / deliverable", "deliverable", "milestone", "owner",
+            "due date", "planned date", "forecast date", "actual date", "status",
+            "contributor", "role", "primary workstream responsibility", "wbs code",
+        }
         if sum(1 for c in cells if c.lower() in header_tokens) >= 2:
             return ("__HEADER__", None, None, None)
 
+        first_low = cells[0].lower().rstrip(":")
+        if first_low in {
+            "project id", "project title", "organization (synthetic)", "document id",
+            "document type", "version", "revision history", "creation date",
+            "last updated date", "reporting period / effective date",
+            "author & responsible owner", "reviewer & approver", "document status",
+            "purpose & scope", "supporting evidence", "related document ids",
+        }:
+            return ("__HEADER__", None, None, None)
+
+        start_idx = 1
         name_cell = cells[0]
+        if (
+            len(cells) >= 5
+            and re.match(r"^(?:WBS-\d+(?:\.\d+)?|DEL-\d+|MS-\d+|M\d+)$", cells[0], re.IGNORECASE)
+        ):
+            if re.match(r"^(?:DEL|MS|M)-?\d+$", cells[1], re.IGNORECASE) and len(cells) >= 6:
+                name_cell = f"{cells[1]}: {cells[2]}"
+                start_idx = 3
+            elif not extract_dates(cells[1]):
+                name_cell = f"{cells[0]}: {cells[1]}"
+                start_idx = 2
+
         owner_cell: str | None = None
         date_cell: str | None = None
         status_cell: str | None = None
 
-        for cell in cells[1:]:
+        for cell in cells[start_idx:]:
             c_low = cell.lower()
             found_dates = extract_dates(cell)
-            if found_dates and date_cell is None:
-                date_cell = found_dates[0]
+            if found_dates:
+                if date_cell is None:
+                    date_cell = found_dates[0]
             elif any(w in c_low for w in ("completed", "done", "delivered")):
-                status_cell = "completed"
-            elif any(w in c_low for w in ("delayed", "at risk", "behind schedule", "slipping")):
+                if status_cell is None or "not completed" not in c_low:
+                    if "not completed" not in c_low:
+                        status_cell = "completed"
+            elif any(w in c_low for w in ("delayed", "at risk", "behind schedule", "slipping", "overdue", "blocked")):
                 status_cell = "delayed"
             elif any(w in c_low for w in ("in progress", "in-progress", "active")):
                 status_cell = "in_progress"
-            elif c_low == "pending" or "pending" in c_low:
+            elif c_low == "pending" or "pending" in c_low or "upcoming" in c_low:
                 status_cell = "pending"
             elif (
                 owner_cell is None
                 and c_low not in EXCLUDED_PERSON_TOKENS
                 and not any(ch.isdigit() for ch in cell)
                 and 1 <= len(cell.split()) <= 4
-                and cell[0].isupper()
+                and bool(re.match(r"^(?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z]", cell))
             ):
                 owner_cell = cell
 
@@ -775,16 +821,18 @@ class ScopeAgent:
         candidates: list[str] = []
         counter = 1
 
-        # 1. Section block lines (excluding pending deliverable sections)
+        # 1. Section block lines (excluding pending deliverable and dependency-matrix sections)
         deliv_lines: list[str] = []
         for sec_name, lines in sections.items():
-            if "deliverable" in sec_name and "pending" not in sec_name:
+            if "deliverable" in sec_name and "pending" not in sec_name and "dependenc" not in sec_name:
                 for l in lines:
                     clean_l = clean_text(l)
                     low_l = clean_l.lower()
-                    if re.match(r"^[-*•–—\s]*(?:Milestone\s*\d*|M\d+)\b", clean_l, re.IGNORECASE):
+                    if re.match(r"^[-*•–—\s]*(?:Milestone\s*\d*|MS-\d+|M\d+)\b", clean_l, re.IGNORECASE):
                         continue
-                    if low_l.startswith(("task id:", "task name:", "owner:", "priority:", "status:", "deadline:", "dependencies:", "notes:")):
+                    if re.match(r"^(?:ACT|FR|NFR|REQ|TC|SCH|CR|RSK|BLK|ISS|DEC)-\d+\b", clean_l, re.IGNORECASE) or "depends on" in low_l:
+                        continue
+                    if low_l.startswith(("task id:", "task name:", "task title:", "owner:", "priority:", "status:", "deadline:", "dependencies:", "notes:", "purpose & scope:", "supporting evidence:", "related document", "author & responsible", "reviewer & approver", "document status:", "document id:", "project id:", "organization")):
                         continue
                     if "|" in clean_l and "owner" in low_l and "status" in low_l:
                         continue
@@ -797,6 +845,28 @@ class ScopeAgent:
 
         # 2. Check structured CSV rows strictly line-by-line (never bleed across documents)
         for row_line in re.findall(r"^Row\s+\d+:\s*(.+)$", text, re.MULTILINE):
+            if re.search(r"Record\s+Type\s*:\s*Milestone\b", row_line, re.IGNORECASE):
+                continue
+            m_rec_deliv = re.search(r"Record\s+Type\s*:\s*Deliverable\b", row_line, re.IGNORECASE)
+            if m_rec_deliv:
+                m_title = re.search(r"Title\s*:\s*([^;\n]+)", row_line, re.IGNORECASE)
+                if m_title and m_title.group(1).strip():
+                    parts = [f"Deliverable: {m_title.group(1).strip()}"]
+                    for field_pat in (
+                        r"(Owner\s*:\s*[^;\n]+)",
+                        r"Planned\s+Date\s*:\s*([^;\n]+)",
+                        r"(Status\s*:\s*[^;\n]+)",
+                    ):
+                        mf = re.search(field_pat, row_line, re.IGNORECASE)
+                        if mf:
+                            val = mf.group(1).strip() if mf.lastindex == 1 and "Planned" in field_pat else mf.group(1).strip()
+                            if "Planned" in field_pat:
+                                parts.append(f"Deadline: {val}")
+                            else:
+                                parts.append(val)
+                    deliv_lines.append("; ".join(parts))
+                continue
+
             m_deliv = re.search(r"Deliverable\s*:\s*([^;\n]+)", row_line, re.IGNORECASE)
             if m_deliv and m_deliv.group(1).strip():
                 deliv_val = m_deliv.group(1).strip()
@@ -808,12 +878,12 @@ class ScopeAgent:
                         parts.append(mf.group(1).strip())
                 deliv_lines.append("; ".join(parts))
 
-        # If section lines exist, split list items
+        # If section lines exist, split list items without breaking numbers like 12,000
         if deliv_lines:
             for line in deliv_lines:
                 if ("," in line or " and " in line) and "|" not in line and not line.lower().startswith("deliverable: "):
                     sub_items = re.split(
-                        r",\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|;\s*",
+                        r",(?!\d)\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|;\s*",
                         line,
                     )
                     for sit in sub_items:
@@ -838,7 +908,7 @@ class ScopeAgent:
                     flags=re.IGNORECASE,
                 )
                 items = re.split(
-                    r",\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|[\r\n]+|;\s*|\b\d+[\.\)]\s*",
+                    r",(?!\d)\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|[\r\n]+|;\s*|\b\d+[\.\)]\s*",
                     raw_clean,
                 )
                 for it in items:
@@ -851,11 +921,15 @@ class ScopeAgent:
 
         # Process each deliverable candidate
         noise_prefixes = (
-            "task id:", "task name:", "owner:", "priority:", "status:", "deadline:",
+            "task id:", "task name:", "task title:", "owner:", "priority:", "status:", "deadline:",
             "dependencies:", "notes:", "reporting period:", "prepared by:", "#",
             "action item", "decision ", "issue:", "blocker", "activity:",
             "attendees:", "unresolved", "delayed activity", "schedule delay:",
             "technical bottleneck:", "dependency gap:", "budget overrun:", "resource constraint:",
+            "purpose & scope:", "supporting evidence:", "related document",
+            "author & responsible", "reviewer & approver", "document status:",
+            "document id:", "project id:", "project title:", "organization", "revision history:",
+            "creation date:", "last updated date:",
         )
         seen_names: set[str] = set()
         for cand in candidates:
@@ -866,7 +940,9 @@ class ScopeAgent:
                 continue
             if re.match(r"^(?:Blocker|Decision|Issue|Action\s*Item|Activity)(?:\s*\d+)?\b\s*[:=-]", cand_clean, re.IGNORECASE):
                 continue
-            if re.match(r"^(?:Milestone\s*\d*|M\d+)\b", cand_clean, re.IGNORECASE):
+            if re.match(r"^(?:ACT|FR|NFR|REQ|TC|SCH|CR|RSK|BLK|ISS|DEC)-\d+\b", cand_clean, re.IGNORECASE) or "depends on" in cand_clean.lower():
+                continue
+            if re.match(r"^(?:Milestone\s*\d*|MS-\d+|M\d+)\b", cand_clean, re.IGNORECASE):
                 continue
 
             pipe_info = self._parse_pipe_row_fields(cand_clean)
@@ -968,6 +1044,27 @@ class ScopeAgent:
         """Extract pending deliverables explicitly mentioned in pending sections or explicitly marked pending."""
         pending_items: list[str] = []
 
+        # Preserve status distinctions so completed, delayed, in-progress, or unknown
+        # deliverables are never misclassified as pending.
+        deliverable_status_by_name: dict[str, str] = {}
+        for d in deliverables:
+            norm_name = re.sub(r"[^a-z0-9]+", " ", (d.name or "").lower()).strip()
+            if norm_name:
+                deliverable_status_by_name[norm_name] = (d.status or "unknown").strip().lower()
+
+        def _is_non_pending_candidate(raw_candidate: str) -> bool:
+            low = raw_candidate.lower()
+            if re.search(
+                r"(?:\||\(|\bstatus\s*[:=])\s*(?:completed?|done|delayed|overdue|at\s+risk|in[ _-]?progress|active|unknown|not\s+specified)\b",
+                low,
+            ):
+                return True
+            stripped_name = re.sub(r"^deliverable\s*:\s*", "", raw_candidate, flags=re.IGNORECASE).split("|")[0].strip()
+            norm = re.sub(r"[^a-z0-9]+", " ", stripped_name.lower()).strip()
+            if norm and norm in deliverable_status_by_name:
+                return deliverable_status_by_name[norm] != "pending"
+            return False
+
         # 1. Section blocks matching 'pending' (excluding pending decisions/approvals)
         for sec_name, lines in sections.items():
             if "pending" in sec_name and "decision" not in sec_name and "approval" not in sec_name:
@@ -980,18 +1077,20 @@ class ScopeAgent:
                     if re.match(r"^(?:Decision(?:\s*\d+)?\s*:|Pending\s+decision\b)", clean_l, re.IGNORECASE):
                         continue
                     parts = re.split(
-                        r",\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|;\s*",
+                        r",(?!\d)\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|;\s*",
                         clean_l,
                     )
                     for p in parts:
                         p = re.sub(r"^[-*•–—\s]*", "", p).strip().rstrip(".,;")
                         p = re.sub(r"^(?:and\s+)", "", p, flags=re.IGNORECASE).strip().rstrip(".,;")
-                        if p and len(p) > 2 and p not in pending_items:
+                        if p and len(p) > 2 and not _is_non_pending_candidate(p) and p not in pending_items:
                             pending_items.append(p)
 
-        # 2. Targeted regex for Pending Deliverables line or block in text
+        # 2. Targeted regex for Pending Deliverables line or block in text.
+        # Require horizontal whitespace [ \t]+ so a milestone row ending with '| Pending'
+        # never matches across a newline into a subsequent 'Deliverable: ...' row.
         m_pend = re.search(
-            r"\b(?:Pending\s+Deliverables?|Pending\s+Items?)\s*[:=-]\s*(.+?)(?=(?:"
+            r"\b(?:Pending[ \t]+Deliverables?|Pending[ \t]+Items?)[ \t]*[:=-]\s*(.+?)(?=(?:"
             + STOP_HEADER_REGEX
             + r"|\Z))",
             text,
@@ -1001,13 +1100,13 @@ class ScopeAgent:
             raw_block = m_pend.group(1).strip()
             for l in raw_block.splitlines():
                 parts = re.split(
-                    r",\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|;\s*",
+                    r",(?!\d)\s*(?![^()]*\))(?:\s*and\s+)?|(?<=[^,])\s+and\s+(?![^()]*\))|;\s*",
                     l,
                 )
                 for p in parts:
                     p = re.sub(r"^[-*•–—\s]*", "", p).strip().rstrip(".,;")
                     p = re.sub(r"^(?:and\s+)", "", p, flags=re.IGNORECASE).strip().rstrip(".,;")
-                    if p and len(p) > 2 and p not in pending_items:
+                    if p and len(p) > 2 and not _is_non_pending_candidate(p) and p not in pending_items:
                         pending_items.append(p)
 
         # 3. Add deliverables whose status is explicitly marked as 'pending'
@@ -1029,7 +1128,52 @@ class ScopeAgent:
         milestones: list[MilestoneItem] = []
         counter = 1
 
-        pattern = r"\b(?:Milestone\s*\d+|M\d+)\b"
+        # First parse explicit structured CSV Milestone register rows (e.g. Row 6: Record ID: MS-01; Record Type: Milestone; ...)
+        for row_line in re.findall(r"^\s*Row\s+\d+:\s*(.+)$", text, re.MULTILINE):
+            if not re.search(r"Record\s+Type\s*:\s*Milestone\b", row_line, re.IGNORECASE):
+                continue
+            m_id = re.search(r"Record\s+ID\s*:\s*(MS-\d+)\b", row_line, re.IGNORECASE)
+            m_title = re.search(r"Title\s*:\s*([^;\n]+)", row_line, re.IGNORECASE)
+            if not m_title:
+                continue
+            id_prefix = f"{m_id.group(1).upper()}: " if m_id else ""
+            name = f"{id_prefix}{m_title.group(1).strip()}"
+            m_own = re.search(r"Owner\s*:\s*([^;\n]+)", row_line, re.IGNORECASE)
+            owner = m_own.group(1).strip() if m_own and m_own.group(1).strip() else "Unknown"
+            m_plan = re.search(r"Planned\s+Date\s*:\s*([^;\n]+)", row_line, re.IGNORECASE)
+            target_date = m_plan.group(1).strip() if m_plan and m_plan.group(1).strip() else "Not specified"
+            m_stat = re.search(r"Status\s*:\s*([^;\n]+)", row_line, re.IGNORECASE)
+            raw_stat = (m_stat.group(1).strip().lower() if m_stat else "pending")
+            if any(w in raw_stat for w in ("completed", "done")):
+                status = "completed"
+            elif any(w in raw_stat for w in ("delayed", "overdue", "at risk", "blocked")):
+                status = "delayed"
+            elif any(w in raw_stat for w in ("in progress", "in-progress")):
+                status = "in_progress"
+            else:
+                status = "pending"
+
+            src_f, d_id, c_id, conf = self._match_chunk_context(
+                row_line, m_title.group(1).strip(), target_date, filename, document_id, chunk_contexts
+            )
+            milestones.append(
+                MilestoneItem(
+                    milestone_id=f"MLS-{counter:03d}",
+                    name=name,
+                    target_date=target_date,
+                    owner=owner,
+                    status=status,
+                    deliverables=[],
+                    evidence=[
+                        extract_evidence_snippet(row_line, filename=src_f, document_id=d_id, chunk_id=c_id, confidence=conf)
+                    ],
+                )
+            )
+            counter += 1
+
+        pattern = r"(?:^|\s|[-*•–—\s|])((?:Milestone\s*\d+|MS-?\d+|M\d+))\b(?:\s*[:|–—-])"
+        # Broaden match to also handle inline "Milestone 1: ...", "MS-01 | ...", "Milestone 1 due ..."
+        pattern = r"\b(?:Milestone\s*\d+|MS-?\d+|M\d+)\b"
         matches = list(re.finditer(pattern, text, re.IGNORECASE))
 
         if matches:
@@ -1047,16 +1191,34 @@ class ScopeAgent:
                     raw_m = raw_m.splitlines()[0].strip()
                 raw_m = re.sub(r"[,;\s]+and\s*$", "", raw_m, flags=re.IGNORECASE).rstrip(".,;")
 
+                line_start = text.rfind("\n", 0, start) + 1
+                line_end = text.find("\n", start)
+                enclosing_line = text[line_start: line_end if line_end != -1 else len(text)].strip()
+                enc_low = enclosing_line.lower()
+
+                # Skip structured CSV Risk/Schedule/Action rows referencing MS-xx inside prose/dependency columns
+                if enc_low.startswith("row ") and ("record type: milestone" in enc_low or "risk id:" in enc_low or "task id:" in enc_low or "activity id:" in enc_low):
+                    continue
+                if enc_low.startswith(("deliverable", "del-")) or "source evidence" in enc_low and ";" in enc_low:
+                    continue
+                # Must start near beginning of line or milestone definition phrase (not incidental prose reference like "...stalls MS-2")
+                prefix_before_match = text[line_start:start].strip()
+                is_definition_prefix = bool(
+                    re.match(r"^(?:[-*•–—\s]*(?:Milestones?(?:\s+are)?\s*[:=-]?\s*)?)$", prefix_before_match, re.IGNORECASE)
+                )
+                is_inline_milestones = "milestone" in match.group(0).lower() and (
+                    ":" in raw_m or "due" in raw_m.lower() or "target date" in raw_m.lower() or "|" in raw_m
+                )
+                if not (is_definition_prefix or is_inline_milestones):
+                    continue
+
                 # Skip risk-forecast narrative lines (e.g. 'Milestone 2 is delayed by 3 weeks due to...')
                 if re.search(r"\b(?:is\s+delayed\s+by|at\s+risk\s+of\s+slipping|delayed\s+by\s+\d+)\b", raw_m, re.IGNORECASE) and "|" not in raw_m:
                     continue
 
                 # Never classify blockers, decisions, issues, or action items mentioning a milestone as a milestone definition
-                line_start = text.rfind("\n", 0, start) + 1
-                line_end = text.find("\n", start)
-                enclosing_line = text[line_start: line_end if line_end != -1 else len(text)].strip()
                 if re.match(
-                    r"^[-*•–—\s]*(?:Blocker|Decision|Issue|Action\s*Item|Activity|Risk)(?:\s*\d+)?\s*[:=-]",
+                    r"^[-*•–—\s]*(?:Blocker|Decision|Issue|Action\s*Item|Activity|Risk|ACT|RSK|BLK|ISS|DEC|SCH)(?:\s*\d+|-\d+)?\s*[:=\[-]",
                     enclosing_line,
                     re.IGNORECASE,
                 ):
@@ -1081,20 +1243,26 @@ class ScopeAgent:
                     low = raw_m.lower()
                     if any(w in low for w in ["completed", "done", "passed"]):
                         status = "completed"
-                    elif any(w in low for w in ["delayed", "at risk"]):
+                    elif any(w in low for w in ["delayed", "at risk", "overdue", "blocked"]):
                         status = "delayed"
                     elif any(w in low for w in ["in progress", "active"]):
                         status = "in_progress"
 
-                    name = re.sub(r"\s*\([^)]*\)", "", raw_m).strip()
+                    name = re.sub(r"\s*\([^)]*(?:\)|$)", "", raw_m).strip()
+                    name = re.sub(
+                        r"\s*[-–—,]?\s*(?:Exit\s+Gate\s*:.*$)",
+                        "",
+                        name,
+                        flags=re.IGNORECASE,
+                    ).strip()
                     name = re.sub(
                         r"\s+(?:due\s*(?:on|by)?|target\s*date\s*[:=-]?|target)\s+[^\n,;]+",
                         "",
                         name,
                         flags=re.IGNORECASE,
                     ).strip()
-                    name = re.sub(r"\s*[-–—:]\s*$", "", name).strip()
-                    name = name.rstrip(".,;")
+                    name = re.sub(r"\s*[-–—,:\s]+$", "", name).strip()
+                    name = name.rstrip(".,;-")
 
                 src_f, d_id, c_id, conf = self._match_chunk_context(
                     raw_m, name, target_date, filename, document_id, chunk_contexts
@@ -1102,12 +1270,12 @@ class ScopeAgent:
                 evidence = [
                     extract_evidence_snippet(raw_m, filename=src_f, document_id=d_id, chunk_id=c_id, confidence=conf)
                 ]
-                canon_m = re.sub(r"\s*\([^)]*\)", "", name).strip().lower()
+                canon_m = canonical_milestone_key(name) or re.sub(r"\s*\([^)]*\)", "", name).strip().lower()
                 existing_idx = next(
                     (
                         idx_e for idx_e, em in enumerate(milestones)
                         if (em.evidence and em.evidence[0].filename == src_f)
-                        and re.sub(r"\s*\([^)]*\)", "", em.name).strip().lower() == canon_m
+                        and (canonical_milestone_key(em.name) or re.sub(r"\s*\([^)]*\)", "", em.name).strip().lower()) == canon_m
                     ),
                     None,
                 )
@@ -1115,8 +1283,8 @@ class ScopeAgent:
                     ex = milestones[existing_idx]
                     if ex.target_date in ("", "Not specified") and target_date not in ("", "Not specified"):
                         ex.target_date = target_date
-                        if status != "pending" or ex.status == "pending":
-                            ex.status = status
+                    if MILESTONE_STATUS_RANK.get(status, 0) > MILESTONE_STATUS_RANK.get((ex.status or "pending").lower(), 0):
+                        ex.status = status
                     if ex.owner in ("", "Unknown") and owner not in ("", "Unknown"):
                         ex.owner = owner
                     for ev_new in evidence:
@@ -1261,8 +1429,8 @@ class ScopeAgent:
             if ";" in l:
                 return [x.strip() for x in l.split(";") if x.strip()]
             split_pattern = (
-                r",\s*(?:and\s+)?(?=[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:owns|leads|is\s+responsible|[-–—:=]))"
-                r"|(?<=[^,])\s+and\s+(?=[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:owns|leads|is\s+responsible|[-–—:=]))"
+                r",(?!\d)\s*(?:and\s+)?(?=(?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:owns|leads|is\s+responsible|[-–—:=]))"
+                r"|(?<=[^,])\s+and\s+(?=(?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:owns|leads|is\s+responsible|[-–—:=]))"
                 r"|\.\s+(?=[A-Z][a-zA-Z\s]+:)"
             )
             parts = re.split(split_pattern, l)
@@ -1306,7 +1474,7 @@ class ScopeAgent:
 
             # Pattern A: Verb pattern (Person owns ..., Person leads ..., Person is responsible for ...)
             m_verb = re.match(
-                r"^([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)\s+(?:owns|leads|is\s+responsible\s+for|handles|manages)\s+(.+)$",
+                r"^((?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)\s+(?:owns|leads|is\s+responsible\s+for|handles|manages)\s+(.+)$",
                 clean_item,
                 re.IGNORECASE,
             )
@@ -1318,7 +1486,7 @@ class ScopeAgent:
             # Pattern B: Delimiter pattern (Person – Task, Person: Task, Person - Task with spaces)
             if not person:
                 m_delim = re.match(
-                    r"^([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)(?:\s+[-–—]\s+|\s*[–—:]\s*)(.+)$",
+                    r"^((?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)(?:\s+[-–—]\s+|\s*[–—:]\s*)(.+)$",
                     clean_item,
                 )
                 if m_delim:
@@ -1326,7 +1494,7 @@ class ScopeAgent:
                     g2 = m_delim.group(2).strip().rstrip(".,;")
                     g2_clean = re.sub(r"^(?:the|a|an)\s+", "", g2, flags=re.IGNORECASE).strip()
                     role_indicators = {"lead", "manager", "head", "architect", "engineer", "director", "owner", "sponsor"}
-                    if any(w in g1.lower().split() for w in role_indicators) and re.match(r"^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?$", g2_clean):
+                    if any(w in g1.lower().split() for w in role_indicators) and re.match(r"^(?:(?:Dr|Mr|Mrs|Ms|Prof)\.\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?$", g2_clean):
                         person = g2_clean
                         task = g1
                     else:
@@ -1347,7 +1515,7 @@ class ScopeAgent:
                         task = resp
 
             if person and task:
-                if person.lower() in EXCLUDED_PERSON_TOKENS or len(person.split()) > 3:
+                if person.lower() in EXCLUDED_PERSON_TOKENS or len(person.split()) > 4:
                     continue
                 pair_key = (person.lower(), task.lower())
                 if pair_key not in seen_pairs:

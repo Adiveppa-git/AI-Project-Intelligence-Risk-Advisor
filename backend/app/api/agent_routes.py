@@ -21,6 +21,11 @@ from app.models.documentation_models import (
     DocumentationBundleResponse,
     DocumentationGenerationRequest,
 )
+from app.models.portfolio_models import (
+    PortfolioAnalysisRequest,
+    PortfolioSummaryResponse,
+    ProjectOverviewItem,
+)
 from app.services.agent_orchestrator import AgentOrchestratorService
 from app.services.analysis_report_store import (
     AnalysisReportStore,
@@ -30,8 +35,8 @@ from app.services.embeddings import EmbeddingError
 from app.services.vector_store import VectorStoreError
 
 router = APIRouter(prefix="/agents", tags=["agents"])
-orchestrator = AgentOrchestratorService(rag_service=rag_service)
 report_store = AnalysisReportStore()
+orchestrator = AgentOrchestratorService(rag_service=rag_service, report_store=report_store)
 
 
 @router.post(
@@ -98,7 +103,7 @@ def analyze_project(request: MultiAgentAnalysisRequest) -> ProjectIntelligenceRe
     """Coordinate Scope, Risk, and Blocker agents into a consolidated enterprise project intelligence report."""
     try:
         report = orchestrator.analyze_project(request)
-        report_store.save(report)
+        report_store.save(report, project_id=report.project_id or request.project_id)
         return report
     except AnalysisReportStoreError as exc:
         logger.exception("Failed to persist latest multi-agent analysis report")
@@ -120,15 +125,71 @@ def analyze_project(request: MultiAgentAnalysisRequest) -> ProjectIntelligenceRe
     status_code=status.HTTP_200_OK,
     summary="Retrieve the latest successfully saved multi-agent analysis report",
 )
-def latest_report() -> ProjectIntelligenceReport | None:
+def latest_report(project_id: str | None = None) -> ProjectIntelligenceReport | None:
     """Return the persisted report without triggering a new analysis."""
     try:
-        return report_store.load()
+        return report_store.load(project_id=project_id)
     except AnalysisReportStoreError as exc:
         logger.exception("Failed to read latest multi-agent analysis report")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The latest analysis report is temporarily unavailable.",
+        ) from exc
+
+
+@router.get(
+    "/projects",
+    response_model=list[ProjectOverviewItem],
+    status_code=status.HTTP_200_OK,
+    summary="List registered and indexed enterprise projects with source-grounded metrics",
+)
+def list_projects() -> list[ProjectOverviewItem]:
+    """Return per-project document counts, chunk counts, and real persisted intelligence metrics."""
+    try:
+        return orchestrator.list_projects()
+    except Exception as exc:
+        logger.exception("list_projects failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not load project portfolio metrics.",
+        ) from exc
+
+
+@router.get(
+    "/portfolio-summary",
+    response_model=PortfolioSummaryResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve portfolio-wide summary across all registered and indexed projects",
+)
+def portfolio_summary() -> PortfolioSummaryResponse:
+    """Aggregate health, risk, blocker, and milestone distributions from real project reports."""
+    try:
+        return orchestrator.get_portfolio_summary()
+    except Exception as exc:
+        logger.exception("portfolio_summary failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not compute portfolio summary.",
+        ) from exc
+
+
+@router.post(
+    "/analyze-portfolio",
+    response_model=PortfolioSummaryResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Run multi-agent analysis across selected or all indexed projects",
+)
+def analyze_portfolio(
+    request: PortfolioAnalysisRequest | None = None,
+) -> PortfolioSummaryResponse:
+    """Analyze indexed projects independently without mixing cross-project documents."""
+    try:
+        return orchestrator.analyze_portfolio(request)
+    except Exception as exc:
+        logger.exception("analyze_portfolio failed")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Portfolio analysis failed due to an internal processing error.",
         ) from exc
 
 

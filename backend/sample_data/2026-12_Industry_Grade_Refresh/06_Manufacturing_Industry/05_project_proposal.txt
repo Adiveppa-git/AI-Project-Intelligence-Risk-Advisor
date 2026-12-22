@@ -1,0 +1,36 @@
+# Project Proposal — Smart Manufacturing and Industrial IoT Monitoring Platform
+
+## Document Control & Metadata
+- Project ID: PRJ-MF-2026-06
+- Project Title: Smart Manufacturing and Industrial IoT Monitoring Platform
+- Organization (Synthetic): Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan)
+- Document ID: MF-PROP-05
+- Document Type: Project Proposal
+- Version: v1.0
+- Revision History: v1.0 (2026-05-18): Refreshed synthetic enterprise record anchored at 2026-12-21.
+- Creation Date: 2026-05-18
+- Last Updated Date: 2026-05-18
+- Reporting Period / Effective Date: 2026-05-18
+- Snapshot Classification: HISTORICAL SNAPSHOT dated 2026-05-18; reflects initial pre-execution estimates prior to 2026-12-21 updates.
+- Author & Responsible Owner: Rajendra Kulkarni & Priyanka Rao
+- Reviewer & Approver: Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan) Investment Committee
+- Document Status: Historical Snapshot (Pre-Charter Approval)
+- Purpose & Scope: Present initial business case, synthetic ROI metrics, proposed INR envelope, and wave roadmap prior to Charter execution.
+- Supporting Evidence: Historical FY 2026-27 Capex Submission
+- Related Document IDs: MF-CH-01, MF-BUD-18
+
+## Executive Business Case
+
+Manual clipboard shift tracking at 4 Kaveri AutoForge plants obscures micro-stop downtime patterns and misses early spindle bearing wear until catastrophic tool breakage.
+
+## Proposed Objectives & Scope Overview
+- OBJ-01: Connect 120 CNC and stamping machines across 4 Indian plants via DMZ SparkplugB MQTT gateways.
+- OBJ-02: Automate real-time 3-shift OEE calculations & shop-floor Andon dashboards cutting manual reporting delay to 0 minutes.
+- OBJ-03: Predict CNC spindle bearing anomalies >= 48 hours prior to failure and auto-raise CMMS maintenance work orders.
+- OBJ-04: Capture digital SPC micrometer/caliper tolerances per lot cleanly ahead of Q1 2027 Plant 4 launch.
+
+## Proposed Investment & Target Timeline (Historical Baseline)
+- Proposed Budget Envelope: INR 8.80 Crore (INR 880.00 Lakhs)
+- Proposed Target Window: 2026-06-01 to 2027-03-10
+- Delivery Model: Joint Kaveri AutoForge Components Ltd. (Synthetic Enterprise — Coimbatore, Sriperumbudur & Chakan) engineering & YantraEdge Automation Systems Pvt. Ltd.
+- Indian Calendar Assumption: Indian 3-shift plant manufacturing calendar (06:00, 14:00, 22:00 IST); Sunday preventive maintenance shift used for OT/DMZ deployments.
