@@ -525,4 +525,38 @@ def test_executive_summary_reports_all_six_risk_categories_and_schedule_forecast
     assert "4 milestone(s)" not in summary
 
 
+def test_analyze_scope_synchronizes_overdue_milestone_statuses_with_analyze_project() -> None:
+    """Ensure analyze_scope and analyze_project derive matching milestone statuses without altering unconfirmed deliverables."""
+    orchestrator = AgentOrchestratorService(rag_service=None)
+    ecap_text = """
+    Project Title: Enterprise Cloud Analytics Platform (ECAP)
+    Expected Deliverables:
+    - Deliverable 1: Cloud Telemetry Ingestion Pipeline (Owner: Priya Nair, Deadline: 2026-08-15, Status: Completed)
+    - Deliverable 2: Unified RBAC Security Gateway (Owner: Arjun Reddy, Deadline: 2026-09-30, Status: Delayed)
+    - Deliverable 3: Automated Data Warehouse Sync (Owner: Rahul Sharma, Deadline: 2026-12-01)
+    Milestones:
+    - Milestone 1: Architectural Foundation & Cloud Ingestion | Priya Nair | 2026-08-30 | Completed
+    - Milestone 2: Security Sign-off & Warehouse Integration | Arjun Reddy | 2026-10-15 | Delayed
+    - Milestone 3: Production Rollout & User Acceptance | Rahul Sharma | 2026-12-10 | Pending
+    """
+
+    scope_only = orchestrator.analyze_scope(AgentAnalysisRequest(text=ecap_text, filename="ecap.txt"))
+    full_report = orchestrator.analyze_project(MultiAgentAnalysisRequest(text=ecap_text, filename="ecap.txt"))
+
+    assert [(m.name, m.status, m.target_date, m.owner) for m in scope_only.milestones] == [
+        (m.name, m.status, m.target_date, m.owner) for m in full_report.scope_and_deliverables.milestones
+    ]
+    assert [m.status for m in scope_only.milestones] == ["completed", "delayed", "overdue"]
+    assert scope_only.milestones[0].owner == "Priya Nair"
+    assert scope_only.milestones[1].owner == "Arjun Reddy"
+    assert scope_only.milestones[2].owner == "Rahul Sharma"
+
+    # Past-due deliverable without explicit completion must remain unconfirmed ("unknown"), never auto-completed
+    warehouse_sync = next(
+        d for d in scope_only.expected_deliverables if "Automated Data Warehouse Sync" in d.name
+    )
+    assert warehouse_sync.status == "unknown"
+
+
+
 

@@ -74,6 +74,12 @@ export function checkAnalysisOutdated(latestReport, ragStatus, sessionKnowledgeD
       reason: 'Documents were uploaded, updated, or deleted since the latest analysis.',
     };
   }
+  if (ragStatus?.is_outdated === true) {
+    return {
+      isOutdated: true,
+      reason: 'This project has newer or updated documents in ChromaDB since the latest analysis report.',
+    };
+  }
   const reportTime = latestReport.generated_at ? Date.parse(latestReport.generated_at) : NaN;
   const ragTime = ragStatus?.last_updated_at ? Date.parse(ragStatus.last_updated_at) : NaN;
   if (!Number.isNaN(reportTime) && !Number.isNaN(ragTime) && ragTime > reportTime) {

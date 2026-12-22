@@ -37,6 +37,7 @@ export default function DocumentUpload({
   onNavigate,
   onAnalyzeText,
   onIndexSuccess,
+  onSelectProject,
   latestReport = null,
   ragStatus = null,
   sessionKnowledgeDirty = false,
@@ -60,6 +61,7 @@ export default function DocumentUpload({
   const [uploadResult, setUploadResult] = useState(null);
   const [indexResult, setIndexResult] = useState(null);
   const [batchProgress, setBatchProgress] = useState(null);
+  const [batchScopeSummary, setBatchScopeSummary] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState(null);
@@ -81,19 +83,22 @@ export default function DocumentUpload({
 
   const targetProjectMeta = projects.find((p) => p.project_id === targetProjectId) || null;
 
-  const fetchUploadedDocuments = useCallback(async () => {
+  const fetchUploadedDocuments = useCallback(async (overrideFilter = undefined) => {
     try {
       setLoadingDocs(true);
       setDocsError(null);
-      const queryOpts = docsProjectFilter && docsProjectFilter !== 'all'
-        ? { projectId: docsProjectFilter }
+      const effectiveFilter = overrideFilter !== undefined ? overrideFilter : docsProjectFilter;
+      const queryOpts = effectiveFilter && effectiveFilter !== 'all'
+        ? { projectId: effectiveFilter }
         : {};
       const res = await api.getDocuments(queryOpts);
       const stats = computeDocumentStats(res);
       setUploadedDocs(stats.documents);
       setTotalChunksCount(stats.totalChunks);
+      return stats;
     } catch (err) {
       setDocsError(err.message || 'Failed to retrieve uploaded documents list');
+      return null;
     } finally {
       setLoadingDocs(false);
     }
@@ -244,20 +249,33 @@ export default function DocumentUpload({
     }
   };
 
+  const handleOpenRagSearch = () => {
+    if (typeof onSelectProject === 'function' && targetProjectId) {
+      onSelectProject(targetProjectId);
+    }
+    onNavigate('rag');
+  };
+
   const handleIndexRAG = async () => {
     if (actionInFlightRef.current || uploading || indexing || files.length === 0) return;
     actionInFlightRef.current = true;
+    const activeTargetPid = targetProjectId;
+    const activeTargetName =
+      projects.find((p) => p.project_id === activeTargetPid)?.project_name ||
+      activeTargetPid;
+    let indexedAny = false;
     try {
       setIndexing(true);
       setError(null);
       setIndexResult(null);
+      setBatchScopeSummary(null);
       setBatchProgress(createInitialBatchProgress('index', files));
 
       const batch = await runSequentialFileOperations(
         files,
         (item) =>
           api.indexDocument(item, {
-            projectId: targetProjectId,
+            projectId: activeTargetPid,
             projectName: targetProjectMeta?.project_name || undefined,
           }),
         {
@@ -270,6 +288,7 @@ export default function DocumentUpload({
         }
       );
 
+      indexedAny = batch.succeeded > 0;
       if (files.length === 1 && batch.lastSuccess) {
         setIndexResult(batch.lastSuccess);
       }
@@ -278,21 +297,56 @@ export default function DocumentUpload({
           batch.failures.map((f) => `${f.filename}: ${f.error}`).join(' | ')
         );
       }
+
+      if (indexedAny) {
+        setTargetProjectSelection({ forProject: activeTargetPid, value: activeTargetPid });
+        setDocsFilterSelection({ forProject: activeTargetPid, value: activeTargetPid });
+        if (typeof onSelectProject === 'function') {
+          onSelectProject(activeTargetPid);
+        }
+        const syncedStats = await fetchUploadedDocuments(activeTargetPid);
+        setBatchScopeSummary({
+          projectId: activeTargetPid,
+          projectName: activeTargetName,
+          projectChunks: syncedStats?.totalChunks ?? null,
+          projectDocs: syncedStats?.documents?.length ?? null,
+          portfolioChunks:
+            typeof batch.lastSuccess?.total_chunks === 'number'
+              ? batch.lastSuccess.total_chunks
+              : ragStatus?.indexed_chunks ?? null,
+        });
+      } else {
+        await fetchUploadedDocuments();
+      }
     } catch (err) {
       setError(err.message || 'Failed to index document in vector store');
-    } finally {
-      if (typeof onIndexSuccess === 'function') {
-        onIndexSuccess();
-      }
       await fetchUploadedDocuments();
+    } finally {
+      if (indexedAny && typeof onIndexSuccess === 'function') {
+        onIndexSuccess(activeTargetPid);
+      }
       actionInFlightRef.current = false;
       setIndexing(false);
     }
   };
 
-  const handleSelectPreset = (preset) => {
+  const handleSelectPreset = async (preset) => {
     if (actionInFlightRef.current || uploading || indexing) return;
-    // Create a virtual text file from preset content
+    const isBinarySample = ['charter', 'meeting_notes', 'progress_report', 'task_list'].includes(preset?.id);
+    if (isBinarySample) {
+      try {
+        setError(null);
+        const { blob, contentType } = await api.fetchSampleFile(preset.id);
+        const realFile = new File([blob], preset.filename, { type: contentType });
+        applySelectedFiles([realFile], preset, null, []);
+        return;
+      } catch (err) {
+        if (preset.type === 'pdf' || preset.type === 'docx') {
+          setError(err?.message || `Could not load ${preset.filename} sample bytes from backend.`);
+          return;
+        }
+      }
+    }
     const blob = new Blob([preset.text], { type: 'text/plain' });
     const virtualFile = new File([blob], preset.filename, { type: 'text/plain' });
     applySelectedFiles([virtualFile], preset, null, []);
@@ -314,7 +368,7 @@ export default function DocumentUpload({
       setDocsNotice(null);
       await api.deleteDocument(doc.document_id);
       if (typeof onIndexSuccess === 'function') {
-        onIndexSuccess();
+        onIndexSuccess(doc.project_id || docsProjectFilter);
       }
       await fetchUploadedDocuments();
       setDocsNotice(`${doc.filename} was deleted successfully.`);
@@ -325,29 +379,56 @@ export default function DocumentUpload({
     }
   };
 
+  const deleteScopeProjectId =
+    docsProjectFilter && docsProjectFilter !== 'all'
+      ? docsProjectFilter
+      : activeProjectId || null;
+  const deleteScopeProjectMeta =
+    projects.find((p) => p.project_id === deleteScopeProjectId) || null;
+  const deleteScopeProjectName =
+    deleteScopeProjectMeta?.project_name || deleteScopeProjectId || 'Selected Project';
+  const deleteScopeDocs = deleteScopeProjectId
+    ? uploadedDocs.filter(
+        (d) => !d.project_id || d.project_id === deleteScopeProjectId
+      )
+    : uploadedDocs;
+  const deleteScopeChunksCount = deleteScopeDocs.reduce(
+    (sum, d) => sum + (d.chunk_count || 0),
+    0
+  );
+
   const handleDeleteAllDocuments = async () => {
-    if (deleteAllInFlightRef.current || deletingAll || uploadedDocs.length === 0) return;
+    if (
+      deleteAllInFlightRef.current ||
+      deletingAll ||
+      uploadedDocs.length === 0 ||
+      deleteScopeDocs.length === 0
+    ) {
+      return;
+    }
     deleteAllInFlightRef.current = true;
     try {
       setDeletingAll(true);
       setDeleteAllError(null);
       setDocsError(null);
       setDocsNotice(null);
-      const result = await api.deleteAllDocuments();
+      const result = await api.deleteAllDocuments(
+        deleteScopeProjectId ? { projectId: deleteScopeProjectId } : {}
+      );
       setExpandedDocIds({});
       if (typeof onIndexSuccess === 'function') {
-        onIndexSuccess();
+        onIndexSuccess(deleteScopeProjectId || '__all__');
       }
       await fetchUploadedDocuments();
       setDeleteAllConfirmationOpen(false);
 
       if (result.partial_failure) {
         setDocsError(
-          `Deleted ${result.deleted_documents} document(s) and ${result.deleted_chunks} chunk(s). ${result.failed_documents.length} document(s) could not be deleted; ${result.remaining_chunks} chunk(s) remain.`
+          `Deleted ${result.deleted_documents} document(s) and ${result.deleted_chunks} chunk(s) from ${deleteScopeProjectName}. ${result.failed_documents.length} document(s) could not be deleted; ${result.remaining_chunks} total chunk(s) remain.`
         );
       } else {
         setDocsNotice(
-          `Deleted ${result.deleted_documents} document(s) and ${result.deleted_chunks} indexed chunk(s).`
+          `Deleted ${result.deleted_documents} document(s) and ${result.deleted_chunks} indexed chunk(s) from ${deleteScopeProjectName}.`
         );
       }
     } catch (err) {
@@ -374,7 +455,17 @@ export default function DocumentUpload({
   const totalSelectedBytes = files.reduce((acc, item) => acc + (item.size || 0), 0);
   const activeText = uploadResult?.extracted_text ?? uploadResult?.text ?? selectedPreset?.text;
   const docFilename = indexResult?.document?.filename || indexResult?.filename || file?.name || 'document';
-  const outdatedInfo = checkAnalysisOutdated(latestReport, ragStatus, sessionKnowledgeDirty);
+  const activeProjectMeta = projects.find((p) => p.project_id === activeProjectId) || null;
+  const effectiveRagStatus = activeProjectMeta
+    ? {
+        status: ragStatus?.status || 'ready',
+        indexed_documents: activeProjectMeta.document_count,
+        indexed_chunks: activeProjectMeta.chunk_count,
+        last_updated_at: activeProjectMeta.last_indexed_at || null,
+        is_outdated: Boolean(activeProjectMeta.is_outdated),
+      }
+    : ragStatus;
+  const outdatedInfo = checkAnalysisOutdated(latestReport, effectiveRagStatus, sessionKnowledgeDirty);
 
   return (
     <div className="space-y-6">
@@ -401,7 +492,7 @@ export default function DocumentUpload({
             <p className="text-xs text-[#334155] mb-2.5">
               Select a sample document below to simulate realistic enterprise project files:
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
               {SAMPLE_DATASETS.map((p) => {
                 const isSelected = selectedPreset?.id === p.id;
                 return (
@@ -708,7 +799,17 @@ export default function DocumentUpload({
                         <>
                           {' · '}
                           <strong>{batchProgress.totalChunksCreated}</strong> indexed chunks in batch
-                          {totalChunksCount > 0 ? ` · Knowledge base total: ${totalChunksCount} chunks` : ''}
+                          {batchScopeSummary && typeof batchScopeSummary.projectChunks === 'number' ? (
+                            <>
+                              {' · '}
+                              <span>{batchScopeSummary.projectName}: <strong>{batchScopeSummary.projectChunks}</strong> chunks</span>
+                              {typeof batchScopeSummary.portfolioChunks === 'number' && (
+                                <> · Portfolio ChromaDB total: {batchScopeSummary.portfolioChunks} chunks</>
+                              )}
+                            </>
+                          ) : totalChunksCount > 0 ? (
+                            ` · Knowledge base total: ${totalChunksCount} chunks`
+                          ) : null}
                         </>
                       )}
                     </p>
@@ -721,7 +822,7 @@ export default function DocumentUpload({
                   {!batchProgress.active && batchProgress.mode === 'index' && batchProgress.succeeded > 0 && (
                     <button
                       type="button"
-                      onClick={() => onNavigate('rag')}
+                      onClick={handleOpenRagSearch}
                       className="px-3 py-1 bg-[#147D70] hover:bg-[#10665B] text-white rounded text-xs font-semibold whitespace-nowrap cursor-pointer"
                     >
                       Open RAG Search
@@ -851,14 +952,17 @@ export default function DocumentUpload({
                     )}
                     {indexResult.total_chunks !== undefined && (
                       <span className="ml-1 font-medium">
-                        Total knowledge base chunks: <strong>{indexResult.total_chunks}</strong>.
+                        {batchScopeSummary && typeof batchScopeSummary.projectChunks === 'number'
+                          ? `${batchScopeSummary.projectName}: ${batchScopeSummary.projectChunks} chunks · Portfolio ChromaDB total: `
+                          : 'Portfolio ChromaDB total: '}
+                        <strong>{indexResult.total_chunks}</strong>.
                       </span>
                     )}
                   </p>
                 </div>
               </div>
               <button
-                onClick={() => onNavigate('rag')}
+                onClick={handleOpenRagSearch}
                 className={`px-3 py-1 text-white rounded text-xs font-semibold whitespace-nowrap cursor-pointer ${
                   indexResult.ingestion_status === 'duplicate_unchanged'
                     ? 'bg-[#D97706] hover:bg-[#B45309]'
@@ -1297,8 +1401,9 @@ export default function DocumentUpload({
                   </h3>
                   <p id="delete-all-documents-description" className="mt-2 text-sm leading-6 text-[#334155]">
                     Are you sure you want to delete all uploaded documents and their indexed chunks? This action cannot be undone. This will remove{' '}
-                    <strong className="text-[#172638]">{uploadedDocs.length}</strong> indexed document record{uploadedDocs.length === 1 ? '' : 's'} and{' '}
-                    <strong className="text-[#172638]">{totalChunksCount}</strong> indexed chunk{totalChunksCount === 1 ? '' : 's'} from the knowledge base. Original uploaded binary files are not stored by this application.
+                    <strong className="text-[#172638]">{deleteScopeDocs.length}</strong> indexed document record{deleteScopeDocs.length === 1 ? '' : 's'} and{' '}
+                    <strong className="text-[#172638]">{deleteScopeChunksCount}</strong> indexed chunk{deleteScopeChunksCount === 1 ? '' : 's'} from{' '}
+                    <strong className="text-[#0F5D53]">{deleteScopeProjectName}</strong>. Documents belonging to other projects will not be affected. Original uploaded binary files are not stored by this application.
                   </p>
                   {deleteAllError && (
                     <div className="mt-3 rounded-lg border border-[#E8AEAA] bg-[#FDF1F0] px-3 py-2 text-xs text-[#991B1B]">
@@ -1320,7 +1425,7 @@ export default function DocumentUpload({
                     <button
                       type="button"
                       onClick={handleDeleteAllDocuments}
-                      disabled={deletingAll}
+                      disabled={deletingAll || deleteScopeDocs.length === 0}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#DC2626] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#B91C1C] disabled:opacity-50 cursor-pointer"
                     >
                       {deletingAll && <RefreshCw className="h-4 w-4 animate-spin" />}

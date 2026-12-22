@@ -80,11 +80,15 @@ export function getHealthChartData(healthBreakdown) {
     weight: dimension.weight,
     scoreDisplay: dimension.scoreDisplay,
     weightDisplay: dimension.weightPercentDisplay,
+    weightedContribution: dimension.weightedContribution,
+    contributionDisplay: dimension.contributionDisplay,
     status: dimension.status,
   }));
 
   return {
     dimensions,
+    overallScore: normalized.overallScore,
+    classification: normalized.classification,
     hasScores: dimensions.some((dimension) => dimension.score !== null),
     unavailableCount: dimensions.filter((dimension) => dimension.score === null).length,
   };

@@ -98,19 +98,28 @@ export default function OverviewDashboard({
   }
 
   const activeProjectMeta = projects.find((p) => p.project_id === activeProjectId) || null;
+  const effectiveRagStatus = activeProjectMeta
+    ? {
+        status: ragStatus?.status || 'ready',
+        indexed_documents: activeProjectMeta.document_count,
+        indexed_chunks: activeProjectMeta.chunk_count,
+        last_updated_at: activeProjectMeta.last_indexed_at || null,
+        is_outdated: Boolean(activeProjectMeta.is_outdated),
+      }
+    : ragStatus;
 
   const reportData = getDashboardReportData(latestReport);
-  const outdatedInfo = checkAnalysisOutdated(latestReport, ragStatus, sessionKnowledgeDirty);
+  const outdatedInfo = checkAnalysisOutdated(latestReport, effectiveRagStatus, sessionKnowledgeDirty);
   const healthStyle = getClassificationStyle(reportData.healthClassification);
   const riskCount = reportData.risks?.length ?? null;
   const blockerCount = reportData.activeBlockers?.length ?? null;
   const documentChunks =
-    typeof ragStatus?.indexed_chunks === 'number' && Number.isFinite(ragStatus.indexed_chunks)
-      ? ragStatus.indexed_chunks
+    typeof effectiveRagStatus?.indexed_chunks === 'number' && Number.isFinite(effectiveRagStatus.indexed_chunks)
+      ? effectiveRagStatus.indexed_chunks
       : null;
   const documentCount =
-    typeof ragStatus?.indexed_documents === 'number' && Number.isFinite(ragStatus.indexed_documents)
-      ? ragStatus.indexed_documents
+    typeof effectiveRagStatus?.indexed_documents === 'number' && Number.isFinite(effectiveRagStatus.indexed_documents)
+      ? effectiveRagStatus.indexed_documents
       : null;
   const sortedRisks = reportData.risks ? sortRisksBySeverity(reportData.risks) : [];
   const formattedAnalysisDate = formatUploadDate(reportData.generatedAt);
@@ -504,17 +513,30 @@ export default function OverviewDashboard({
         </div>
         {reportData.risks?.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[840px] text-left text-[13px]">
+            <table
+              data-testid="risk-register-table"
+              className="w-full min-w-[1180px] table-fixed text-left text-[13px]"
+            >
+              <colgroup>
+                <col className="w-[96px]" />
+                <col className="w-[220px]" />
+                <col className="w-[100px]" />
+                <col className="w-[90px]" />
+                <col className="w-[118px]" />
+                <col className="w-[136px]" />
+                <col className="w-[260px]" />
+                <col className="w-[160px]" />
+              </colgroup>
               <thead className="bg-[#EFF2EE] text-xs uppercase tracking-wide text-[#1E293B] border-b border-[#DCE1DA]">
                 <tr>
-                  <th className="px-5 py-3 font-bold">Risk ID</th>
-                  <th className="px-5 py-3 font-bold">Risk</th>
-                  <th className="px-5 py-3 font-bold">Category</th>
-                  <th className="px-5 py-3 font-bold">Severity</th>
-                  <th className="px-5 py-3 font-bold">P×I Score</th>
-                  <th className="px-5 py-3 font-bold">Owner</th>
-                  <th className="px-5 py-3 font-bold">Description</th>
-                  <th className="px-5 py-3 font-bold">Source Evidence</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Risk ID</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Risk</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Category</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Severity</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">P×I Score</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Owner</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Description</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 font-bold">Source Evidence</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCE1DA]">
@@ -536,27 +558,32 @@ export default function OverviewDashboard({
                       ? risk.probability * risk.impact
                       : null;
                   return (
-                    <tr key={risk.risk_id || risk.id || `${risk.title || 'risk'}-${index}`} className="hover:bg-[#F9FAF8] transition-colors">
-                      <td className="whitespace-nowrap px-5 py-3 text-xs font-mono font-bold text-[#147D70]">
-                        {risk.risk_id || risk.id || '—'}
+                    <tr key={risk.risk_id || risk.id || `${risk.title || 'risk'}-${index}`} className="align-top hover:bg-[#F9FAF8] transition-colors">
+                      <td className="whitespace-nowrap px-3.5 py-3 text-xs font-mono font-bold text-[#147D70]">
+                        <div>{risk.risk_id || risk.id || '—'}</div>
+                        {Array.isArray(risk.related_blocker_ids) && risk.related_blocker_ids.length > 0 && (
+                          <div className="mt-0.5 whitespace-normal text-[10px] font-semibold text-[#A83832]">
+                            Linked: {risk.related_blocker_ids.join(', ')}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-5 py-3 font-semibold text-[#172638]">
+                      <td className="px-3.5 py-3 font-semibold leading-5 text-[#172638] break-words">
                         {risk.title || '—'}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-xs font-medium text-[#334155]">
+                      <td className="whitespace-nowrap px-3.5 py-3 text-xs font-medium text-[#334155]">
                         {risk.category || '—'}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="whitespace-nowrap px-3.5 py-3">
                         {risk.severity ? (
                           <Badge variant={risk.severity} size="xs">{risk.severity}</Badge>
                         ) : (
                           <span className="text-xs text-[#475569]">—</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-[#1E293B]">
+                      <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-[#1E293B]">
                         {hasPI ? (
                           <span title={`Probability ${risk.probability} × Impact ${risk.impact}`}>
-                            {risk.probability}×{risk.impact} = <strong className="text-[#172638]">{numericScore}</strong>
+                            {risk.probability} × {risk.impact} = <strong className="text-[#172638]">{numericScore}</strong>
                           </span>
                         ) : numericScore !== null ? (
                           <span>Score <strong className="text-[#172638]">{numericScore}</strong></span>
@@ -564,14 +591,24 @@ export default function OverviewDashboard({
                           <span className="text-[#475569]">—</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-xs font-medium text-[#1E293B]">
+                      <td className="px-3.5 py-3 text-xs font-medium leading-5 text-[#1E293B] break-words">
                         {risk.owner || risk.assigned_owner || 'Not specified'}
                       </td>
-                      <td className="max-w-md px-5 py-3 text-[13px] leading-5 text-[#1E293B]">
+                      <td className="px-3.5 py-3 text-[13px] leading-5 text-[#1E293B] break-words">
                         {risk.description || '—'}
                       </td>
-                      <td className="px-5 py-3 text-xs font-mono text-[#334155]">
-                        {sourceFiles.length > 0 ? sourceFiles.join(', ') : '—'}
+                      <td className="px-3.5 py-3 text-xs font-mono leading-5 text-[#334155]">
+                        {sourceFiles.length > 0 ? (
+                          <div className="space-y-1">
+                            {sourceFiles.map((file) => (
+                              <div key={file} className="break-words [overflow-wrap:anywhere]">
+                                {file}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                     </tr>
                   );
@@ -641,13 +678,30 @@ export default function OverviewDashboard({
                   <th className="px-5 py-3 font-bold">Owner</th>
                   <th className="px-5 py-3 font-bold">Severity</th>
                   <th className="px-5 py-3 font-bold">Status</th>
+                  <th className="px-5 py-3 font-bold">Source Evidence</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCE1DA]">
-                {reportData.activeBlockers.slice(0, 5).map((blocker, index) => (
+                {reportData.activeBlockers.slice(0, 5).map((blocker, index) => {
+                  const blockerSources = Array.isArray(blocker.supporting_evidence)
+                    ? [...new Set(blocker.supporting_evidence.map((e) => e?.filename).filter(Boolean))]
+                    : Array.isArray(blocker.evidence)
+                    ? [...new Set(blocker.evidence.map((e) => e?.filename).filter(Boolean))]
+                    : [];
+                  const linkedRisks = Array.isArray(blocker.related_risk_ids) && blocker.related_risk_ids.length > 0
+                    ? blocker.related_risk_ids
+                    : blocker.related_risk_id
+                    ? [blocker.related_risk_id]
+                    : [];
+                  return (
                   <tr key={blocker.blocker_id || blocker.id || index} className="align-top hover:bg-[#F9FAF8] transition-colors">
                     <td className="whitespace-nowrap px-5 py-3 text-xs font-mono font-bold text-[#A83832]">
-                      {blocker.blocker_id || blocker.id || '—'}
+                      <div>{blocker.blocker_id || blocker.id || '—'}</div>
+                      {linkedRisks.length > 0 && (
+                        <div className="mt-0.5 text-[10px] font-semibold text-[#147D70]">
+                          Linked: {linkedRisks.join(', ')}
+                        </div>
+                      )}
                     </td>
                     <td className="max-w-md px-5 py-3">
                       <p className="font-semibold text-[#172638]">
@@ -676,8 +730,12 @@ export default function OverviewDashboard({
                         <span className="text-xs text-[#475569]">—</span>
                       )}
                     </td>
+                    <td className="px-5 py-3 text-xs font-mono text-[#334155]">
+                      {blockerSources.length > 0 ? blockerSources.join(', ') : '—'}
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -189,9 +189,12 @@ export default function Header({
 
         {/* Independent ChromaDB Index Telemetry */}
         {ragStatus && ragStatus.indexed_chunks !== undefined ? (
-          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-[#DCE1DA] text-xs text-[#172638] font-semibold tabular-nums shadow-2xs">
+          <div
+            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-[#DCE1DA] text-xs text-[#172638] font-semibold tabular-nums shadow-2xs"
+            title="Total indexed chunks across all projects in ChromaDB"
+          >
             <Database className="w-3.5 h-3.5 text-[#147D70]" />
-            <span>ChromaDB: {ragStatus.indexed_chunks ?? 0} Chunks</span>
+            <span>Portfolio ChromaDB: {ragStatus.indexed_chunks ?? 0} Chunks</span>
           </div>
         ) : ragError ? (
           <div

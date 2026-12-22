@@ -114,6 +114,19 @@ class AgentOrchestratorService:
         single_id = cleaned[0] if len(cleaned) == 1 else None
         return single_id, (cleaned or None), norm_pid, False
 
+    @staticmethod
+    def _normalize_overdue_milestones(scope_res: ScopeAnalysisResult | None) -> None:
+        """Preserve exact source evidence on milestones while flagging past-due unconfirmed milestones as overdue."""
+        if not scope_res or not scope_res.milestones:
+            return
+        today_iso = datetime.now(timezone.utc).date().isoformat()
+        for ms in scope_res.milestones:
+            ms_stat = (ms.status or "").strip().lower()
+            if ms_stat in {"pending", "in_progress", "unknown"}:
+                dl_iso = _parse_date_upper_bound(ms.target_date)
+                if dl_iso and dl_iso < today_iso:
+                    ms.status = "overdue"
+
     def analyze_scope(self, request: AgentAnalysisRequest) -> ScopeAnalysisResult:
         """Execute Scope and Deliverable Extraction Agent independently."""
         fn = request.filename or "Unknown"
@@ -126,7 +139,7 @@ class AgentOrchestratorService:
                 confidence_score=0.0,
                 source_documents=[],
             )
-        return self.scope_agent.analyze(
+        result = self.scope_agent.analyze(
             text=request.text,
             query=request.query,
             top_k=request.top_k,
@@ -135,6 +148,8 @@ class AgentOrchestratorService:
             filename=fn,
             project_id=norm_pid,
         )
+        self._normalize_overdue_milestones(result)
+        return result
 
     def detect_risks(
         self,
@@ -317,16 +332,9 @@ class AgentOrchestratorService:
         project_health = health_breakdown.classification
         health_score = health_breakdown.overall_score
         now_utc = datetime.now(timezone.utc)
-        today_iso = now_utc.date().isoformat()
 
         # Preserve exact source evidence on milestones while flagging past-due unconfirmed milestones accurately
-        if scope_res and scope_res.milestones:
-            for ms in scope_res.milestones:
-                ms_stat = (ms.status or "").strip().lower()
-                if ms_stat in {"pending", "in_progress", "unknown"}:
-                    dl_iso = _parse_date_upper_bound(ms.target_date)
-                    if dl_iso and dl_iso < today_iso:
-                        ms.status = "overdue"
+        self._normalize_overdue_milestones(scope_res)
 
         # 7. Generate Executive Summary
         exec_summary = self._generate_executive_summary(

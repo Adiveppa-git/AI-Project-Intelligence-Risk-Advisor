@@ -548,6 +548,10 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
         path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
         'utf8'
       );
+      const apiSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/services/api.js'),
+        'utf8'
+      );
       assert.ok(uploadSrc.includes('data-testid="selected-files-preview"'));
       assert.ok(uploadSrc.includes('Clear Selection'));
       assert.ok(uploadSrc.includes('handleRemoveRejectedFile'));
@@ -563,6 +567,189 @@ describe('Uploaded Documents UI & Ingestion Utilities Tests', () => {
       assert.ok(uploadSrc.includes('handleDeleteDoc'));
       assert.ok(!uploadSrc.includes('pb-12 sm:pb-16'));
       assert.ok(uploadSrc.includes('className="space-y-6"'));
+      assert.ok(uploadSrc.includes('deleteScopeProjectId'));
+      assert.ok(uploadSrc.includes('Documents belonging to other projects will not be affected.'));
+      assert.ok(uploadSrc.includes('effectiveRagStatus'));
+      assert.ok(uploadSrc.includes('api.fetchSampleFile(preset.id)'));
+      assert.ok(apiSrc.includes('/api/documents/all?project_id='));
+      assert.ok(apiSrc.includes('/api/documents/sample-file/'));
+    });
+
+    it('renders DocumentUpload React HTML with project-scoped New knowledge indexed banner behavior', async () => {
+      const os = await import('node:os');
+      const { createRequire } = await import('node:module');
+      const frontendDir = process.cwd();
+      const require = createRequire(path.join(frontendDir, 'package.json'));
+      const React = require('react');
+      const { renderToStaticMarkup } = require('react-dom/server');
+      const { rolldown } = require('rolldown');
+
+      const tmpBundle = path.join(os.tmpdir(), `doc_upload_ssr_${process.pid}_${Date.now()}.cjs`);
+      const bundle = await rolldown({
+        input: path.join(frontendDir, 'src/pages/DocumentUpload.jsx'),
+        external: ['react', 'react-dom', 'lucide-react'],
+        transform: { define: { 'import.meta': '{}' } },
+      });
+
+      try {
+        await bundle.write({ file: tmpBundle, format: 'cjs', exports: 'default' });
+        await bundle.close();
+
+        const moduleNode = require('node:module');
+        const prevNodePath = process.env.NODE_PATH;
+        process.env.NODE_PATH = path.join(frontendDir, 'node_modules');
+        moduleNode.Module._initPaths();
+        let DocumentUpload;
+        try {
+          DocumentUpload = require(tmpBundle);
+        } finally {
+          process.env.NODE_PATH = prevNodePath || '';
+          moduleNode.Module._initPaths();
+        }
+
+        const baseProps = {
+          onNavigate: () => {},
+          onAnalyzeText: () => {},
+          onIndexSuccess: () => {},
+          latestReport: {
+            project_id: 'prj-ecap-2026-00',
+            project_title: 'Enterprise Cloud Analytics Platform (ECAP)',
+            generated_at: '2026-12-22T08:04:36Z',
+          },
+          ragStatus: {
+            status: 'ready',
+            indexed_documents: 95,
+            indexed_chunks: 447,
+            last_updated_at: '2026-12-22T09:22:20Z',
+          },
+          activeProjectId: 'prj-ecap-2026-00',
+        };
+
+        // Up-to-date ECAP project must NOT show false banner from global ragStatus
+        const upToDateHtml = renderToStaticMarkup(
+          React.createElement(DocumentUpload, {
+            ...baseProps,
+            projects: [
+              {
+                project_id: 'prj-ecap-2026-00',
+                project_name: 'Enterprise Cloud Analytics Platform (ECAP)',
+                document_count: 5,
+                chunk_count: 28,
+                last_indexed_at: '2026-12-19T07:33:28Z',
+                is_outdated: false,
+              },
+            ],
+          })
+        );
+        assert.ok(!upToDateHtml.includes('upload-analysis-outdated-banner'));
+
+        // Outdated active project MUST show "New knowledge indexed" banner
+        const outdatedHtml = renderToStaticMarkup(
+          React.createElement(DocumentUpload, {
+            ...baseProps,
+            projects: [
+              {
+                project_id: 'prj-ecap-2026-00',
+                project_name: 'Enterprise Cloud Analytics Platform (ECAP)',
+                document_count: 6,
+                chunk_count: 30,
+                last_indexed_at: '2026-12-22T10:30:00Z',
+                is_outdated: true,
+              },
+            ],
+          })
+        );
+        assert.ok(outdatedHtml.includes('upload-analysis-outdated-banner'));
+        assert.ok(outdatedHtml.includes('New knowledge indexed:'));
+      } finally {
+        if (fs.existsSync(tmpBundle)) {
+          fs.unlinkSync(tmpBundle);
+        }
+      }
+    });
+
+    it('synchronizes Target Project selection across DocumentUpload, Header, and RAGPipeline via SSR & wiring checks', async () => {
+      const uploadSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/DocumentUpload.jsx'),
+        'utf8'
+      );
+      const ragSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/pages/RAGPipeline.jsx'),
+        'utf8'
+      );
+      const appSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/App.jsx'),
+        'utf8'
+      );
+
+      assert.ok(uploadSrc.includes('handleOpenRagSearch'));
+      assert.ok(uploadSrc.includes('setDocsFilterSelection({ forProject: activeTargetPid, value: activeTargetPid })'));
+      assert.ok(uploadSrc.includes('await fetchUploadedDocuments(activeTargetPid)'));
+      assert.ok(uploadSrc.includes('Portfolio ChromaDB total:'));
+      assert.ok(ragSrc.includes('data-testid="rag-project-scope-selector"'));
+      assert.ok(ragSrc.includes('project_id: effectiveProjectId'));
+      assert.ok(appSrc.includes('onSelectProject={handleSelectScope}'));
+
+      const os = await import('node:os');
+      const { createRequire } = await import('node:module');
+      const frontendDir = process.cwd();
+      const require = createRequire(path.join(frontendDir, 'package.json'));
+      const React = require('react');
+      const { renderToStaticMarkup } = require('react-dom/server');
+      const { rolldown } = require('rolldown');
+
+      const tmpBundle = path.join(os.tmpdir(), `rag_pipeline_ssr_${process.pid}_${Date.now()}.cjs`);
+      const bundle = await rolldown({
+        input: path.join(frontendDir, 'src/pages/RAGPipeline.jsx'),
+        external: ['react', 'react-dom', 'lucide-react'],
+        transform: { define: { 'import.meta': '{}' } },
+      });
+
+      try {
+        await bundle.write({ file: tmpBundle, format: 'cjs', exports: 'default' });
+        await bundle.close();
+
+        const moduleNode = require('node:module');
+        const prevNodePath = process.env.NODE_PATH;
+        process.env.NODE_PATH = path.join(frontendDir, 'node_modules');
+        moduleNode.Module._initPaths();
+        let RAGPipeline;
+        try {
+          RAGPipeline = require(tmpBundle);
+        } finally {
+          process.env.NODE_PATH = prevNodePath || '';
+          moduleNode.Module._initPaths();
+        }
+
+        const ragHospitalHtml = renderToStaticMarkup(
+          React.createElement(RAGPipeline, {
+            activeProjectId: 'prj-hc-2026-02',
+            projects: [
+              {
+                project_id: 'prj-ecap-2026-00',
+                project_name: 'Enterprise Cloud Analytics Platform (ECAP)',
+                document_count: 5,
+                chunk_count: 28,
+              },
+              {
+                project_id: 'prj-hc-2026-02',
+                project_name: 'Hospital Management and Patient Data Integration Platform',
+                document_count: 18,
+                chunk_count: 42,
+              },
+            ],
+          })
+        );
+        assert.ok(ragHospitalHtml.includes('data-testid="rag-project-scope-selector"'));
+        assert.ok(ragHospitalHtml.includes('Hospital Management and Patient Data Integration Platform'));
+        assert.ok(ragHospitalHtml.includes('data-testid="rag-active-project-label"'));
+        assert.ok(ragHospitalHtml.includes('All Indexed Documents (Portfolio)'));
+        assert.ok(ragHospitalHtml.includes('Portfolio ChromaDB Total'));
+      } finally {
+        if (fs.existsSync(tmpBundle)) {
+          fs.unlinkSync(tmpBundle);
+        }
+      }
     });
   });
 });

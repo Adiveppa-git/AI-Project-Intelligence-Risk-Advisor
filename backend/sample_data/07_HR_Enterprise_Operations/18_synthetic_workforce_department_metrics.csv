@@ -1,7 +1,0 @@
-Department,Synthetic_Headcount,Open_Reqs,Overtime_Hrs_Monthly,SCIM_Sync_Compliant_Pct,Payroll_Parity_Match_Pct,Data_Privacy_Note
-Engineering,920,18,410,100.0,99.8,Aggregated_Synthetic_Cohort
-Manufacturing_Ops,1140,12,1890,100.0,96.4,DST_Punch_Fix_InProgress
-Sales_Field,610,14,220,100.0,98.9,Aggregated_Synthetic_Cohort
-Finance_Control,280,3,95,100.0,100.0,Aggregated_Synthetic_Cohort
-Customer_Support,690,9,540,100.0,99.1,Aggregated_Synthetic_Cohort
-Legal_Compliance,160,2,30,100.0,100.0,Aggregated_Synthetic_Cohort

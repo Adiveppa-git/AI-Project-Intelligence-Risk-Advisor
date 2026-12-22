@@ -28,15 +28,19 @@ describe('overview dashboard chart data', () => {
 
   it('keeps health chart values and weights from the reported breakdown', () => {
     const data = getHealthChartData({
-      scope_clarity: { name: 'Scope Clarity', score: 80, weight: 0.2 },
-      timeline_risk: { name: 'Timeline Risk', score: 60, weight: 0.4 },
-      blocker_impact: { name: 'Blocker Impact', score: 50, weight: 0.4 },
+      overall_score: 18,
+      classification: 'Critical',
+      scope_clarity: { name: 'Scope Clarity', score: 90, weight: 0.2, weighted_contribution: 18.0 },
+      timeline_risk: { name: 'Timeline Risk', score: 0, weight: 0.4, weighted_contribution: 0.0 },
+      blocker_impact: { name: 'Blocker Impact', score: 0, weight: 0.4, weighted_contribution: 0.0 },
     });
 
     assert.equal(data.hasScores, true);
+    assert.equal(data.overallScore, 18);
+    assert.equal(data.classification, 'Critical');
     assert.deepEqual(
-      data.dimensions.map(({ score, weightDisplay }) => [score, weightDisplay]),
-      [[80, '20%'], [60, '40%'], [50, '40%']]
+      data.dimensions.map(({ score, weightDisplay, contributionDisplay }) => [score, weightDisplay, contributionDisplay]),
+      [[90, '20%', '18.00 pts'], [0, '40%', '0.00 pts'], [0, '40%', '0.00 pts']]
     );
     assert.equal(getHealthChartData(null), null);
     assert.equal(
@@ -167,6 +171,17 @@ describe('overview dashboard chart data', () => {
     assert.match(analyticsSrc, /riskSummary/);
     assert.match(analyticsSrc, /Highest-score/);
     assert.match(analyticsSrc, /Overdue:/);
+    assert.match(analyticsSrc, /flex h-full min-w-0 flex-col/);
+    assert.match(analyticsSrc, /max-w-\[232px\]/);
+    assert.match(analyticsSrc, /Weighted Score/);
+
+    const overviewSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/OverviewDashboard.jsx'),
+      'utf8'
+    );
+    assert.match(overviewSrc, /effectiveRagStatus/);
+    assert.match(overviewSrc, /related_blocker_ids/);
+    assert.match(overviewSrc, /Source Evidence/);
 
     const riskPageSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src/pages/RiskAgentPage.jsx'),
@@ -175,5 +190,169 @@ describe('overview dashboard chart data', () => {
     assert.match(riskPageSrc, /risk\.probability/);
     assert.match(riskPageSrc, /risk\.risk_score/);
     assert.match(riskPageSrc, /Owner: \{risk\.owner\}/);
+  });
+
+  it('renders OverviewDashboard React HTML cleanly with project-scoped counts and zero false outdated warning', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createRequire } = await import('node:module');
+
+    const frontendDir = process.cwd();
+    const require = createRequire(path.join(frontendDir, 'package.json'));
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const { rolldown } = require('rolldown');
+
+    const tmpBundle = path.join(os.tmpdir(), `overview_ssr_${process.pid}_${Date.now()}.cjs`);
+    const bundle = await rolldown({
+      input: path.join(frontendDir, 'src/pages/OverviewDashboard.jsx'),
+      external: ['react', 'react-dom', 'lucide-react'],
+      transform: { define: { 'import.meta': '{}' } },
+    });
+
+    try {
+      await bundle.write({ file: tmpBundle, format: 'cjs', exports: 'default' });
+      await bundle.close();
+
+      const moduleNode = require('node:module');
+      const prevNodePath = process.env.NODE_PATH;
+      process.env.NODE_PATH = path.join(frontendDir, 'node_modules');
+      moduleNode.Module._initPaths();
+      let OverviewDashboard;
+      try {
+        OverviewDashboard = require(tmpBundle);
+      } finally {
+        process.env.NODE_PATH = prevNodePath || '';
+        moduleNode.Module._initPaths();
+      }
+
+      const ecapReport = {
+        project_id: 'prj-ecap-2026-00',
+        project_title: 'Enterprise Cloud Analytics Platform (ECAP)',
+        generated_at: '2026-12-22T08:04:36.210340Z',
+        overall_health_score: 18,
+        overall_health_status: 'Critical',
+        project_health: 'Critical',
+        sources_analyzed: ['meeting_notes.txt', 'progress_report.docx', 'project_charter.pdf', 'project_proposal.txt', 'task_list.csv'],
+        health_breakdown: {
+          overall_score: 18,
+          classification: 'Critical',
+          scope_clarity: { name: 'Scope Clarity', score: 90, weight: 0.2, weighted_contribution: 18.0 },
+          timeline_risk: { name: 'Timeline Risk', score: 0, weight: 0.4, weighted_contribution: 0.0 },
+          blocker_impact: { name: 'Blocker Impact', score: 0, weight: 0.4, weighted_contribution: 0.0 },
+        },
+        scope_and_deliverables: {
+          project_title: 'Enterprise Cloud Analytics Platform (ECAP)',
+          objectives: ['Build telemetry pipeline'],
+          expected_deliverables: [{ deliverable_id: 'DEL-001', name: 'Cloud Telemetry Pipeline', owner: 'Priya Nair', deadline: '2026-08-15' }],
+          milestones: [
+            { milestone_id: 'MLS-001', name: 'Foundation', status: 'completed', target_date: '2026-08-30', owner: 'Priya Nair' },
+            { milestone_id: 'MLS-002', name: 'Security Sign-off', status: 'delayed', target_date: '2026-10-15', owner: 'Arjun Reddy' },
+            { milestone_id: 'MLS-003', name: 'Production Rollout', status: 'overdue', target_date: '2026-12-10', owner: 'Rahul Sharma' },
+          ],
+        },
+        risk_and_forecasting: {
+          risks: [
+            { risk_id: 'RSK-002', title: 'OAuth Gateway deployment blocked by SecOps approval', category: 'Schedule', severity: 'Critical', probability: 5, impact: 5, risk_score: 25, owner: 'Arjun Reddy', description: 'Blocked by SecOps', related_blocker_ids: ['BLK-001'], supporting_evidence: [{ filename: 'meeting_notes.txt', snippet: 'SecOps' }] },
+          ],
+        },
+        blockers_and_actions: {
+          active_blockers: [
+            { blocker_id: 'BLK-001', title: 'Ingestion pipeline blocked by SecOps approval', severity: 'Critical', assigned_owner: 'Arjun Reddy', status: 'active', related_risk_ids: ['RSK-002'], supporting_evidence: [{ filename: 'meeting_notes.txt', snippet: 'Blocker 1' }] },
+          ],
+          pending_decisions: [{ decision_id: 'DEC-001', description: 'ClickHouse vs Snowflake', decision_maker: 'Rahul Sharma', deadline: '2026-09-25' }],
+          action_items: [
+            { action_id: 'ACT-001', current_status: 'Pending', assigned_person: 'Arjun Reddy' },
+            { action_id: 'ACT-002', current_status: 'In progress', assigned_person: 'Priya Nair' },
+          ],
+        },
+      };
+
+      const html = renderToStaticMarkup(
+        React.createElement(OverviewDashboard, {
+          onNavigate: () => {},
+          onOpenAssistant: () => {},
+          latestReport: ecapReport,
+          connectionStatus: 'online',
+          ragStatus: { status: 'ready', indexed_documents: 95, indexed_chunks: 447, last_updated_at: '2026-12-22 09:22:20+00:00' },
+          activeProjectId: 'prj-ecap-2026-00',
+          projects: [
+            {
+              project_id: 'prj-ecap-2026-00',
+              project_name: 'Enterprise Cloud Analytics Platform (ECAP)',
+              document_count: 5,
+              chunk_count: 28,
+              last_indexed_at: '2026-12-19 07:33:28+00:00',
+              is_outdated: false,
+            },
+          ],
+        })
+      );
+
+      assert.ok(!html.includes('analysis-outdated-banner'));
+      assert.ok(html.includes('5 Docs · 28 Chunks'));
+      assert.ok(html.includes('18/100'));
+      assert.ok(html.includes('Weighted Score (20% Scope + 40% Timeline + 40% Blocker)'));
+      assert.ok(html.includes('RSK-002'));
+      assert.ok(html.includes('Linked: BLK-001'));
+      assert.ok(html.includes('BLK-001'));
+      assert.ok(html.includes('Linked: RSK-002'));
+      assert.ok(html.includes('data-testid="risk-register-table"'));
+      assert.ok(html.includes('table-fixed'));
+      assert.ok(html.includes('min-w-[1180px]'));
+
+      // Switch to Supply Chain report with long risk titles, 4 x 5 = 20 P×I score, and underscore-heavy filenames
+      const supplyChainReport = {
+        ...ecapReport,
+        project_id: 'prj-sc-2026-04',
+        project_title: 'Intelligent Supply Chain Visibility and Logistics Optimization Platform',
+        risk_and_forecasting: {
+          risks: [
+            {
+              risk_id: 'RSK-002',
+              title: 'NH-44 highway LTE cellular handoff drops cause delayed cold-chain excursions — Cause: Missing offline',
+              category: 'Bottleneck',
+              severity: 'Critical',
+              probability: 4,
+              impact: 5,
+              risk_score: 20,
+              owner: 'Harish Menon',
+              description: 'RSK-002 [Bottleneck | P:4 x I:5=20 Critical]: NH-44 highway LTE cellular handoff drops cause delayed cold-chain excursions during long-haul refrigerated segments.',
+              merged_sources: ['03_technical_architecture_specification.pdf', '15_risk_register.csv'],
+            },
+          ],
+        },
+      };
+      const scHtml = renderToStaticMarkup(
+        React.createElement(OverviewDashboard, {
+          onNavigate: () => {},
+          onOpenAssistant: () => {},
+          latestReport: supplyChainReport,
+          connectionStatus: 'online',
+          ragStatus: { status: 'ready', indexed_documents: 95, indexed_chunks: 447 },
+          activeProjectId: 'prj-sc-2026-04',
+          projects: [
+            {
+              project_id: 'prj-sc-2026-04',
+              project_name: 'Intelligent Supply Chain Visibility and Logistics Optimization Platform',
+              document_count: 18,
+              chunk_count: 81,
+              is_outdated: false,
+            },
+          ],
+        })
+      );
+      assert.ok(scHtml.includes('4 × 5 = '));
+      assert.ok(scHtml.includes('>20</strong>'));
+      assert.ok(scHtml.includes('03_technical_architecture_specification.pdf'));
+      assert.ok(scHtml.includes('15_risk_register.csv'));
+      assert.ok(scHtml.includes('table-fixed'));
+      assert.ok(scHtml.includes('[overflow-wrap:anywhere]'));
+    } finally {
+      if (fs.existsSync(tmpBundle)) {
+        fs.unlinkSync(tmpBundle);
+      }
+    }
   });
 });

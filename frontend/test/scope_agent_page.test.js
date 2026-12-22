@@ -6,7 +6,13 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-import { evaluateDeadlineStatus } from '../src/utils/scopeDeadlineUtils.js';
+import {
+  consolidateTeamResponsibilities,
+  evaluateDeadlineStatus,
+  getDeliverableBadgeFromDeadline,
+  getMilestoneBadgeFromDeadline,
+  resolveScopeItemSourceNames,
+} from '../src/utils/scopeDeadlineUtils.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const scopePageSource = fs.readFileSync(
@@ -220,6 +226,23 @@ test('AgentSourceContextPanel renders preset, indexed KB selection, empty state,
     assert.ok(presetHtml.includes('data-testid="agent-context-loading"'));
     assert.ok(presetHtml.includes('Analyzing project scope'));
 
+    const allDocsHtml = renderToStaticMarkup(
+      React.createElement(AgentSourceContextPanel, {
+        accent: 'blue',
+        sourceMode: 'indexed',
+        indexedDocs: [
+          { document_id: 'd1', filename: 'project_charter.pdf', chunk_count: 6 },
+          { document_id: 'd2', filename: 'progress_report.docx', chunk_count: 5 },
+        ],
+        selectedDocId: '__all__',
+        allowAllProjectDocs: true,
+        extractionItems: ['Project Title & Objectives'],
+      })
+    );
+    assert.ok(allDocsHtml.includes('data-testid="all-project-docs-option"'));
+    assert.ok(allDocsHtml.includes('All Project Documents'));
+    assert.ok(allDocsHtml.includes('Selected: All Project Documents (2)'));
+
     const emptyIndexedHtml = renderToStaticMarkup(
       React.createElement(AgentSourceContextPanel, {
         accent: 'rose',
@@ -234,4 +257,198 @@ test('AgentSourceContextPanel renders preset, indexed KB selection, empty state,
   } finally {
     fs.rmSync(tmpBundle, { force: true });
   }
+});
+
+test('ScopeAgentPage synchronizes Overdue/Delayed/Completed/Unconfirmed labels, separates modes, and balances layout', () => {
+  const overdueMilestone = evaluateDeadlineStatus(
+    { name: 'Milestone 3: Production Rollout', target_date: '2026-12-10', status: 'overdue' },
+    '2026-12-22',
+  );
+  assert.equal(overdueMilestone.sourceStatusLabel, 'Overdue');
+  assert.equal(overdueMilestone.sourceBadgeVariant, 'overdue');
+  assert.equal(overdueMilestone.indicatorLabel, 'Past Target Date');
+
+  const delayedMilestone = evaluateDeadlineStatus(
+    { name: 'Milestone 2: Security Sign-off', target_date: '2026-10-15', status: 'delayed' },
+    '2026-12-22',
+  );
+  assert.equal(delayedMilestone.sourceStatusLabel, 'Delayed');
+  assert.equal(delayedMilestone.sourceBadgeVariant, 'delayed');
+  assert.equal(delayedMilestone.indicatorLabel, 'Delayed · Overdue');
+
+  const evidenceSources = resolveScopeItemSourceNames(
+    {
+      name: 'Cloud Telemetry Pipeline',
+      evidence: [{ filename: 'progress_report.docx' }, { filename: 'project_charter.pdf' }],
+    },
+    ['should_not_use.txt'],
+  );
+  assert.deepEqual(evidenceSources, ['progress_report.docx', 'project_charter.pdf']);
+  assert.deepEqual(
+    resolveScopeItemSourceNames({ name: 'Isolated', evidence: [] }, ['task_list.csv']),
+    ['task_list.csv'],
+  );
+
+  // Verify ScopeAgentPage wires mode isolation, explicit analysis trigger, source attribution, and 12-col balanced header cards
+  assert.match(scopePageSource, /allowAllProjectDocs:\s*true/);
+  assert.doesNotMatch(scopePageSource, /api\.getLatestReport/);
+  assert.match(scopePageSource, /data-testid="scope-initial-state"/);
+  assert.match(scopePageSource, /Select your source documents and click/);
+  assert.match(scopePageSource, /lg:grid-cols-12/);
+  assert.match(scopePageSource, /lg:col-span-5/);
+  assert.match(scopePageSource, /lg:col-span-7/);
+  assert.match(scopePageSource, /data-testid="scope-source-documents"/);
+  assert.match(scopePageSource, /resolveScopeItemSourceNames/);
+});
+
+test('ScopeAgentPage renders clean initial state without auto-populating results before Analyze Project Scope click', async () => {
+  const frontendDir = path.resolve(__dirname, '..');
+  const require = createRequire(path.join(frontendDir, 'package.json'));
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { rolldown } = require('rolldown');
+
+  const tmpBundle = path.join(os.tmpdir(), `scope_page_ssr_${process.pid}_${Date.now()}.cjs`);
+  const bundle = await rolldown({
+    input: path.join(frontendDir, 'src/pages/ScopeAgentPage.jsx'),
+    external: ['react', 'react-dom', 'lucide-react'],
+    transform: { define: { 'import.meta': '{}' } },
+  });
+
+  try {
+    await bundle.write({ file: tmpBundle, format: 'cjs', exports: 'default' });
+    await bundle.close();
+
+    const moduleNode = require('node:module');
+    const prevNodePath = process.env.NODE_PATH;
+    process.env.NODE_PATH = path.join(frontendDir, 'node_modules');
+    moduleNode.Module._initPaths();
+    let ScopeAgentPage;
+    try {
+      ScopeAgentPage = require(tmpBundle);
+    } finally {
+      process.env.NODE_PATH = prevNodePath || '';
+      moduleNode.Module._initPaths();
+    }
+
+    const html = renderToStaticMarkup(
+      React.createElement(ScopeAgentPage, {
+        activeProjectId: 'prj-hc-2026-02',
+      })
+    );
+    assert.ok(html.includes('Scope &amp; Deliverable Extraction Agent'));
+    assert.ok(html.includes('Analyze Project Scope'));
+    assert.ok(html.includes('data-testid="agent-source-context-panel"'));
+    assert.ok(html.includes('data-testid="scope-initial-state"'));
+    assert.ok(html.includes('Select your source documents and click'));
+    assert.ok(!html.includes('Authoritative Expected Deliverables'));
+    assert.ok(!html.includes('Project Milestones &amp; Key Deadlines'));
+    assert.ok(!html.includes('Team Responsibilities &amp; Ownership'));
+  } finally {
+    fs.rmSync(tmpBundle, { force: true });
+  }
+});
+
+test('ScopeAgentPage consolidates team responsibilities and renders single standardized badges for milestones and deliverables', () => {
+  const msDone = getMilestoneBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'M1', target_date: '2026-08-30', status: 'completed' }, '2026-12-22')
+  );
+  assert.deepEqual(msDone, { label: 'Completed', variant: 'completed' });
+
+  const msDelayed = getMilestoneBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'M2', target_date: '2026-10-15', status: 'delayed' }, '2026-12-22')
+  );
+  assert.deepEqual(msDelayed, { label: 'Delayed', variant: 'delayed' });
+
+  const msOverdue = getMilestoneBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'M3', target_date: '2026-12-10', status: 'pending' }, '2026-12-22')
+  );
+  assert.deepEqual(msOverdue, { label: 'Overdue', variant: 'overdue' });
+
+  const msInProg = getMilestoneBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'M4', target_date: '2027-02-01', status: 'in_progress' }, '2026-12-22')
+  );
+  assert.deepEqual(msInProg, { label: 'In Progress', variant: 'in_progress' });
+
+  const delDone = getDeliverableBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'D1', deadline: '2026-08-15', status: 'completed' }, '2026-12-22')
+  );
+  assert.deepEqual(delDone, { label: 'Completed', variant: 'completed', dateNote: null });
+
+  const delInProgOverdue = getDeliverableBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'D2', deadline: '2026-11-20', status: 'in_progress' }, '2026-12-22')
+  );
+  assert.deepEqual(delInProgOverdue, {
+    label: 'In Progress · Overdue',
+    variant: 'overdue',
+    dateNote: null,
+  });
+
+  const delPendingOverdue = getDeliverableBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'D3', deadline: '2026-10-05', status: 'pending' }, '2026-12-22')
+  );
+  assert.deepEqual(delPendingOverdue, {
+    label: 'Pending · Overdue',
+    variant: 'overdue',
+    dateNote: null,
+  });
+
+  const delUnconfirmed = getDeliverableBadgeFromDeadline(
+    evaluateDeadlineStatus({ name: 'D4', deadline: '2026-12-01', status: 'unknown' }, '2026-12-22')
+  );
+  assert.deepEqual(delUnconfirmed, {
+    label: 'Completion Unconfirmed',
+    variant: 'default',
+    dateNote: 'Past target date',
+  });
+
+  const rawEcapTeam = [
+    {
+      role_or_person: 'Priya Nair',
+      responsibility: 'Project Lead',
+      role: 'Project Lead',
+      member: 'Priya Nair',
+      deliverable: 'Cloud Telemetry Ingestion Pipeline',
+    },
+    {
+      role_or_person: 'Priya Nair',
+      responsibility: 'ingestion pipeline and streaming architecture',
+      role: null,
+      member: 'Priya Nair',
+      deliverable: 'ingestion pipeline and streaming architecture',
+    },
+    {
+      role_or_person: 'Arjun Reddy',
+      responsibility: 'Security Lead',
+      role: 'Security Lead',
+      member: 'Arjun Reddy',
+      deliverable: 'Unified RBAC Security Gateway',
+    },
+    {
+      role_or_person: 'Arjun Reddy',
+      responsibility: 'security gateway and access control',
+      role: null,
+      member: 'Arjun Reddy',
+      deliverable: 'security gateway and access control',
+    },
+  ];
+  const consolidated = consolidateTeamResponsibilities(rawEcapTeam);
+  assert.equal(consolidated.length, 2);
+  assert.deepEqual(consolidated[0], {
+    member: 'Priya Nair',
+    role: 'Project Lead',
+    responsibility: 'Ingestion pipeline and streaming architecture',
+    deliverable: 'Cloud Telemetry Ingestion Pipeline',
+  });
+  assert.deepEqual(consolidated[1], {
+    member: 'Arjun Reddy',
+    role: 'Security Lead',
+    responsibility: 'Security gateway and access control',
+    deliverable: 'Unified RBAC Security Gateway',
+  });
+
+  assert.match(scopePageSource, /consolidateTeamResponsibilities/);
+  assert.match(scopePageSource, /getMilestoneBadgeFromDeadline/);
+  assert.match(scopePageSource, /getDeliverableBadgeFromDeadline/);
+  assert.match(scopePageSource, /data-testid="team-responsibility-card"/);
 });

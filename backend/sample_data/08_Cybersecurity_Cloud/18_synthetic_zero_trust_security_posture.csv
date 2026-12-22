@@ -1,5 +1,0 @@
-Cloud_Tier,Workloads_Total,mTLS_Strict_Pct,Critical_CVEs_Over_7d,Static_IAM_Keys,SOAR_MTTR_Min,Compliance_Status
-Core_API_Kubernetes,145,100.0,0,0,8.4,SOC2_Compliant
-Identity_FIDO2_Gateway,24,100.0,0,0,6.2,EDR_Cache_Tuning_BLK002
-Finance_Legacy_Batch,18,83.3,0,0,12.5,mTLS_Blocked_3_Pods_BLK001
-Data_Lakehouse_Analytics,52,100.0,0,0,9.1,12_Archive_Buckets_Untagged_BLK003

@@ -144,6 +144,8 @@ describe('overview dashboard data normalization', () => {
     assert.equal(checkAnalysisOutdated(report, { last_updated_at: '2026-12-11T00:00:00Z' }).isOutdated, true);
     assert.equal(checkAnalysisOutdated(report, { last_updated_at: '2026-12-09T00:00:00Z' }, false).isOutdated, false);
     assert.equal(checkAnalysisOutdated(report, { last_updated_at: '2026-12-09T00:00:00Z' }, true).isOutdated, true);
+    assert.equal(checkAnalysisOutdated(report, { is_outdated: true, last_updated_at: '2026-12-09T00:00:00Z' }, false).isOutdated, true);
+    assert.equal(checkAnalysisOutdated(report, { is_outdated: false, last_updated_at: '2026-12-09T00:00:00Z' }, false).isOutdated, false);
   });
 
   it('wires Milestone 4 dashboard sections, incremental banners, and live knowledge synchronization', () => {

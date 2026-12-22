@@ -37,7 +37,7 @@ function formatValue(value) {
 
 function ChartEmptyState({ detail }) {
   return (
-    <div className="w-full rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-8 text-center">
+    <div className="w-full rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-6 text-center">
       <p className="text-sm font-bold text-[#172638]">Data not available</p>
       <p className="mx-auto mt-1.5 max-w-xs text-xs leading-5 text-[#334155]">{detail}</p>
     </div>
@@ -48,20 +48,20 @@ function ChartCard({ title, description, children }) {
   return (
     <section
       aria-label={title}
-      className="min-w-0 rounded-lg border border-[#DCE1DA] bg-white p-4 shadow-xs sm:p-5"
+      className="flex h-full min-w-0 flex-col rounded-lg border border-[#DCE1DA] bg-white p-4 shadow-xs sm:p-5"
     >
-      <header className="min-h-12">
+      <header className="min-h-[2.75rem]">
         <h3 className="text-[15px] font-bold text-[#172638] tracking-tight">{title}</h3>
-        <p className="mt-1 text-xs leading-5 text-[#334155]">{description}</p>
+        <p className="mt-0.5 text-xs leading-5 text-[#334155]">{description}</p>
       </header>
-      <div className="mt-4 flex min-h-[15rem] items-center">{children}</div>
+      <div className="mt-3 flex flex-1 flex-col justify-center min-h-[12.5rem]">{children}</div>
     </section>
   );
 }
 
 function Legend({ items }) {
   return (
-    <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-1">
+    <ul className="grid w-full max-w-[15rem] grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-1">
       {items.map(({ label, value, color }) => (
         <li key={label} className="flex min-w-0 items-center gap-2.5 text-[13px]">
           <span
@@ -95,8 +95,8 @@ function DonutChart({ title, segments, total }) {
     : [];
 
   return (
-    <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:justify-center">
-      <div className="relative h-40 w-40 shrink-0">
+    <div className="flex w-full flex-col items-center justify-center gap-5 sm:flex-row">
+      <div className="relative h-36 w-36 sm:h-40 sm:w-40 shrink-0">
         <svg
           viewBox="0 0 128 128"
           role="img"
@@ -178,10 +178,10 @@ function HealthAnalysisChart({ healthBreakdown }) {
   }
 
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-4">
       {data.dimensions.map((dimension) => (
         <div key={dimension.name}>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px]">
+          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px]">
             <span className="font-bold text-[#172638]">{dimension.name}</span>
             <span className="text-[#334155]">
               <span className="font-bold tabular-nums text-[#172638]">
@@ -189,12 +189,20 @@ function HealthAnalysisChart({ healthBreakdown }) {
               </span>
               <span className="mx-1.5 text-[#94A3B8]">·</span>
               Weight {dimension.weightDisplay}
+              {dimension.weightedContribution !== null && (
+                <>
+                  <span className="mx-1.5 text-[#94A3B8]">·</span>
+                  <span className="font-mono font-semibold text-[#0F5D53]">
+                    {dimension.contributionDisplay}
+                  </span>
+                </>
+              )}
             </span>
           </div>
           <div
             role="img"
             aria-label={`${dimension.name}: ${dimension.scoreDisplay} out of 100; weight ${dimension.weightDisplay}`}
-            className="h-3.5 overflow-hidden rounded-full bg-[#E2E8F0]"
+            className="h-3 overflow-hidden rounded-full bg-[#E2E8F0]"
             title={`${dimension.name}: ${dimension.scoreDisplay}/100, weight ${dimension.weightDisplay}`}
           >
             {dimension.score !== null && (
@@ -206,6 +214,14 @@ function HealthAnalysisChart({ healthBreakdown }) {
           </div>
         </div>
       ))}
+      {data.overallScore !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE1DA] pt-2.5 text-xs text-[#334155]">
+          <span>Weighted Score (20% Scope + 40% Timeline + 40% Blocker)</span>
+          <span className="font-mono font-bold text-[#172638]">
+            {Math.round(data.overallScore)}/100 ({data.classification})
+          </span>
+        </div>
+      )}
       {data.unavailableCount > 0 && (
         <p className="text-xs text-[#334155]">
           {data.unavailableCount} dimension score{data.unavailableCount === 1 ? '' : 's'} not available.
@@ -245,109 +261,116 @@ function RiskAssessmentMatrix({ risks, hasReport }) {
 
   return (
     <div className="w-full">
-      <div className="mb-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-[#334155]">
-        <span>Impact (1–5)</span>
-        <span>
-          {data.isDiscreteScale
-            ? `Scale 1 → 5 (${data.points.length} scored risks)`
-            : `${formatValue(data.impactRange.max)} → ${formatValue(data.impactRange.min)}`}
-        </span>
-      </div>
-      <div className="flex items-stretch gap-2.5">
-        <div className="grid grid-rows-5 text-xs font-bold tabular-nums text-[#334155]">
-          {impactOrder.map((index) => (
-            <span key={index} className="flex items-center justify-end pr-0.5">
-              {formatValue(data.impactBins[index].max)}
-            </span>
-          ))}
-        </div>
-        <div className="grid flex-1 grid-cols-5 gap-1.5" role="group" aria-label="Risk probability and impact heatmap">
-          {impactOrder.flatMap((impactIndex) =>
-            Array.from({ length: MATRIX_BIN_COUNT }, (_, probabilityIndex) => {
-              const cellKey = `${probabilityIndex}-${impactIndex}`;
-              const cell = data.cells.find(
-                (item) =>
-                  item.impactIndex === impactIndex &&
-                  item.probabilityIndex === probabilityIndex
-              );
-              const ratio = data.maxCellCount > 0 ? cell.count / data.maxCellCount : 0;
-              const opacity = cell.count === 0 ? 0 : 0.18 + 0.72 * ratio;
-              const riskSummary =
-                cell.risks && cell.risks.length > 0
-                  ? cell.risks.map((r) => `${r.riskId} (${r.title})`).join('; ')
-                  : 'No risks';
-              const isSelected = selectedCellKey === cellKey;
-              return (
-                <button
-                  type="button"
-                  key={cellKey}
-                  disabled={cell.count === 0}
-                  onClick={() =>
-                    cell.count > 0 && setSelectedCellKey((prev) => (prev === cellKey ? null : cellKey))
-                  }
-                  aria-label={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)} to ${formatValue(data.probabilityBins[probabilityIndex].max)}, impact ${formatValue(data.impactBins[impactIndex].min)} to ${formatValue(data.impactBins[impactIndex].max)}: ${cell.count} risks (${riskSummary})`}
-                  title={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)}–${formatValue(data.probabilityBins[probabilityIndex].max)} · Impact ${formatValue(data.impactBins[impactIndex].min)}–${formatValue(data.impactBins[impactIndex].max)} · ${cell.count} risk${cell.count === 1 ? '' : 's'}: ${riskSummary}`}
-                  className={`flex aspect-square items-center justify-center rounded-md border text-xs font-extrabold tabular-nums transition ${
-                    isSelected
-                      ? 'border-rose-700 ring-2 ring-rose-400'
-                      : cell.count > 0
-                      ? 'border-rose-300'
-                      : 'border-[#DCE1DA]'
-                  } ${
-                    cell.count === 0
-                      ? 'text-[#64748B]'
-                      : ratio >= 0.6
-                      ? 'text-white'
-                      : 'text-[#881337]'
-                  } ${cell.count > 0 ? 'cursor-pointer hover:border-rose-500' : 'cursor-default'}`}
-                  style={{
-                    backgroundColor:
-                      cell.count === 0 ? '#F8FAFC' : `rgba(225, 29, 72, ${opacity})`,
-                  }}
-                >
-                  {cell.count || '—'}
-                </button>
-              );
-            })
-          )}
-        </div>
-      </div>
-      <div className="mt-2.5 flex justify-between pl-8 text-xs font-bold tabular-nums text-[#334155]">
-        <span>{data.isDiscreteScale ? '1' : formatValue(data.probabilityRange.min)}</span>
-        <span>Probability (reported)</span>
-        <span>{data.isDiscreteScale ? '5' : formatValue(data.probabilityRange.max)}</span>
-      </div>
-      {activePreviewCell && activePreviewCell.risks?.length > 0 && (
-        <div className="mt-3 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#1E293B]">
-          <div className="flex items-center justify-between gap-2 font-bold text-[#172638]">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="mx-auto w-full max-w-[232px] shrink-0 lg:mx-0">
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#334155]">
+            <span>Impact (1–5)</span>
             <span>
-              {selectedCell ? 'Selected' : 'Highest-score'} cell (P:{formatValue(data.probabilityBins[activePreviewCell.probabilityIndex].max)}, I:{formatValue(data.impactBins[activePreviewCell.impactIndex].max)})
-            </span>
-            <span className="font-mono text-xs font-bold text-rose-700">
-              {activePreviewCell.count} risk{activePreviewCell.count === 1 ? '' : 's'}
+              {data.isDiscreteScale
+                ? `Scale 1 → 5 (${data.points.length})`
+                : `${formatValue(data.impactRange.max)} → ${formatValue(data.impactRange.min)}`}
             </span>
           </div>
-          <ul className="mt-1.5 space-y-1 text-xs text-[#334155]">
-            {activePreviewCell.risks.map((item) => (
-              <li key={item.riskId} className="truncate">
-                <span className="font-mono font-bold text-[#172638]">{item.riskId}</span>
-                {': '}
-                {item.title}
-                {' · '}
-                <span className="font-mono font-semibold text-[#172638]">Score {item.riskScore}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="flex items-stretch gap-2">
+            <div className="grid grid-rows-5 text-[11px] font-bold tabular-nums text-[#334155]">
+              {impactOrder.map((index) => (
+                <span key={index} className="flex items-center justify-end pr-0.5">
+                  {formatValue(data.impactBins[index].max)}
+                </span>
+              ))}
+            </div>
+            <div className="grid flex-1 grid-cols-5 gap-1" role="group" aria-label="Risk probability and impact heatmap">
+              {impactOrder.flatMap((impactIndex) =>
+                Array.from({ length: MATRIX_BIN_COUNT }, (_, probabilityIndex) => {
+                  const cellKey = `${probabilityIndex}-${impactIndex}`;
+                  const cell = data.cells.find(
+                    (item) =>
+                      item.impactIndex === impactIndex &&
+                      item.probabilityIndex === probabilityIndex
+                  );
+                  const ratio = data.maxCellCount > 0 ? cell.count / data.maxCellCount : 0;
+                  const opacity = cell.count === 0 ? 0 : 0.18 + 0.72 * ratio;
+                  const riskSummary =
+                    cell.risks && cell.risks.length > 0
+                      ? cell.risks.map((r) => `${r.riskId} (${r.title})`).join('; ')
+                      : 'No risks';
+                  const isSelected = selectedCellKey === cellKey;
+                  return (
+                    <button
+                      type="button"
+                      key={cellKey}
+                      disabled={cell.count === 0}
+                      onClick={() =>
+                        cell.count > 0 && setSelectedCellKey((prev) => (prev === cellKey ? null : cellKey))
+                      }
+                      aria-label={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)} to ${formatValue(data.probabilityBins[probabilityIndex].max)}, impact ${formatValue(data.impactBins[impactIndex].min)} to ${formatValue(data.impactBins[impactIndex].max)}: ${cell.count} risks (${riskSummary})`}
+                      title={`Probability ${formatValue(data.probabilityBins[probabilityIndex].min)}–${formatValue(data.probabilityBins[probabilityIndex].max)} · Impact ${formatValue(data.impactBins[impactIndex].min)}–${formatValue(data.impactBins[impactIndex].max)} · ${cell.count} risk${cell.count === 1 ? '' : 's'}: ${riskSummary}`}
+                      className={`flex aspect-square items-center justify-center rounded border text-xs font-extrabold tabular-nums transition ${
+                        isSelected
+                          ? 'border-rose-700 ring-2 ring-rose-400'
+                          : cell.count > 0
+                          ? 'border-rose-300'
+                          : 'border-[#DCE1DA]'
+                      } ${
+                        cell.count === 0
+                          ? 'text-[#64748B]'
+                          : ratio >= 0.6
+                          ? 'text-white'
+                          : 'text-[#881337]'
+                      } ${cell.count > 0 ? 'cursor-pointer hover:border-rose-500' : 'cursor-default'}`}
+                      style={{
+                        backgroundColor:
+                          cell.count === 0 ? '#F8FAFC' : `rgba(225, 29, 72, ${opacity})`,
+                      }}
+                    >
+                      {cell.count || '—'}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+          <div className="mt-1.5 flex justify-between pl-6 text-[11px] font-bold tabular-nums text-[#334155]">
+            <span>{data.isDiscreteScale ? '1' : formatValue(data.probabilityRange.min)}</span>
+            <span>Probability</span>
+            <span>{data.isDiscreteScale ? '5' : formatValue(data.probabilityRange.max)}</span>
+          </div>
         </div>
-      )}
-      {data.unclassified > 0 && (
-        <p className="mt-2 text-xs text-[#334155]">
-          {data.unclassified} risk{data.unclassified === 1 ? '' : 's'} omitted because both values were not supplied.
-        </p>
-      )}
-      <p className="mt-1.5 text-[11px] text-[#475569]">
-        Cell intensity represents the number of risks within the reported value ranges. Click any populated cell to inspect plotted risks.
-      </p>
+
+        <div className="min-w-0 flex-1 space-y-2.5">
+          {activePreviewCell && activePreviewCell.risks?.length > 0 && (
+            <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#1E293B]">
+              <div className="flex items-center justify-between gap-2 font-bold text-[#172638]">
+                <span>
+                  {selectedCell ? 'Selected' : 'Highest-score'} cell (P:{formatValue(data.probabilityBins[activePreviewCell.probabilityIndex].max)}, I:{formatValue(data.impactBins[activePreviewCell.impactIndex].max)})
+                </span>
+                <span className="font-mono text-xs font-bold text-rose-700">
+                  {activePreviewCell.count} risk{activePreviewCell.count === 1 ? '' : 's'}
+                </span>
+              </div>
+              <ul className="mt-1.5 max-h-28 overflow-y-auto space-y-1 text-xs text-[#334155]">
+                {activePreviewCell.risks.map((item) => (
+                  <li key={item.riskId} className="truncate" title={`${item.riskId}: ${item.title} (Score ${item.riskScore})`}>
+                    <span className="font-mono font-bold text-[#172638]">{item.riskId}</span>
+                    {': '}
+                    {item.title}
+                    {' · '}
+                    <span className="font-mono font-semibold text-[#172638]">Score {item.riskScore}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {data.unclassified > 0 && (
+            <p className="text-xs text-[#334155]">
+              {data.unclassified} risk{data.unclassified === 1 ? '' : 's'} omitted because both values were not supplied.
+            </p>
+          )}
+          <p className="text-[11px] leading-relaxed text-[#475569]">
+            Cell intensity reflects the number of risks at each Probability × Impact pair. Click any populated cell to inspect plotted risks.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

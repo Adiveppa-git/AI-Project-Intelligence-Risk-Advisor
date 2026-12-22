@@ -1,6 +1,8 @@
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
@@ -88,13 +90,48 @@ def list_documents(project_id: str | None = None) -> UploadedDocumentsResponse:
         ) from exc
 
 
+@router.get(
+    "/documents/sample-file/{sample_id}",
+    summary="Fetch real binary sample document bytes for a preset",
+)
+def get_sample_document_file(sample_id: str) -> Response:
+    sample_dir = Path(__file__).resolve().parents[2] / "sample_data"
+    sample_map: dict[str, tuple[str, str]] = {
+        "charter": ("project_charter.pdf", "application/pdf"),
+        "meeting_notes": ("meeting_notes.txt", "text/plain; charset=utf-8"),
+        "progress_report": (
+            "progress_report.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        "task_list": ("task_list.csv", "text/csv; charset=utf-8"),
+    }
+    entry = sample_map.get((sample_id or "").strip().lower())
+    if not entry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample preset '{sample_id}' is not available as a binary file.",
+        )
+    filename, media_type = entry
+    target_path = sample_dir / filename
+    if not target_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample file '{filename}' was not found.",
+        )
+    return Response(
+        content=target_path.read_bytes(),
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
 @router.delete(
     "/documents/all",
-    summary="Delete all uploaded documents and their indexed chunks",
+    summary="Delete all uploaded documents and their indexed chunks (optionally scoped to project_id)",
 )
-def delete_all_documents() -> dict[str, object]:
+def delete_all_documents(project_id: str | None = None) -> dict[str, object]:
     try:
-        result = rag_service.delete_all_documents()
+        result = rag_service.delete_all_documents(project_id=project_id)
     except VectorStoreError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

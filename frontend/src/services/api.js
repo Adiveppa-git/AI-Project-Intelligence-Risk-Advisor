@@ -185,11 +185,34 @@ export const api = {
       ...options,
     }),
 
-  deleteAllDocuments: (options = {}) =>
-    request('/api/documents/all', {
-      method: 'DELETE',
-      ...options,
-    }),
+  deleteAllDocuments: (options = {}) => {
+    const { projectId, ...restOptions } = options || {};
+    if (!projectId) {
+      return request('/api/documents/all', {
+        method: 'DELETE',
+        ...restOptions,
+      });
+    }
+    return request(
+      `/api/documents/all?project_id=${encodeURIComponent(projectId)}`,
+      {
+        method: 'DELETE',
+        ...restOptions,
+      }
+    );
+  },
+
+  fetchSampleFile: async (sampleId) => {
+    const res = await fetch(
+      `${BASE_URL}/api/documents/sample-file/${encodeURIComponent(sampleId)}`
+    );
+    if (!res.ok) {
+      throw new Error(`Could not load sample file '${sampleId}' (HTTP ${res.status}).`);
+    }
+    const contentType = res.headers.get('content-type') || 'application/octet-stream';
+    const blob = await res.blob();
+    return { blob, contentType };
+  },
 
   // Milestone 1: RAG Pipeline
   indexDocument: (file, options = {}) => {

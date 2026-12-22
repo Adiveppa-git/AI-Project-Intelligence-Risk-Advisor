@@ -26,11 +26,19 @@ const QUICK_QUERIES = [
   "data warehouse integration sync owner"
 ];
 
-export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
+export default function RAGPipeline({
+  onIndexSuccess,
+  onSelectProject,
+  knowledgeVersion = 0,
+  activeProjectId = null,
+  projects = [],
+}) {
   const [query, setQuery] = useState('');
   const [topK, setTopK] = useState(3);
-  const [selectedFilter, setSelectedFilter] = useState('ALL');
+  const [scopeOverride, setScopeOverride] = useState(null);
+  const [filterSelection, setFilterSelection] = useState(null);
   const [indexedDocs, setIndexedDocs] = useState([]);
+  const [projectChunkCount, setProjectChunkCount] = useState(0);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState(null);
   const [status, setStatus] = useState(null);
@@ -43,12 +51,29 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
   const [indexing, setIndexing] = useState(false);
   const [indexSuccess, setIndexSuccess] = useState(null);
 
+  const selectedProjectScope =
+    scopeOverride?.forActiveProject === activeProjectId
+      ? scopeOverride.value
+      : activeProjectId || 'ALL';
+  const effectiveProjectId =
+    selectedProjectScope && selectedProjectScope !== 'ALL' ? selectedProjectScope : null;
+  const selectedFilter =
+    filterSelection?.forScope === selectedProjectScope ? filterSelection.value : 'ALL';
+  const activeProjectMeta =
+    projects.find((p) => p.project_id === effectiveProjectId) || null;
+  const activeScopeLabel = effectiveProjectId
+    ? activeProjectMeta?.project_name || effectiveProjectId
+    : 'All Indexed Projects';
+
   const fetchStatus = useCallback(async () => {
     try {
       setLoadingStatus(true);
+      const docsPromise = api.getDocuments(
+        effectiveProjectId ? { projectId: effectiveProjectId } : {}
+      );
       const [statusRes, docsRes] = await Promise.allSettled([
         api.getRAGStatus(),
-        api.getDocuments(),
+        docsPromise,
       ]);
       if (statusRes.status === 'fulfilled') {
         setStatus(statusRes.value);
@@ -56,36 +81,33 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
       if (docsRes.status === 'fulfilled') {
         const stats = computeDocumentStats(docsRes.value);
         setIndexedDocs(stats.documents);
+        setProjectChunkCount(stats.totalChunks);
       }
     } catch (err) {
       console.error(err);
     } finally {
       setLoadingStatus(false);
     }
-  }, []);
+  }, [effectiveProjectId]);
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([api.getRAGStatus(), api.getDocuments()]).then(([statusRes, docsRes]) => {
+    const docsPromise = api.getDocuments(
+      effectiveProjectId ? { projectId: effectiveProjectId } : {}
+    );
+    Promise.allSettled([api.getRAGStatus(), docsPromise]).then(([statusRes, docsRes]) => {
       if (!active) return;
       if (statusRes.status === 'fulfilled') setStatus(statusRes.value);
       if (docsRes.status === 'fulfilled') {
         const stats = computeDocumentStats(docsRes.value);
         setIndexedDocs(stats.documents);
+        setProjectChunkCount(stats.totalChunks);
       }
     });
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    if (knowledgeVersion <= 0) return;
-    const timer = setTimeout(() => {
-      fetchStatus();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [knowledgeVersion, fetchStatus]);
+  }, [effectiveProjectId, knowledgeVersion]);
 
   const handleSearch = async (searchQuery = query, filter = selectedFilter) => {
     const q = searchQuery.trim();
@@ -96,6 +118,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
       const payload = {
         query: q,
         top_k: topK,
+        ...(effectiveProjectId ? { project_id: effectiveProjectId } : {}),
         ...(filter && filter !== 'ALL' ? { filename: filter } : {}),
       };
       const res = await api.searchRAG(payload);
@@ -113,18 +136,23 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
       setIndexing(true);
       setError(null);
       setIndexSuccess(null);
-      const res = await api.indexDocument(indexFile);
+      const res = await api.indexDocument(indexFile, {
+        ...(effectiveProjectId ? { projectId: effectiveProjectId } : {}),
+        ...(activeProjectMeta?.project_name ? { projectName: activeProjectMeta.project_name } : {}),
+      });
       const docName = res.document?.filename || res.filename || indexFile?.name || 'document';
-      const totalCount = res.total_chunks ?? (status?.indexed_chunks ? status.indexed_chunks + res.chunks_created : res.chunks_created);
+      const portfolioTotal =
+        res.total_chunks ??
+        (status?.indexed_chunks ? status.indexed_chunks + res.chunks_created : res.chunks_created);
       setIndexSuccess(
         res.message
-          ? `${res.message} Total knowledge base chunks: ${totalCount}.`
-          : `Successfully indexed ${res.chunks_created} chunks from "${docName}"! Total knowledge base chunks: ${totalCount}.`
+          ? `${res.message} Portfolio ChromaDB total: ${portfolioTotal} chunks.`
+          : `Successfully indexed ${res.chunks_created} chunks from "${docName}"! Portfolio ChromaDB total: ${portfolioTotal} chunks.`
       );
       setIndexFile(null);
       fetchStatus();
       if (typeof onIndexSuccess === 'function') {
-        onIndexSuccess();
+        onIndexSuccess(effectiveProjectId);
       }
     } catch (err) {
       setError(err.message || 'Failed to index file');
@@ -174,27 +202,40 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
             </div>
 
             <div className="space-y-2 text-xs tabular-nums">
-              <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
-                <span className="text-[#334155]">Collection Name</span>
-                <span className="font-mono font-bold text-[#172638]">{status?.collection_name || 'project_chunks'}</span>
+              <div className="flex items-center justify-between gap-2 py-1.5 border-b border-[#DCE1DA]">
+                <span className="text-[#334155] shrink-0">Active Project Scope</span>
+                <span
+                  data-testid="rag-active-project-label"
+                  className="font-semibold text-[#172638] truncate text-right"
+                  title={activeScopeLabel}
+                >
+                  {activeScopeLabel}
+                </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
-                <span className="text-[#334155]">Embedding Model</span>
-                <span className="font-mono text-[#147D70] font-semibold">{status?.embedding_model || 'all-MiniLM-L6-v2'}</span>
+                <span className="text-[#334155]">Scope Docs · Chunks</span>
+                <span
+                  data-testid="rag-project-chunk-count"
+                  className="font-mono font-extrabold text-[#0F5D53] text-sm"
+                >
+                  {indexedDocs.length} docs · {projectChunkCount} chunks
+                </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
-                <span className="text-[#334155]">Vector Dimensions</span>
-                <span className="font-mono text-[#1E293B]">384-dim dense float32</span>
+                <span className="text-[#334155]">Portfolio ChromaDB Total</span>
+                <span className="font-mono font-bold text-[#172638]">
+                  {status?.indexed_chunks ?? 0} chunks ({status?.indexed_documents ?? 0} docs)
+                </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-[#DCE1DA]">
-                <span className="text-[#334155]">Indexed Chunks</span>
-                <span className="font-mono font-extrabold text-[#0F5D53] text-sm">
-                  {status?.indexed_chunks ?? 0} chunks
+                <span className="text-[#334155]">Collection · Model</span>
+                <span className="font-mono text-[#147D70] font-semibold">
+                  {status?.collection_name || 'project_chunks'} · {status?.embedding_model || 'all-MiniLM-L6-v2'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">
                 <span className="text-[#334155]">Distance Metric</span>
-                <span className="font-mono text-[#1E293B]">Cosine Distance (HNSW)</span>
+                <span className="font-mono text-[#1E293B]">Cosine Distance (HNSW, 384-dim)</span>
               </div>
             </div>
           </div>
@@ -215,7 +256,7 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
               Index New Document into Knowledge Base
             </h3>
             <p className="text-xs text-[#334155] mb-3">
-              Chunks document into boundary-aware segments with sliding overlap, encodes embeddings with <code className="text-[#0F5D53] font-semibold">all-MiniLM-L6-v2</code>, and persists vectors into ChromaDB:
+              Chunks document into boundary-aware segments with sliding overlap, encodes embeddings with <code className="text-[#0F5D53] font-semibold">all-MiniLM-L6-v2</code>, and persists vectors into ChromaDB{effectiveProjectId ? ` for ${activeScopeLabel}` : ''}:
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -261,23 +302,58 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
             <Search className="w-5 h-5 text-[#147D70]" />
             Interactive Semantic Search
           </h2>
-          <div className="flex flex-wrap items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            {/* Project Scope Selector */}
+            {projects.length > 0 && (
+              <div className="flex items-center gap-1.5 text-[#334155]">
+                <Database className="w-3.5 h-3.5 text-[#147D70]" />
+                <span>Project:</span>
+                <select
+                  data-testid="rag-project-scope-selector"
+                  value={selectedProjectScope}
+                  onChange={(e) => {
+                    const nextScope = e.target.value;
+                    setScopeOverride({ forActiveProject: activeProjectId, value: nextScope });
+                    setFilterSelection(null);
+                    setResults(null);
+                    setError(null);
+                    if (nextScope !== 'ALL' && typeof onSelectProject === 'function') {
+                      onSelectProject(nextScope);
+                    }
+                  }}
+                  className="max-w-[230px] bg-[#F9FAF8] border border-[#CED5CC] rounded-md px-2.5 py-1 text-xs text-[#172638] font-medium focus:ring-1 focus:ring-[#147D70] cursor-pointer"
+                >
+                  <option value="ALL">All Indexed Documents (Portfolio)</option>
+                  {projects.map((p) => (
+                    <option key={p.project_id} value={p.project_id}>
+                      {p.project_name} ({p.document_count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Metadata Document Filter */}
             <div className="flex items-center gap-1.5 text-[#334155]">
               <Filter className="w-3.5 h-3.5 text-[#147D70]" />
-              <span>Scope:</span>
+              <span>File:</span>
               <select
+                data-testid="rag-document-filter"
                 value={selectedFilter}
                 onChange={(e) => {
                   const nextFilter = e.target.value;
-                  setSelectedFilter(nextFilter);
+                  setFilterSelection({ forScope: selectedProjectScope, value: nextFilter });
                   setResults(null);
                   setError(null);
                   if (query.trim()) handleSearch(query, nextFilter);
                 }}
-                className="bg-[#F9FAF8] border border-[#CED5CC] rounded-md px-2.5 py-1 text-xs text-[#172638] font-medium focus:ring-1 focus:ring-[#147D70] cursor-pointer"
+                className="max-w-[220px] bg-[#F9FAF8] border border-[#CED5CC] rounded-md px-2.5 py-1 text-xs text-[#172638] font-medium focus:ring-1 focus:ring-[#147D70] cursor-pointer"
               >
-                <option value="ALL">All Indexed Documents ({indexedDocs.length})</option>
+                <option value="ALL">
+                  {effectiveProjectId
+                    ? `All Project Documents (${indexedDocs.length})`
+                    : `All Indexed Documents (${indexedDocs.length})`}
+                </option>
                 {Array.from(new Set(indexedDocs.map((d) => d.filename).filter(Boolean))).map((fname) => (
                   <option key={fname} value={fname}>
                     {fname}
@@ -370,8 +446,9 @@ export default function RAGPipeline({ onIndexSuccess, knowledgeVersion = 0 }) {
               </h3>
               <p className="text-xs text-[#334155] mt-0.5">
                 Query: <span className="italic font-semibold text-[#172638]">"{results.query}"</span>
+                <span className="ml-2 text-[#0F5D53] font-semibold">• Scope: {activeScopeLabel}</span>
                 {selectedFilter !== 'ALL' && (
-                  <span className="ml-2 text-[#147D70] font-semibold">• Filtered by {selectedFilter}</span>
+                  <span className="ml-2 text-[#147D70] font-semibold">• File: {selectedFilter}</span>
                 )}
               </p>
             </div>

@@ -49,6 +49,7 @@ export default function AgentSourceContextPanel({
   hasPresetSource = true,
   indexedDocs = [],
   selectedDocId = null,
+  allowAllProjectDocs = false,
   onSelectDocId,
   loadingDocs = false,
   docsError = null,
@@ -61,11 +62,15 @@ export default function AgentSourceContextPanel({
 }) {
   const theme = ACCENT_THEMES[accent] || ACCENT_THEMES.blue;
   const presetFormat = getFileFormatBadge(presetFilename);
+  const isAllProjectDocsSelected =
+    allowAllProjectDocs && selectedDocId === '__all__' && indexedDocs.length > 0;
   const selectedIndexedDoc =
     indexedDocs.find((d) => d.document_id === selectedDocId) || null;
   const activeSourceName =
     sourceMode === 'indexed'
-      ? selectedIndexedDoc?.filename || 'No document selected'
+      ? isAllProjectDocsSelected
+        ? `All Project Documents (${indexedDocs.length} files)`
+        : selectedIndexedDoc?.filename || 'No document selected'
       : presetFilename || presetTitle || 'No preset selected';
 
   return (
@@ -173,7 +178,11 @@ export default function AgentSourceContextPanel({
               </span>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono text-[#334155] tabular-nums">
-                  {selectedIndexedDoc ? `Selected: ${selectedIndexedDoc.filename}` : '0 selected'}
+                  {isAllProjectDocsSelected
+                    ? `Selected: All Project Documents (${indexedDocs.length})`
+                    : selectedIndexedDoc
+                    ? `Selected: ${selectedIndexedDoc.filename}`
+                    : '0 selected'}
                 </span>
                 <button
                   type="button"
@@ -225,6 +234,26 @@ export default function AgentSourceContextPanel({
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {allowAllProjectDocs && (
+                    <button
+                      type="button"
+                      data-testid="all-project-docs-option"
+                      onClick={() => onSelectDocId?.('__all__')}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md border text-left text-xs transition cursor-pointer ${
+                        isAllProjectDocsSelected
+                          ? theme.selectedCard
+                          : 'bg-white border-[#DCE1DA] hover:border-[#147D70]/50 text-[#172638]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Database className={`w-3.5 h-3.5 shrink-0 ${theme.icon}`} />
+                        <span className="font-bold truncate">All Project Documents</span>
+                      </div>
+                      <span className="text-[11px] font-mono text-[#0F5D53] font-semibold shrink-0 tabular-nums">
+                        {indexedDocs.length} docs
+                      </span>
+                    </button>
+                  )}
                   {indexedDocs.map((doc) => {
                     const isSelected = doc.document_id === selectedDocId;
                     const fmt = getFileFormatBadge(doc.filename);
@@ -260,7 +289,7 @@ export default function AgentSourceContextPanel({
                     );
                   })}
                 </div>
-                {!selectedIndexedDoc && (
+                {!selectedIndexedDoc && !isAllProjectDocsSelected && (
                   <div
                     data-testid="agent-empty-source-state"
                     className="rounded-md border border-dashed border-[#C7D0C9] bg-[#F3F5F2]/60 px-3 py-2 text-xs text-[#334155] flex items-center gap-2"

@@ -1,6 +1,0 @@
-Risk ID,Category,Severity,Probability,Impact,Owner,Status,Linked Blocker/Milestone,Description,Mitigation Plan
-RSK-001,Dependency,Critical,0.80,0.90,Raghavendra Rao,Open,BLK-001 / MS-2,Missing Vendor-B optical links leave NOC operators exposed to ungrouped alarm storms,Load Optical DWDM topology directly into Neo4j ACT-003
-RSK-002,Schedule,High,0.75,0.80,Ramesh Shetty,Open,MS-2 / DEC-003,31-day MS-2 delay compresses National NOC cutover prior to Dec 18 change freeze,Execute staged Metro-North rollout under DEC-003
-RSK-003,Technical,High,0.70,0.75,Sanjay Verma,Open,BLK-002,90 upgraded transport aggregation routers blind to monitoring after SNMPv3 cipher change,Deploy updated AES/SHA poller template ACT-004
-RSK-004,Integration,Medium,0.60,0.70,Unassigned,Open,BLK-003 / ACT-005,Expired ITSM webhook OAuth credentials silently stall automated P1 slice ticketing,Assign DevOps engineer to rotate Kubernetes ITSM secret ACT-005
-RSK-005,Operational,Medium,0.55,0.60,Farah Siddiqui,Open,ACT-006,Weather rain-fade spikes cause false microwave SLA alerts,Apply 3-interval hysteresis filter ACT-006

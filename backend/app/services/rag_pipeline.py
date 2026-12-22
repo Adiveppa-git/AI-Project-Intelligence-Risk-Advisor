@@ -650,9 +650,10 @@ class RAGPipelineService:
             raise ValueError("document_id cannot be empty")
         return self.vector_store.delete_document(cleaned_id)
 
-    def delete_all_documents(self) -> dict[str, int | list[str]]:
-        """Delete every indexed document and report per-document failures."""
-        documents = self.list_documents()
+    def delete_all_documents(self, project_id: str | None = None) -> dict[str, int | str | list[str] | None]:
+        """Delete indexed documents (all or scoped to one project_id) and report per-document failures."""
+        norm_pid = normalize_project_id(project_id) if project_id else None
+        documents = self.list_documents(project_id=norm_pid)
         deleted_documents = 0
         deleted_chunks = 0
         failed_documents: list[str] = []
@@ -669,6 +670,7 @@ class RAGPipelineService:
                 failed_documents.append(document_id)
 
         return {
+            "project_id": norm_pid,
             "deleted_documents": deleted_documents,
             "deleted_chunks": deleted_chunks,
             "failed_documents": failed_documents,

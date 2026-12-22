@@ -34,7 +34,8 @@ export default function Badge({ children, variant = 'default', size = 'md', ...p
     Pending: 'bg-[#FDF6EA] text-[#8F5D0D] border-[#E6C78A] font-medium',
     active: 'bg-[#FDF1F0] text-[#A83832] border-[#E8AEAA] font-medium',
     unresolved: 'bg-[#FDF1F0] text-[#A83832] border-[#E8AEAA] font-medium',
-    delayed: 'bg-[#FDF1F0] text-[#A83832] border-[#E8AEAA] font-medium',
+    delayed: 'bg-[#FCEFE9] text-[#A14B22] border-[#E7BAA5] font-medium',
+    Delayed: 'bg-[#FCEFE9] text-[#A14B22] border-[#E7BAA5] font-medium',
     overdue: 'bg-[#FDF1F0] text-[#A83832] border-[#E8AEAA] font-semibold',
     Overdue: 'bg-[#FDF1F0] text-[#A83832] border-[#E8AEAA] font-semibold',
 

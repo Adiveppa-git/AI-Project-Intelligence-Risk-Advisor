@@ -53,6 +53,7 @@ describe('Multi-Project & Portfolio Enterprise UI Wiring', () => {
     assert.ok(uploadSrc.includes('data-testid="upload-target-project"'));
     assert.ok(uploadSrc.includes('data-testid="uploaded-docs-project-filter"'));
     assert.ok(uploadSrc.includes('projectId: targetProjectId'));
+    assert.ok(uploadSrc.includes('onSelectProject(activeTargetPid)'));
 
     assert.ok(chatSrc.includes('data-testid="assistant-project-scope-select"'));
     assert.ok(chatSrc.includes("scope_mode: 'portfolio'"));

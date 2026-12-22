@@ -1,5 +1,0 @@
-Metro_Zone,Sector_Cluster,PRB_Utilization_Pct,DL_Throughput_Mbps,Handover_Success_Pct,Raw_Alarms_24h,Correlated_Incidents,Backhaul_Status
-Metro-North,GNB-NR-101_to_140,71.4,685,99.3,4120,620,Healthy
-Metro-North,GNB-NR-141_to_180,88.9,410,98.6,2850,415,Capacity_Upgrade_Flagged
-Metro-Central,GNB-VB-201_to_250,64.2,590,99.1,9400,4510,Low_Compression_BLK001
-Metro-South,GNB-NR-301_to_340,59.8,720,99.5,1840,1840,SNMP_Dark_Nodes_BLK002

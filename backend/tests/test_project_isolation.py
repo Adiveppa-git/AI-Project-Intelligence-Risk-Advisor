@@ -202,3 +202,66 @@ def test_non_destructive_project_metadata_backfill_preserves_chunks_and_ids(
     assert [c.text for c in after_chunks] == [c.text for c in before_chunks]
     assert all(c.metadata.get("project_id") == ECAP_PROJECT_ID for c in after_chunks)
     assert all(c.metadata.get("project_name") == ECAP_PROJECT_NAME for c in after_chunks)
+
+
+def test_project_scoped_delete_all_and_sample_preset_endpoints(
+    embedding_service: SentenceTransformerEmbeddingService,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    import app.api.rag_routes as rag_routes
+    import app.api.routes as doc_routes
+
+    service = RAGPipelineService(
+        chunk_size=1000,
+        chunk_overlap=150,
+        storage_path=tmp_path / "scoped-delete-chroma",
+    )
+    service.embedding_service = embedding_service
+    monkeypatch.setattr(rag_routes, "rag_service", service)
+    monkeypatch.setattr(doc_routes, "rag_service", service)
+    client = TestClient(app)
+
+    # 1. Verify all 4 binary sample-file presets load and pass /api/documents/upload + /api/rag/index
+    for sample_id, mime in [
+        ("charter", "application/pdf"),
+        ("progress_report", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        ("task_list", "text/csv"),
+        ("meeting_notes", "text/plain"),
+    ]:
+        sample_res = client.get(f"/api/documents/sample-file/{sample_id}")
+        assert sample_res.status_code == 200
+        ext = {"charter": "pdf", "progress_report": "docx", "task_list": "csv", "meeting_notes": "txt"}[sample_id]
+        up_res = client.post(
+            "/api/documents/upload",
+            files={"file": (f"{sample_id}.{ext}", sample_res.content, mime)},
+            data={"project_id": "prj-bf-2026-01"},
+        )
+        assert up_res.status_code == 201, up_res.text
+        assert up_res.json()["project_id"] == "prj-bf-2026-01"
+
+    # 2. Index docs across all 6 portfolio projects and delete ONLY Banking via DELETE /api/documents/all?project_id=...
+    for spec in PORTFOLIO_PROJECTS:
+        idx_res = client.post(
+            "/api/rag/index",
+            files={"file": ("brief.txt", f"Brief for {spec.project_name}".encode("utf-8"), "text/plain")},
+            data={"project_id": spec.project_id},
+        )
+        assert idx_res.status_code == 201
+        assert idx_res.json()["document"]["project_id"] == spec.project_id
+
+    assert client.get("/api/documents").json()["total_documents"] == 6
+
+    del_bank = client.delete("/api/documents/all?project_id=prj-bf-2026-01")
+    assert del_bank.status_code == 200
+    assert del_bank.json()["deleted"] is True
+    assert del_bank.json()["deleted_documents"] == 1
+    assert client.get("/api/documents?project_id=prj-bf-2026-01").json()["total_documents"] == 0
+
+    # All other 5 projects must remain completely untouched
+    remaining = client.get("/api/documents").json()
+    assert remaining["total_documents"] == 5
+    remaining_pids = {d["project_id"] for d in remaining["documents"]}
+    assert remaining_pids == {
+        p.project_id for p in PORTFOLIO_PROJECTS if p.project_id != "prj-bf-2026-01"
+    }

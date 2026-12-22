@@ -33,6 +33,7 @@ export default function App() {
   const [latestReportError, setLatestReportError] = useState(null);
   const [knowledgeVersion, setKnowledgeVersion] = useState(0);
   const [sessionKnowledgeDirty, setSessionKnowledgeDirty] = useState(false);
+  const [dirtyProjectIds, setDirtyProjectIds] = useState(() => new Set());
   
   // Independent Connection & Service States
   const [connectionStatus, setConnectionStatus] = useState('connecting'); // 'connecting' | 'online' | 'offline'
@@ -174,14 +175,31 @@ export default function App() {
     setLatestReportLoading(false);
     setLatestReportError(null);
     setSessionKnowledgeDirty(false);
+    const finishedPid = report?.project_id || activeProjectId;
+    setDirtyProjectIds((prev) => {
+      if (!prev.size) return prev;
+      const next = new Set(prev);
+      if (finishedPid) next.delete(finishedPid);
+      if (next.size === 0 || !finishedPid) return new Set();
+      return next;
+    });
     fetchGlobalStatus(false);
-  }, [fetchGlobalStatus]);
+  }, [fetchGlobalStatus, activeProjectId]);
 
-  const handleKnowledgeChange = useCallback(() => {
+  const handleKnowledgeChange = useCallback((changedProjectId = null) => {
     setKnowledgeVersion((v) => v + 1);
-    setSessionKnowledgeDirty(true);
+    if (changedProjectId === '__all__') {
+      setSessionKnowledgeDirty(true);
+    } else {
+      const targetPid = changedProjectId || activeProjectId;
+      if (targetPid) {
+        setDirtyProjectIds((prev) => new Set(prev).add(targetPid));
+      } else {
+        setSessionKnowledgeDirty(true);
+      }
+    }
     fetchGlobalStatus(true);
-  }, [fetchGlobalStatus]);
+  }, [fetchGlobalStatus, activeProjectId]);
 
   const handleSelectScope = useCallback((nextScope) => {
     if (!nextScope) return;
@@ -213,6 +231,10 @@ export default function App() {
     fetchLatestReport();
   }, [fetchGlobalStatus, fetchLatestReport]);
 
+  const isActiveProjectDirty = Boolean(
+    sessionKnowledgeDirty || dirtyProjectIds.has(activeProjectId)
+  );
+
   // Explicit, authoritative page component mapping for all 9 views
   const renderActivePage = () => {
     switch (activeTab) {
@@ -224,7 +246,7 @@ export default function App() {
             onNavigate={handleNavigate}
             onAnalysisComplete={handleAnalysisComplete}
             knowledgeVersion={knowledgeVersion}
-            sessionKnowledgeDirty={sessionKnowledgeDirty}
+            sessionKnowledgeDirty={isActiveProjectDirty}
             ragStatus={ragStats}
             latestReport={latestReport}
             activeProjectId={activeProjectId}
@@ -240,7 +262,7 @@ export default function App() {
             onAnalysisComplete={handleAnalysisComplete}
             focusView="health"
             knowledgeVersion={knowledgeVersion}
-            sessionKnowledgeDirty={sessionKnowledgeDirty}
+            sessionKnowledgeDirty={isActiveProjectDirty}
             ragStatus={ragStats}
             latestReport={latestReport}
             activeProjectId={activeProjectId}
@@ -265,6 +287,7 @@ export default function App() {
             onNavigate={handleNavigate} 
             onAnalyzeText={handleAnalyzeText} 
             onIndexSuccess={handleKnowledgeChange}
+            onSelectProject={handleSelectScope}
             latestReport={latestReport}
             ragStatus={ragStats}
             sessionKnowledgeDirty={sessionKnowledgeDirty}
@@ -276,7 +299,10 @@ export default function App() {
         return (
           <RAGPipeline 
             onIndexSuccess={handleKnowledgeChange}
+            onSelectProject={handleSelectScope}
             knowledgeVersion={knowledgeVersion}
+            activeProjectId={activeProjectId}
+            projects={projects}
           />
         );
       case 'scope':
@@ -321,7 +347,7 @@ export default function App() {
             latestReport={latestReport}
             latestReportLoading={latestReportLoading}
             latestReportError={latestReportError}
-            sessionKnowledgeDirty={sessionKnowledgeDirty}
+            sessionKnowledgeDirty={isActiveProjectDirty}
             onRefresh={handleRefreshOverview}
             isRefreshing={isRefreshing}
             selectedScope={selectedScope}

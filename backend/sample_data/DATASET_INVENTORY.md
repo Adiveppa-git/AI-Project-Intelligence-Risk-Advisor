@@ -1,8 +1,8 @@
 # Enterprise Sample Dataset Library — Inventory & Validation Report
 
 - **Root Directory:** `backend/sample_data/`
-- **Total Industry Folders:** `8` (+ `1` `ECAP_Original` backup mirror of the untouched `5` ECAP root files)
-- **Total Newly Created Industry Files:** `144` (`18` per project: `5 DOCX`, `4 PDF`, `5 TXT`, `4 CSV`)
+- **Top-Level Active Project Folders:** `6` (`Enterprise_Cloud_Analytics_Platform_ECAP` + `5` active project folders, alongside the `5` active ECAP root files)
+- **Versioned Refresh Release:** `2026-12_Industry_Grade_Refresh/` (`8` domain folders × `18` files = `144` documents + `DATASET_STANDARD.md` + `DATASET_QUALITY_REPORT.md`, preserved completely intact)
 - **Validation Tooling:** Validated programmatically via `DocumentIngestionService`, `python-docx`, `pymupdf`, strict CSV parsing (`csv.reader(..., strict=True)`), UTF-8 decoding, SHA-256 uniqueness checks (`0` empty files, `0` cross-file content duplicates), and read-only `ScopeAgent`/`RiskAgent`/`BlockerAgent` dry runs.
 
 ---
@@ -11,17 +11,17 @@
 
 | # | Folder | Project Name | DOCX | PDF | TXT | CSV | Total | Fictional Context & Description |
 |---|---|---|---|---|---|---|---|---|
-| 0 | `ECAP_Original` *(+ root)* | Enterprise Cloud Analytics Platform (ECAP) | 1 | 1 | 2 | 1 | 5 | Preserved original ECAP telemetry/analytics baseline (`meeting_notes.txt`, `progress_report.docx`, `project_charter.pdf`, `project_proposal.txt`, `task_list.csv`). |
-| 1 | `01_Banking_Finance` | Enterprise Digital Banking Modernization Platform | 5 | 4 | 5 | 4 | 18 | Real-time Kafka/PostgreSQL ledger modernization, DB2 shadow migration, ISO-20022 APIs, HSM/PCI-DSS 4.0 governance, sprints, and payment benchmarks (*Meridian Horizon Financial Group*). |
-| 2 | `02_Healthcare_Management` | Hospital Management and Patient Data Integration Platform | 5 | 4 | 5 | 4 | 18 | Strictly synthetic FHIR R4 clinical hub, EMPI matching, outpatient scheduling, HL7 ORU/ORM lab feeds, PACS SSO, and privacy controls (*NorthStar Regional Health Network*). |
-| 3 | `03_Ecommerce_Retail` | Omnichannel Retail Intelligence and Order Management Platform | 5 | 4 | 5 | 4 | 18 | Headless ElasticSearch catalogue, Redis stock reservation, dual-PSP failover, 85-store BOPIS fulfilment, RFM analytics, and synthetic sales KPIs (*VerveCommerce Retail Holdings*). |
-| 4 | `04_Supply_Chain_Logistics` | Intelligent Supply Chain Visibility and Logistics Optimization Platform | 5 | 4 | 5 | 4 | 18 | 12-DC dock scheduling, fleet ELD GPS & cold-chain telemetry, Tier-1 EDI 856/214 gateway, LightGBM safety-stock forecasting, and freight OTIF metrics (*AtlasFreight Global Logistics Inc.*). |
-| 5 | `05_Telecom_Network` | 5G Network Operations and Service Assurance Platform | 5 | 4 | 5 | 4 | 18 | Multi-vendor 5G gNMI/VES streaming collectors, Neo4j topology root-cause compression, ClickHouse KPIs, slice SLAs, and PRB congestion datasets (*StratosWave Telecom Networks*). |
-| 6 | `06_Manufacturing_Industry` | Smart Manufacturing and Industrial IoT Monitoring Platform | 5 | 4 | 5 | 4 | 18 | Purdue DMZ SparkplugB MQTT gateways, shift OEE engine, spindle vibration predictive ML, CMMS work orders, and SPC quality monitoring (*PrecisionWorks Industrial Systems*). |
-| 7 | `07_HR_Enterprise_Operations` | Enterprise Workforce and Human Capital Management Platform | 5 | 4 | 5 | 4 | 18 | Strictly synthetic ATS hiring, SCIM 2.0 15-minute offboarding, multi-state attendance/overtime, parallel payroll reconciliation, and k-anonymity analytics (*Veridian Global Enterprises*). |
-| 8 | `08_Cybersecurity_Cloud` | Enterprise Cloud Security and Zero Trust Modernization Platform | 5 | 4 | 5 | 4 | 18 | Defensive Zero Trust ZTNA & FIDO2 IAM, Kubernetes SPIFFE mTLS segmentation, signed SBOM/OPA gates, SIEM/SOAR drills, and SOC-2 compliance tracking (*AegisCore Financial & Cloud Holdings*). |
+| 0 | `Enterprise_Cloud_Analytics_Platform_ECAP` *(+ root)* | Enterprise Cloud Analytics Platform (ECAP) | 1 | 1 | 2 | 1 | 5 | Preserved original ECAP telemetry/analytics baseline (`meeting_notes.txt`, `progress_report.docx`, `project_charter.pdf`, `project_proposal.txt`, `task_list.csv`). |
+| 1 | `Enterprise_Digital_Banking_Modernization_Platform` | Enterprise Digital Banking Modernization Platform | 5 | 4 | 5 | 4 | 18 | Real-time Kafka/PostgreSQL ledger modernization, DB2 shadow migration, ISO-20022 APIs, HSM/PCI-DSS 4.0 governance, sprints, and payment benchmarks (*Meridian Horizon Financial Group*). |
+| 2 | `Hospital_Management_and_Patient_Data_Integration_Platform` | Hospital Management and Patient Data Integration Platform | 5 | 4 | 5 | 4 | 18 | Strictly synthetic FHIR R4 clinical hub, EMPI matching, outpatient scheduling, HL7 ORU/ORM lab feeds, PACS SSO, and privacy controls (*NorthStar Regional Health Network*). |
+| 3 | `Omnichannel_Retail_Intelligence_and_Order_Management_Platform` | Omnichannel Retail Intelligence and Order Management Platform | 5 | 4 | 5 | 4 | 18 | Headless ElasticSearch catalogue, Redis stock reservation, dual-PSP failover, 85-store BOPIS fulfilment, RFM analytics, and synthetic sales KPIs (*VerveCommerce Retail Holdings*). |
+| 4 | `Intelligent_Supply_Chain_Visibility_and_Logistics_Optimization_Platform` | Intelligent Supply Chain Visibility and Logistics Optimization Platform | 5 | 4 | 5 | 4 | 18 | 12-DC dock scheduling, fleet ELD GPS & cold-chain telemetry, Tier-1 EDI 856/214 gateway, LightGBM safety-stock forecasting, and freight OTIF metrics (*AtlasFreight Global Logistics Inc.*). |
+| 5 | `2026-12_Industry_Grade_Refresh/05_Telecom_Network` *(unselected reference)* | 5G Network Operations and Service Assurance Platform | 5 | 4 | 5 | 4 | 18 | Multi-vendor 5G gNMI/VES streaming collectors, Neo4j topology root-cause compression, ClickHouse KPIs, slice SLAs, and PRB congestion datasets (*StratosWave Telecom Networks*). Root copy backed up and removed. |
+| 6 | `Smart_Manufacturing_and_Industrial_IoT_Monitoring_Platform` | Smart Manufacturing and Industrial IoT Monitoring Platform | 5 | 4 | 5 | 4 | 18 | Purdue DMZ SparkplugB MQTT gateways, shift OEE engine, spindle vibration predictive ML, CMMS work orders, and SPC quality monitoring (*PrecisionWorks Industrial Systems*). |
+| 7 | `2026-12_Industry_Grade_Refresh/07_HR_Enterprise_Operations` *(unselected reference)* | Enterprise Workforce and Human Capital Management Platform | 5 | 4 | 5 | 4 | 18 | Strictly synthetic ATS hiring, SCIM 2.0 15-minute offboarding, multi-state attendance/overtime, parallel payroll reconciliation, and k-anonymity analytics (*Veridian Global Enterprises*). Root copy backed up and removed. |
+| 8 | `2026-12_Industry_Grade_Refresh/08_Cybersecurity_Cloud` *(unselected reference)* | Enterprise Cloud Security and Zero Trust Modernization Platform | 5 | 4 | 5 | 4 | 18 | Defensive Zero Trust ZTNA & FIDO2 IAM, Kubernetes SPIFFE mTLS segmentation, signed SBOM/OPA gates, SIEM/SOAR drills, and SOC-2 compliance tracking (*AegisCore Financial & Cloud Holdings*). Root copy backed up and removed. |
 
-**Grand Total New Industry Documents:** `40 DOCX` + `32 PDF` + `40 TXT` + `32 CSV` = **`144 documents`** (`+ 5` untouched ECAP baseline files at root and `5` mirrored in `ECAP_Original`).
+**Grand Total Top-Level Named Folders + Active Root Files:** `90` initial-release files across `5` renamed industry folders (`18` × `5`), `5` snapshot files in `Enterprise_Cloud_Analytics_Platform_ECAP/`, and `5` active ECAP baseline files at root (`144` refreshed files remain intact in `2026-12_Industry_Grade_Refresh/`).
 
 ---
 
@@ -52,8 +52,8 @@ Every industry folder (`01_*` through `08_*`) contains the following cross-refer
 
 ## Automated Quality Validation Results (`PASS`)
 
-- **Folder & Format Check:** All `8` industry folders verified with exact `5 DOCX / 4 PDF / 5 TXT / 4 CSV` breakdown (`144/144`).
-- **Original ECAP Preservation:** All `5` original ECAP files at `backend/sample_data/` verified unchanged byte-for-byte (matching SHA-256 checksums) and cleanly backed up in `backend/sample_data/ECAP_Original/`.
+- **Top-Level Renamed Folder Check:** All `5` active industry top-level folders verified with exact `5 DOCX / 4 PDF / 5 TXT / 4 CSV` breakdown (`90` files) and `Enterprise_Cloud_Analytics_Platform_ECAP/` (`5` files).
+- **Original ECAP Preservation:** All `5` active ECAP files at `backend/sample_data/` root verified preserved (`meeting_notes.txt`, `progress_report.docx`, `project_charter.pdf`, `project_proposal.txt`, `task_list.csv`), with baseline snapshot in `backend/sample_data/Enterprise_Cloud_Analytics_Platform_ECAP/`.
 - **Extractor Compatibility (`DocumentIngestionService`):** `144/144` files parsed with `0` exceptions, `0` empty texts, and `144` unique SHA-256 hashes.
 - **Format-Specific Integrity:** Every `.docx` verified with `python-docx`, every `.pdf` verified multi-character extractable with `pymupdf`, every `.csv` verified with strict uniform column widths via `csv.reader(..., strict=True)`, and every `.txt` verified valid UTF-8.
 - **Agent Extraction Dry Run:** `ScopeAgent`, `RiskAgent`, and `BlockerAgent` executed in-memory across every project folder, extracting accurate project titles, deliverables, milestones, risks, blockers, and action items without mutating ChromaDB or application code.
